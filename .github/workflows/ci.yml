@@ -64,6 +64,9 @@ jobs:
           SPRING_DATASOURCE_PASSWORD: docflow
           SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
           SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.PostgreSQLDialect
+          # docker-java 3.3.x defaults to API 1.32; GitHub Actions Docker ≥26 requires ≥1.40.
+          # This env var is read by docker-java to override the negotiated client API version.
+          DOCKER_API_VERSION: "1.41"
         run: mvn -B verify -Dspring.profiles.active=postgres-test --no-transfer-progress
 
       - name: Upload test reports

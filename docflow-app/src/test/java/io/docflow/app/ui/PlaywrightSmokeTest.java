@@ -49,12 +49,13 @@ class PlaywrightSmokeTest {
             page.waitForLoadState(LoadState.NETWORKIDLE);
 
             page.fill("input[name='username']", "admin");
-            page.fill("input[name='password']", "admin");
+            page.fill("input[name='password']", "changeme");
             page.click("button[type='submit']");
             page.waitForURL("**/ui/**");
 
             String url = page.url();
             assertThat(url).contains("/ui/");
+            assertThat(url).as("login must not redirect to error page").doesNotContain("error").doesNotContain("login");
         }
     }
 
@@ -65,7 +66,7 @@ class PlaywrightSmokeTest {
 
             page.navigate(baseUrl + "/ui/login");
             page.fill("input[name='username']", "admin");
-            page.fill("input[name='password']", "admin");
+            page.fill("input[name='password']", "changeme");
             page.click("button[type='submit']");
             page.waitForURL("**/ui/**");
 
@@ -89,7 +90,7 @@ class PlaywrightSmokeTest {
             page.navigate(baseUrl + "/ui/login");
             page.waitForLoadState(LoadState.NETWORKIDLE);
             page.fill("input[name='username']", "admin");
-            page.fill("input[name='password']", "admin");
+            page.fill("input[name='password']", "changeme");
             page.click("button[type='submit']");
             page.waitForURL("**/ui/**");
 

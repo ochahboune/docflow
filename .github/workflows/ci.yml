@@ -117,8 +117,10 @@ jobs:
 
       - name: Install Playwright Chromium and system deps
         run: |
+          mvn -B -pl docflow-app test-compile --no-transfer-progress
           mvn -B -pl docflow-app exec:java \
             -Dexec.mainClass=com.microsoft.playwright.CLI \
+            -Dexec.classpathScope=test \
             -Dexec.args="install chromium --with-deps" \
             --no-transfer-progress
 

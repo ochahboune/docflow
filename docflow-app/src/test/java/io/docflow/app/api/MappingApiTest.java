@@ -70,16 +70,53 @@ class MappingApiTest {
     @Test
     void validate_mapping_transitions_to_validated() throws Exception {
         Long tid = createTransformation();
+        // Use a real (non-empty) definition
+        String def = "{\"fields\":[{\"name\":\"invoice_no\",\"anchor\":\"^Invoice:\",\"position\":\"SAME_LINE\"}]}";
+        MvcResult cr = mockMvc.perform(post("/api/v1/transformations/{id}/mappings", tid)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"definition\":" + objectMapper.writeValueAsString(def) + "}"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.state").value("DRAFT")).andReturn();
+        Long mid = ((Number) objectMapper.readValue(cr.getResponse().getContentAsString(), Map.class).get("id")).longValue();
+
+        // AR5 fix: must submit (DRAFT → READY_FOR_VALIDATION) before validating
+        mockMvc.perform(post("/api/v1/mappings/{id}/submit", mid))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.state").value("READY_FOR_VALIDATION"));
+
+        // Now validate (READY_FOR_VALIDATION → VALIDATED)
+        mockMvc.perform(post("/api/v1/mappings/{id}/validate", mid))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.state").value("VALIDATED"));
+    }
+
+    @Test
+    void validate_mapping_requires_ready_for_validation_state() throws Exception {
+        Long tid = createTransformation();
+        MvcResult cr = mockMvc.perform(post("/api/v1/transformations/{id}/mappings", tid)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"definition\":\"{}\"}"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.state").value("DRAFT")).andReturn();
+        Long mid = ((Number) objectMapper.readValue(cr.getResponse().getContentAsString(), Map.class).get("id")).longValue();
+
+        // Calling validate directly on a DRAFT mapping must return 409 Conflict
+        mockMvc.perform(post("/api/v1/mappings/{id}/validate", mid))
+            .andExpect(status().isConflict());
+    }
+
+    @Test
+    void submit_mapping_rejects_empty_definition() throws Exception {
+        Long tid = createTransformation();
         MvcResult cr = mockMvc.perform(post("/api/v1/transformations/{id}/mappings", tid)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"definition\":\"{}\"}"))
             .andExpect(status().isCreated()).andReturn();
         Long mid = ((Number) objectMapper.readValue(cr.getResponse().getContentAsString(), Map.class).get("id")).longValue();
 
-        // Validate the mapping
-        mockMvc.perform(post("/api/v1/mappings/{id}/validate", mid))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.state").value("VALIDATED"));
+        // {} definition (empty object) must be rejected at submit time (422)
+        mockMvc.perform(post("/api/v1/mappings/{id}/submit", mid))
+            .andExpect(status().isUnprocessableEntity());
     }
 
     @Test

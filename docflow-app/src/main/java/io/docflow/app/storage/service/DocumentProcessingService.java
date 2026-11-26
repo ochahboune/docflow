@@ -12,6 +12,7 @@ import io.docflow.app.storage.repository.RecordRepository;
 import io.docflow.app.storage.repository.TransformationRepository;
 import io.docflow.core.check.*;
 import io.docflow.core.document.DocumentText;
+import io.docflow.core.model.CheckResult;
 import io.docflow.core.mapping.MappingDefinition;
 import io.docflow.core.mapping.MappingExtractor;
 import io.docflow.core.mapping.MappingField;
@@ -146,7 +147,19 @@ public class DocumentProcessingService {
                 Check c = buildCheck(rule);
                 if (c != null) checks.add(c);
             }
-            // Always include EvidenceCheck if any fields are grounded
+            boolean hasDomainChecks = checks.stream().anyMatch(c -> !(c instanceof EvidenceCheck));
+            // AR4: a transformation with no domain checks cannot safely accept any document.
+            // Add a system-fail check so RecordBuilder returns REVIEW, not ACCEPTED.
+            if (!hasDomainChecks) {
+                checks.add(0, new Check() {
+                    @Override public String id() { return "system"; }
+                    @Override public CheckResult evaluate(io.docflow.core.model.ExtractionResult extraction, io.docflow.core.document.DocumentText document) {
+                        return CheckResult.fail("system",
+                            "no domain checks defined — transformation cannot safely accept documents");
+                    }
+                });
+            }
+            // Always include EvidenceCheck
             if (checks.stream().noneMatch(c -> c instanceof EvidenceCheck)) {
                 checks.add(new EvidenceCheck());
             }

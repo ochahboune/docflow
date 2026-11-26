@@ -1,6 +1,7 @@
 package io.docflow.core.ai;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.docflow.core.anonymise.Anonymiser;
 import io.docflow.core.model.*;
 import io.docflow.core.values.ValueParser;
 
@@ -41,6 +42,13 @@ public class OllamaExtractor implements AiExtractor {
     public ExtractionResult extract(String anonymisedText,
                                     TransformationDefinition definition,
                                     String modelHint) {
+        // AR1 / CLAUDE.md Rule 7: never forward real values to any AI model.
+        // Mirror the same guard as ClaudeExtractor.
+        if (Anonymiser.hasLeak(anonymisedText, Set.of())) {
+            throw new SecurityException(
+                "OllamaExtractor: leaked PII/ICE/IBAN detected in text before API call — aborting");
+        }
+
         String model = modelHint != null ? modelHint : defaultModel;
         String prompt = buildPrompt(anonymisedText, definition);
 

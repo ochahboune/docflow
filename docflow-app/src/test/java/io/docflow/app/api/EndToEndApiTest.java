@@ -105,7 +105,11 @@ class EndToEndApiTest {
             .andExpect(status().isCreated()).andReturn();
         long mappingId = id(mr);
 
-        // 4. Validate mapping (human-review gate: DRAFT → VALIDATED)
+        // 4. Submit mapping (DRAFT → READY_FOR_VALIDATION) then validate (→ VALIDATED)
+        mockMvc.perform(post("/api/v1/mappings/{id}/submit", mappingId))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.state").value("READY_FOR_VALIDATION"));
+
         mockMvc.perform(post("/api/v1/mappings/{id}/validate", mappingId))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.state").value("VALIDATED"));

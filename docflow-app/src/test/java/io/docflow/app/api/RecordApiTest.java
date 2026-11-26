@@ -22,6 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDateTime;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -102,6 +103,13 @@ class RecordApiTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"corrections\":{\"vendor\":\"CORRECTED\"}}"))
             .andExpect(status().isOk());
+
+        // Reload from DB and verify the correction was actually persisted
+        RecordEntity reloaded = recordRepository.findById(recordId).orElseThrow();
+        assertThat(reloaded.getDataJson())
+                .as("correction must be persisted in data_json")
+                .contains("CORRECTED")
+                .doesNotContain("ACME");
     }
 
     @Test

@@ -52,8 +52,9 @@ class OllamaExtractorTest {
                 .withHeader("Content-Type", "application/json")
                 .withBody(VALID_RESPONSE)));
 
+        // Use anonymised text (tokens, not real values) — AR1: leak check must not fire
         ExtractionResult result = extractor.extract(
-            "L1: ICE Client: 999999999999999\nL2: ICE: 123456789000001\nL3: Date: 15/01/2024\nL4: Ref: INV-001\nL5: Total: 1 200,00 DH",
+            "L1: ICE Client: ID_1\nL2: ICE: ID_2\nL3: Date: DATE_1\nL4: Ref: INV-001\nL5: Total: AMOUNT_1",
             definition,
             null
         );

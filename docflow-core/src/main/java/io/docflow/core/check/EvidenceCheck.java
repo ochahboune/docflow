@@ -7,6 +7,7 @@ import io.docflow.core.model.FieldValue;
 import io.docflow.core.values.ValueParser;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.regex.Pattern;
 
 /**
@@ -44,9 +45,19 @@ public class EvidenceCheck implements Check {
     public CheckResult evaluate(ExtractionResult extraction, DocumentText document) {
         for (FieldValue fv : extraction.fields().values()) {
             Object value = fv.value();
-            if (value == null) continue;  // null value: nothing to verify
 
             int lineNo = fv.lineNo();
+
+            // AR7: lineNo > 0 but null value → extractor cited a line yet returned no value
+            // → cannot verify → FAIL (Rule 2: cannot evaluate = fails)
+            if (value == null) {
+                if (lineNo > 0) {
+                    return CheckResult.fail(id(),
+                        String.format("field '%s' cites line %d but extracted value is null — cannot verify evidence",
+                            fv.name(), lineNo));
+                }
+                continue;
+            }
 
             // B1: lineNo=0 means no citation — cannot verify → FAIL (Rule 2)
             if (lineNo == 0) {
@@ -75,8 +86,61 @@ public class EvidenceCheck implements Check {
                         String.format("field '%s' value '%s' not found on line %d: %s",
                             fv.name(), str, lineNo, line));
                 }
+            } else if (value instanceof List<?> items) {
+                // AR6: recurse into every sub-FieldValue in the list
+                for (Object item : items) {
+                    if (item instanceof FieldValue subFv) {
+                        CheckResult sub = evaluateOne(subFv, document);
+                        if (!sub.passed()) return sub;
+                    }
+                }
             }
-            // List values: individual items are checked via LineItemsCheck
+        }
+        return CheckResult.pass(id());
+    }
+
+    /** Verifies a single FieldValue against the document (shared by scalar and list-item paths). */
+    private CheckResult evaluateOne(FieldValue fv, DocumentText document) {
+        Object value = fv.value();
+        int lineNo = fv.lineNo();
+        if (value == null) {
+            if (lineNo > 0) {
+                return CheckResult.fail(id(),
+                    String.format("field '%s' cites line %d but extracted value is null — cannot verify evidence",
+                        fv.name(), lineNo));
+            }
+            return CheckResult.pass(id());
+        }
+        if (lineNo == 0) {
+            return CheckResult.fail(id(),
+                String.format("field '%s' has value '%s' but no line citation — cannot verify evidence",
+                    fv.name(), fv.asString()));
+        }
+        if (!document.lineExists(lineNo)) {
+            return CheckResult.fail(id(),
+                String.format("field '%s' cites line %d but document has only %d lines",
+                    fv.name(), lineNo, document.lineCount()));
+        }
+        String line = document.line(lineNo);
+        if (value instanceof BigDecimal bd) {
+            if (!lineContainsAmount(line, bd)) {
+                return CheckResult.fail(id(),
+                    String.format("field '%s' value %s not found on line %d: %s",
+                        fv.name(), bd.toPlainString(), lineNo, line));
+            }
+        } else if (value instanceof String str && !str.isBlank()) {
+            if (!lineContainsText(line, str)) {
+                return CheckResult.fail(id(),
+                    String.format("field '%s' value '%s' not found on line %d: %s",
+                        fv.name(), str, lineNo, line));
+            }
+        } else if (value instanceof List<?> subItems) {
+            for (Object subItem : subItems) {
+                if (subItem instanceof FieldValue subFv) {
+                    CheckResult sub = evaluateOne(subFv, document);
+                    if (!sub.passed()) return sub;
+                }
+            }
         }
         return CheckResult.pass(id());
     }

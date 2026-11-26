@@ -66,6 +66,27 @@ jobs:
           SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.PostgreSQLDialect
         run: mvn -B verify -Dspring.profiles.active=postgres-test --no-transfer-progress
 
+      - name: Verify PostgresIntegrationTest ran at least 2 tests
+        run: |
+          REPORT=$(find . -path "*/surefire-reports/TEST-io.docflow.app.PostgresIntegrationTest.xml" -print -quit)
+          if [ -z "$REPORT" ]; then
+            echo "ERROR: PostgresIntegrationTest surefire report not found"
+            exit 1
+          fi
+          EXECUTED=$(python3 - "$REPORT" <<'EOF'
+          import sys, xml.etree.ElementTree as ET
+          root = ET.parse(sys.argv[1]).getroot()
+          total   = int(root.get("tests",   0))
+          skipped = int(root.get("skipped", 0))
+          print(total - skipped)
+          EOF
+          )
+          echo "PostgresIntegrationTest executed $EXECUTED test(s)"
+          if [ "$EXECUTED" -lt 2 ]; then
+            echo "ERROR: expected at least 2 tests to run, got $EXECUTED"
+            exit 1
+          fi
+
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -89,6 +110,9 @@ jobs:
 
       - name: Build JAR
         run: mvn -B package -DskipTests --no-transfer-progress
+
+      - name: Build container image (jib:buildTar)
+        run: mvn -B -pl docflow-app jib:buildTar -DskipTests --no-transfer-progress
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4

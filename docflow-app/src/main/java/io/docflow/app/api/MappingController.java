@@ -92,11 +92,40 @@ public class MappingController {
             .orElse(ResponseEntity.notFound().build());
     }
 
+    @PostMapping("/mappings/{id}/submit")
+    @Operation(summary = "Submit a mapping for validation (DRAFT → READY_FOR_VALIDATION)")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Map<String, Object>> submitMapping(@PathVariable Long id) {
+        return mappingRepository.findById(id).map(m -> {
+            if (!"DRAFT".equals(m.getState())) {
+                return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .<Map<String, Object>>body(Map.of("error",
+                        "mapping must be in DRAFT state to submit; current state: " + m.getState()));
+            }
+            String def = m.getDefinition();
+            if (def == null || def.isBlank() || def.strip().equals("{}")) {
+                return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+                    .<Map<String, Object>>body(Map.of("error",
+                        "mapping definition is empty — add field definitions before submitting"));
+            }
+            m.setState("READY_FOR_VALIDATION");
+            m.setUpdatedAt(LocalDateTime.now());
+            return ResponseEntity.ok(toMap(mappingRepository.save(m)));
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
     @PostMapping("/mappings/{id}/validate")
-    @Operation(summary = "Validate a mapping (transition to VALIDATED state)")
+    @Operation(summary = "Validate a mapping (READY_FOR_VALIDATION → VALIDATED)")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Map<String, Object>> validateMapping(@PathVariable Long id) {
         return mappingRepository.findById(id).map(m -> {
+            // AR5: only READY_FOR_VALIDATION can transition to VALIDATED
+            if (!"READY_FOR_VALIDATION".equals(m.getState())) {
+                return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .<Map<String, Object>>body(Map.of("error",
+                        "mapping must be in READY_FOR_VALIDATION state; current state: " + m.getState()
+                        + ". Call POST /mappings/{id}/submit first."));
+            }
             m.setState("VALIDATED");
             m.setUpdatedAt(LocalDateTime.now());
             return ResponseEntity.ok(toMap(mappingRepository.save(m)));

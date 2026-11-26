@@ -1,5 +1,7 @@
 package io.docflow.app.api;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.docflow.app.api.dto.RecordPatchRequest;
 import io.docflow.app.storage.entity.RecordEntity;
 import io.docflow.app.storage.repository.DocumentRepository;
@@ -12,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -21,6 +24,7 @@ public class RecordController {
 
     private final RecordRepository recordRepository;
     private final DocumentRepository documentRepository;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     public RecordController(RecordRepository recordRepository,
                             DocumentRepository documentRepository) {
@@ -46,22 +50,55 @@ public class RecordController {
     public ResponseEntity<Map<String, Object>> patchRecord(@PathVariable Long id,
                                                            @RequestBody RecordPatchRequest req) {
         return recordRepository.findById(id).map(r -> {
-            // In a real implementation, corrections would be applied to data_json
-            // and stored in the correction table. For now, record the patch time.
-            r.setUpdatedAt(LocalDateTime.now());
+            // AR3: merge corrections into data_json and persist them
+            Map<String, String> corrections = req.getCorrections();
+            if (corrections != null && !corrections.isEmpty()) {
+                try {
+                    Map<String, Object> data = new LinkedHashMap<>();
+                    if (r.getDataJson() != null && !r.getDataJson().isBlank()) {
+                        data.putAll(objectMapper.readValue(r.getDataJson(),
+                            new TypeReference<Map<String, Object>>() {}));
+                    }
+                    data.putAll(corrections);
+                    r.setDataJson(objectMapper.writeValueAsString(data));
+                } catch (Exception e) {
+                    return ResponseEntity.internalServerError().<Map<String, Object>>build();
+                }
+            }
             return ResponseEntity.ok(toMap(recordRepository.save(r)));
         }).orElse(ResponseEntity.notFound().build());
     }
 
     @PostMapping("/records/{id}/approve")
-    @Operation(summary = "Approve a record")
+    @Operation(summary = "Approve a record — only succeeds if all stored checks pass")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Map<String, Object>> approveRecord(@PathVariable Long id) {
         return recordRepository.findById(id).map(r -> {
+            // AR2: refuse to approve when any stored check is failing.
+            // Re-running the full pipeline is not needed; we verify the stored check results.
+            if (hasFailingCheck(r.getChecksJson())) {
+                // Return the record as-is (status unchanged) to signal refusal
+                return ResponseEntity.ok(toMap(r));
+            }
             r.setStatus("ACCEPTED");
             r.setReviewedAt(LocalDateTime.now());
             return ResponseEntity.ok(toMap(recordRepository.save(r)));
         }).orElse(ResponseEntity.notFound().build());
+    }
+
+    /** Returns true if the checksJson contains at least one failed check. */
+    @SuppressWarnings("unchecked")
+    private boolean hasFailingCheck(String checksJson) {
+        if (checksJson == null || checksJson.isBlank() || "[]".equals(checksJson.strip())) {
+            return false;
+        }
+        try {
+            List<Map<String, Object>> checks = objectMapper.readValue(checksJson,
+                new TypeReference<List<Map<String, Object>>>() {});
+            return checks.stream().anyMatch(c -> Boolean.FALSE.equals(c.get("passed")));
+        } catch (Exception e) {
+            return true; // cannot parse → assume failing to be safe
+        }
     }
 
     @PostMapping("/records/{id}/reject")

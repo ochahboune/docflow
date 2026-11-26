@@ -599,4 +599,42 @@ class ChecksTest {
         CheckResult r = check.evaluate(ext, doc);
         assertThat(r.passed()).as("F500 must not be accepted as evidence for amount 500.00").isFalse();
     }
+
+    // AR7: null value with lineNo > 0 → FAIL (citation exists but nothing was extracted)
+    @Test
+    void evidenceCheck_fails_null_value_with_grounded_line() {
+        var check = new EvidenceCheck();
+        var ext = extraction(fv("total", null, 2));
+        var doc = textOf("Invoice", "Total: ???");
+        CheckResult r = check.evaluate(ext, doc);
+        assertThat(r.passed())
+                .as("lineNo > 0 but null value must FAIL — cannot verify evidence (AR7)")
+                .isFalse();
+        assertThat(r.message()).contains("total");
+    }
+
+    // AR7: null value with lineNo == 0 → pass (no citation → nothing to verify)
+    @Test
+    void evidenceCheck_passes_null_value_with_no_citation() {
+        var check = new EvidenceCheck();
+        var ext = extraction(fv("optional_field", null, 0));
+        var doc = textOf("Invoice line");
+        assertThat(check.evaluate(ext, doc).passed()).isTrue();
+    }
+
+    // AR6: list field items with values absent from the cited line → FAIL
+    @Test
+    void evidenceCheck_fails_list_field_values_absent_from_cited_line() {
+        var check = new EvidenceCheck();
+        var doc = textOf("Invoice", "Widget 2 pcs @ 5.00 = 10.00");
+        // Fabricated sub-field values that do NOT appear on line 2
+        FieldValue fakeQty   = new FieldValue("qty",        new java.math.BigDecimal("99"), "99",   2);
+        FieldValue fakePrice = new FieldValue("unit_price", new java.math.BigDecimal("0.01"), "0.01", 2);
+        FieldValue fakeItem  = new FieldValue("item_0", List.of(fakeQty, fakePrice), null, 2);
+        var ext = extraction(new FieldValue("lines", List.of(fakeItem), null, 0));
+        CheckResult r = check.evaluate(ext, doc);
+        assertThat(r.passed())
+                .as("list field items absent from cited line must FAIL (AR6)")
+                .isFalse();
+    }
 }

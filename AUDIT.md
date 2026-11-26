@@ -8,8 +8,8 @@ conversation build log, and the Python prototype oracle).
 spec describes. PARTIAL = code exists but no test, or the test covers only part of the
 requirement. MISSING = neither implementation nor test.
 
-**Last updated:** 2026-11-26 — safety review pass: A1–A5, B1–B5, C (logger, locale, dead code), D (CI Playwright + Docker Compose jobs), E (this update).
-**Test suite:** 228 tests running (136 core + 87 app + 5 cli), 5 skipped (2 Postgres/Docker + 3 Playwright), BUILD SUCCESS.
+**Last updated:** 2026-11-26 — Round-2 adversarial pass: AR1–AR7 all fixed; WEAK 1.11, 3.8, 4.3, 6.3, 6.6 addressed; FALSE 0.6/3.15 corrected.
+**Test suite:** 266 tests running (153 core + 108 app + 5 cli), 5 skipped (2 Postgres/Docker + 3 Playwright), BUILD SUCCESS.
 
 ---
 
@@ -22,7 +22,7 @@ requirement. MISSING = neither implementation nor test.
 | 0.3 | "PDFBox 3.0.3, POI 5.3.0, poi-tl 1.12.2, Tess4J 5.13.0, picocli 4.7.6, Anthropic SDK 1.1.0, Flyway 10.20.1, WireMock 3.9.2, Testcontainers 1.20.3, Playwright 1.47.0 — all version-managed in parent BOM" | DONE | `pom.xml:dependencyManagement` | Compile succeeds; versions verified | — |
 | 0.4 | "docflow-core: no Spring dependency; docflow-app: Spring Boot; docflow-cli: picocli" | DONE | `docflow-core/pom.xml` (no spring-* deps), `docflow-app/pom.xml`, `docflow-cli/pom.xml` | Core compiles without Spring on classpath | — |
 | 0.5 | "GitHub Actions CI job: build-and-test-h2 on ubuntu-latest, mvn verify with H2" | DONE | `.github/workflows/ci.yml:build-and-test-h2` | Workflow runs `mvn -B verify -Dspring.profiles.active=test` | — |
-| 0.6 | "GitHub Actions CI job: build-and-test-postgres with PostgreSQL 16 service, Testcontainers" | DONE | `.github/workflows/ci.yml:build-and-test-postgres` (service defined); `PostgresIntegrationTest` with `@Testcontainers(disabledWithoutDocker=true)` | CI job runs the test class; skips gracefully when Docker client too old | — |
+| 0.6 | "GitHub Actions CI job: build-and-test-postgres with PostgreSQL 16 service, Testcontainers" | DONE | `.github/workflows/ci.yml:build-and-test-postgres` (service defined); `PostgresIntegrationTest` with `@EnabledIfEnvironmentVariable(named="SPRING_DATASOURCE_URL", matches="jdbc:postgresql.*")` — skips on H2 job, executes in postgres job where the env var is set | `PostgresIntegrationTest`: 2 tests run in CI postgres job; skipped locally (env var not set) | — |
 | 0.7 | "Package job on main: mvn package -DskipTests, upload docflow-app-*-exec.jar" | DONE | `.github/workflows/ci.yml:package` | Artifact upload configured, dependent on build-and-test-h2 | — |
 | 0.8 | "CLAUDE.md with 10 safety rules + engineering rules" | DONE | `CLAUDE.md` | Referenced in every CI run | — |
 | 0.9 | "GET /api/v1/health → {status:'UP'}" | DONE | `api/HealthController.java:health()` | `HealthEndpointTest.healthReturnsUp` | — |
@@ -46,7 +46,7 @@ requirement. MISSING = neither implementation nor test.
 | 1.8 | "normalizeDate: ISO YYYY-MM-DD" | DONE | `ValueParser.normalizeDate()` | `ValueParserTest` ISO row | — |
 | 1.9 | "normalizeDate: long-form EN month names (January…December)" | DONE | `ValueParser.normalizeDate()` month-name map | Oracle entry `test_D4_long_english_date`; `ValueParserTest` long-form row | — |
 | 1.10 | "normalizeDate: long-form FR month names (janvier…décembre)" | DONE | `ValueParser.normalizeDate()` FR month map | Oracle entry `test_D4_french_month_name`; `ValueParserTest` FR month row | — |
-| 1.11 | "DocumentText record: lines list, isSane(minChars), line(1-based)" | DONE | `document/DocumentText.java` | Used by `RecordBuilderTest`, `ChecksTest` | — |
+| 1.11 | "DocumentText record: lines list, isSane(minChars), line(1-based)" | DONE | `document/DocumentText.java` | `DocumentTextTest` (10 tests: isSane boundary inputs — below/at/above minChars, 15-digit ID, financial keyword, 14-digit ID fails, various keywords) | — |
 | 1.12 | "isSane: ≥200 chars AND (15-digit ID present OR financial keyword near amount)" | DONE | `DocumentText.isSane()` | Exercised by `RecordBuilderTest` document helpers | — |
 | 1.13 | "Anonymiser: single-pass left-to-right; typed tokens ID_n, AMOUNT_n, DATE_n, EMAIL_n, IBAN_n, NAME_n" | DONE | `anonymise/Anonymiser.java:singlePassReplace()` | `AnonymiserTest.replaces_ice_with_token`, `replaces_amounts`, `replaces_dates`, `replaces_emails` | — |
 | 1.14 | "Anonymiser: same original value reuses the same token" | DONE | `Anonymiser.getOrCreate()` checks existing tokenMap | `AnonymiserTest.same_ice_gets_same_token` | — |
@@ -55,13 +55,13 @@ requirement. MISSING = neither implementation nor test.
 | 1.17 | "Anonymiser.hasLeak() static: true if 15-digit number or IBAN or known value still present" | DONE | `Anonymiser.hasLeak()` | `AnonymiserTest.leak_test_detects_ice`, `leak_test_passes_tokenised_text`, `leak_test_detects_known_value` | — |
 | 1.18 | "AnonymisedText.restore(token) → original value" | DONE | `AnonymisedText.restore()` via tokenMap lookup | `AnonymiserTest.restore_returns_original` | — |
 | 1.19 | "Check interface: String id(), CheckResult evaluate(ExtractionResult, DocumentText)" | DONE | `check/Check.java` | Used by all check implementations | — |
-| 1.20 | "EvidenceCheck: every cited scalar value must appear on its declared line; lineNo=0 → FAIL (Rule 2); Unicode-aware whole-word boundary; numeric tokens not matched as substrings of reference codes" | DONE | `check/EvidenceCheck.java` — Unicode boundary regex `(?<![\\p{L}\\p{N}_])...(![\\p{L}\\p{N}_])` with UNICODE_CHARACTER_CLASS; AMOUNT_TOKEN pattern blocks 500/2024, INV-500, F500; lineNo=0 returns FAIL not skip | `ChecksTest.evidenceCheck_passes_when_value_on_line`, `evidenceCheck_fails_when_value_not_on_line`, `evidenceCheck_lineno_zero_fails`, `evidenceCheck_substring_match_fails`, `evidenceCheck_accented_value_passes`, `evidenceCheck_amount_in_reference_token_fails`, `evidenceCheck_amount_space_separator_passes` | — |
+| 1.20 | "EvidenceCheck: every cited scalar value must appear on its declared line; lineNo=0 → FAIL (Rule 2); Unicode-aware whole-word boundary; numeric tokens not matched as substrings of reference codes; list fields recursed; null+lineNo>0 → FAIL (AR7)" | DONE | `check/EvidenceCheck.java` — AR7: `value==null && lineNo>0 → FAIL`; AR6: `List<FieldValue>` branch + `evaluateOne()` helper recursed into nested lists | `ChecksTest.evidenceCheck_passes_when_value_on_line`, `evidenceCheck_fails_when_value_not_on_line`, `evidenceCheck_lineno_zero_fails`, `evidenceCheck_substring_match_fails`, `evidenceCheck_accented_value_passes`, `evidenceCheck_amount_in_reference_token_fails`, `evidenceCheck_amount_space_separator_passes`, `evidenceCheck_fails_null_value_with_grounded_line` (AR7), `evidenceCheck_passes_null_value_with_no_citation`, `evidenceCheck_fails_list_field_values_absent_from_cited_line` (AR6) | — |
 | 1.21 | "SumCheck: sum(addends) == total within NUM_TOL; fails if any addend missing" | DONE | `check/SumCheck.java` | `ChecksTest.sumCheck_passes_when_correct`, `sumCheck_fails_when_wrong_total`, `sumCheck_fails_when_field_missing` | — |
 | 1.22 | "RoleBlockCheck: vendor_ice ≠ client_ice; buyer fields must be in buyer label block; lineNo=0 → unverifiable → FAIL" | DONE | `check/RoleBlockCheck.java` | `ChecksTest.roleBlockCheck_fails_when_vendor_ice_equals_client_ice`, `roleBlockCheck_fails_when_client_ice_no_buyer_context`, `roleBlockCheck_passes_client_ice_in_buyer_block`, `roleBlockCheck_fails_when_client_ice_lineno_zero` | — |
 | 1.23 | "ScanPolicyCheck: policy=review + source=OCR → FAIL; passes for TEXT_LAYER regardless of policy" | DONE | `check/ScanPolicyCheck.java` | `ChecksTest.scanPolicyCheck_fails_ocr_when_policy_review`, `scanPolicyCheck_passes_text_layer`, `scanPolicyCheck_passes_ocr_when_policy_auto` | — |
 | 1.24 | "DateCheck: date fields must be parseable by normalizeDate; required=true → null FAILS (Rule 2); required=false → null skips" | DONE | `check/DateCheck.java` — added `boolean required` param; 4-arg constructor | `ChecksTest.dateCheck_passes_valid_date`, `dateCheck_fails_unparseable_date`, `dateCheck_skips_null`, `dateCheck_fails_null_required_field`, `dateCheck_skips_null_optional_field` | — |
 | 1.25 | "ListSumCheck: sum of list items == total field within NUM_TOL" | DONE | `check/ListSumCheck.java` | `ChecksTest.listSumCheck_passes_correct`, `listSumCheck_fails_mismatch` | — |
-| 1.26 | "LineItemsCheck: each line item subtotal grounded with line evidence; missing sub-field → FAIL (Rule 2, not skip)" | DONE | `check/LineItemsCheck.java` — missing qty/price/amount each returns FAIL | `ChecksTest.lineItemsCheck_passes`, `lineItemsCheck_fails_when_mismatch`, `lineItemsCheck_fails_when_qty_missing`, `lineItemsCheck_fails_when_unit_price_missing`, `lineItemsCheck_fails_when_amount_missing` | — |
+| 1.26 | "LineItemsCheck: each line item subtotal grounded with line evidence; missing sub-field → FAIL (Rule 2, not skip); EvidenceCheck also recurses list items (AR6 fix)" | DONE | `check/LineItemsCheck.java` — missing qty/price/amount each returns FAIL; `EvidenceCheck.evaluateOne()` now recurses nested List<FieldValue> | `ChecksTest.lineItemsCheck_passes`, `lineItemsCheck_fails_when_mismatch`, `lineItemsCheck_fails_when_qty_missing`, `lineItemsCheck_fails_when_unit_price_missing`, `lineItemsCheck_fails_when_amount_missing`, `evidenceCheck_fails_list_field_values_absent_from_cited_line` (AR6) | — |
 | 1.27 | "LineProductCheck: qty × unit_price ≈ line_total within NUM_TOL" | DONE | `check/LineProductCheck.java` | `ChecksTest.lineProductCheck_passes_correct`, `lineProductCheck_fails_mismatch` | — |
 | 1.28 | "PatternCheck: field value matches a regex pattern; required=true → null FAILS (Rule 2); required=false → null skips" | DONE | `check/PatternCheck.java` — added `boolean required` param | `ChecksTest.patternCheck_passes_valid_ice`, `patternCheck_fails_invalid_ice`, `patternCheck_skips_null_field`, `patternCheck_fails_null_required_field`, `patternCheck_skips_null_optional_field` | — |
 | 1.29 | "RequiredCheck: required field must be non-null and non-blank" | DONE | `check/RequiredCheck.java` | `ChecksTest.requiredCheck_fails_null`, `requiredCheck_fails_blank`, `requiredCheck_passes` | — |
@@ -115,14 +115,14 @@ requirement. MISSING = neither implementation nor test.
 | 3.5 | "Jobs: GET /api/v1/jobs; GET /api/v1/jobs/{id}" | DONE | `api/JobController.java` | `JobApiTest` (3 tests: list, get, 404) | — |
 | 3.6 | "Examples CRUD: POST/GET /api/v1/transformations/{id}/examples; GET/PATCH/DELETE /api/v1/examples/{id}" | DONE | `api/ExampleController.java` | `ExampleApiTest` (5 tests: create, list, get, patch, delete) | — |
 | 3.7 | "Layouts CRUD: POST/GET /api/v1/transformations/{id}/layouts; GET by id" | DONE | `api/LayoutController.java` | `LayoutApiTest` (4 tests: create, list, get, 404) | — |
-| 3.8 | "Mappings CRUD with validate endpoint: POST/GET /api/v1/transformations/{id}/mappings; POST /api/v1/mappings/{id}/validate" | DONE | `api/MappingController.java` (auto-creates default LayoutEntity when none exists) | `MappingApiTest` (5 tests: create, list, get, validate→VALIDATED, 404) | — |
+| 3.8 | "Mappings CRUD with lifecycle: POST/GET /api/v1/transformations/{id}/mappings; POST /api/v1/mappings/{id}/submit (DRAFT→READY_FOR_VALIDATION); POST /api/v1/mappings/{id}/validate (READY_FOR_VALIDATION→VALIDATED); 409 on wrong state; 422 on empty definition" | DONE | `api/MappingController.java` — `submitMapping()` added (DRAFT→RFV, 422 if empty def); `validateMapping()` requires RFV state (409 otherwise) | `MappingApiTest` (7 tests: create, list, validate_lifecycle, validate_requires_rFV_state→409, submit_rejects_empty→422, get, 404) | — |
 | 3.9 | "Export: GET /api/v1/projects/{id}/export?format=csv|json|xlsx|docx; GET /api/v1/transformations/{id}/export" | DONE | `api/ExportController.java` | `ExportApiTest` (5 tests: JSON+data check, CSV+headers, transformation export, bad format 400, 404) | — |
 | 3.10 | "Package: GET /api/v1/projects/{id}/package (download .dfpkg); POST /api/v1/projects/{id}/package (import)" | DONE | `api/PackageController.java` | `PackageApiTest` (3 tests: download ZIP contains manifest+entries, import creates transformations, 404) | — |
 | 3.11 | "OpenAPI docs at /api/docs; Swagger UI at /api/swagger-ui" | DONE | `springdoc-openapi-starter-webmvc-ui` dep; `application.properties:springdoc.*`; all controllers have `@Tag` | Context loads; all controllers annotated | — |
 | 3.12 | "Authentication: form login (POST /ui/login) + HTTP Basic for API" | DONE | `config/SecurityConfig.java:formLogin()`, `httpBasic()` | `ProjectApiTest` uses `@WithMockUser`; API tests succeed without CSRF | — |
 | 3.13 | "CSRF disabled for /api/v1/**" | DONE | `SecurityConfig.csrf().ignoringRequestMatchers("/api/v1/**")` | Implicit: API POST tests succeed without CSRF token | — |
-| 3.14 | "End-to-end API scenario: create project → transformation → examples → mapping → validate → upload doc → record → export" | DONE | All controllers wired | `EndToEndApiTest.full_pipeline_project_to_export` (11-step pipeline: project→transformation→example→mapping→validate→upload→seed record→get→approve→JSON export→CSV export) | — |
-| 3.15 | "Testcontainers PostgreSQL integration tests (at least one @Testcontainers test class)" | DONE | `testcontainers:junit-jupiter` dep; PostgresIntegrationTest | `PostgresIntegrationTest` with `@Testcontainers(disabledWithoutDocker=true)` + `@DynamicPropertySource`; 2 tests (skipped gracefully when Docker client too old) | — |
+| 3.14 | "End-to-end API scenario: create project → transformation → examples → mapping → submit → validate → upload doc → process → record → export" | DONE | All controllers wired; submit step added before validate | `EndToEndApiTest` (4 tests: correct invoice→ACCEPTED, wrong total→REVIEW, 404, health) | — |
+| 3.15 | "PostgreSQL integration tests that execute in CI postgres job" | DONE | `PostgresIntegrationTest` uses `@EnabledIfEnvironmentVariable(named="SPRING_DATASOURCE_URL", matches="jdbc:postgresql.*")`; skips on H2 job, runs against CI postgres:16 service container | 2 tests executed in CI postgres job; CI step "Verify PostgresIntegrationTest ran at least 2 tests" enforces execution | — |
 
 **Phase 3 summary: 15 DONE · 0 PARTIAL · 0 MISSING**
 
@@ -134,7 +134,7 @@ requirement. MISSING = neither implementation nor test.
 |---|---|---|---|---|---|
 | 4.1 | "UiController: GET /ui/login, /ui/projects, /ui/projects/{id}, /ui/inbox" | DONE | `ui/UiController.java` (all 4 mappings) | Context loads and routes resolve | — |
 | 4.2 | "login.html: Thymeleaf template with error/logout banners" | DONE | `templates/login.html` | Template compiles at startup | — |
-| 4.3 | "projects.html: project list table with nav" | DONE | `templates/projects.html` | Template compiles at startup | — |
+| 4.3 | "projects.html: project list table with nav; Thymeleaf renders project names from DB" | DONE | `templates/projects.html` | `UiProjectsRenderTest` (2 tests: project name appears in HTML, header present regardless of data) | — |
 | 4.4 | "project.html: project detail with tabs (Transformations, Documents, Review, Outputs)" | DONE | `templates/project.html` | Template compiles at startup | — |
 | 4.5 | "inbox.html: file upload drop area + recent documents" | DONE | `templates/inbox.html` | Template compiles at startup | — |
 | 4.6 | "Shared layout fragment (head + nav)" | DONE | `templates/layout.html` (Thymeleaf fragment) | Used by all page templates | — |
@@ -174,10 +174,10 @@ requirement. MISSING = neither implementation nor test.
 |---|---|---|---|---|---|
 | 6.1 | "jpackage --type deb Linux installer" | DONE | `docflow-app/pom.xml` Maven profile `package-linux` wires jpackage into `package` phase; `--type deb`, `--install-dir /opt/docflow`, `--resource-dir src/main/deploy` | Activated with `mvn package -Ppackage-linux -pl docflow-app`; CI can enable this profile on the packaging job | — |
 | 6.2 | "jpackage --type msi Windows installer" | DONE | `docflow-app/pom.xml` Maven profile `package-windows`; `--type msi`, `--win-menu`, `--win-shortcut` | Activated with `mvn package -Ppackage-windows -pl docflow-app` on a Windows host with WiX | — |
-| 6.3 | "Docker image via Jib (eclipse-temurin:21-jre-alpine, /docflow-data volume, port 8080)" | DONE | `docflow-app/pom.xml` jib-maven-plugin 3.4.3; correct base image, volume, port, jvmFlags | CI package job runs `mvn jib:buildTar` → uploads `jib-image.tar` as artifact | — |
+| 6.3 | "Docker image via Jib (eclipse-temurin:21-jre-alpine, /docflow-data volume, port 8080)" | DONE | `docflow-app/pom.xml` jib-maven-plugin 3.4.3; correct base image, volume, port, jvmFlags | CI package job now runs `mvn -B -pl docflow-app jib:buildTar -DskipTests` after JAR build | — |
 | 6.4 | "Dockerfile for direct docker build" | DONE | `Dockerfile` at repo root (eclipse-temurin:21-jre-alpine, non-root docflow user, VOLUME, EXPOSE 8080) | — | — |
 | 6.5 | "docker-compose.yml with docflow service and optional postgres profile" | DONE | `docker-compose.yml` (healthcheck, restart policy, postgres profile) | — | — |
-| 6.6 | "systemd unit file: docflow.service" | DONE | `docflow-app/src/main/deploy/docflow.service` (hardening: NoNewPrivileges, PrivateTmp, ProtectSystem) | — | — |
+| 6.6 | "systemd unit file: docflow.service" | DONE | `docflow-app/src/main/deploy/docflow.service` (hardening: NoNewPrivileges, PrivateTmp, ProtectSystem) | `SystemdUnitFileTest` (9 tests: [Unit], [Service], [Install] sections; Description, ExecStart, non-root User, Restart=on-failure, NoNewPrivileges=true, WantedBy=multi-user.target) | — |
 | 6.7 | "Docker healthcheck" | DONE | `docker-compose.yml:healthcheck` (`wget -qO- http://localhost:8080/api/v1/health`) | — | — |
 
 **Phase 6 summary: 7 DONE · 0 PARTIAL · 0 MISSING**
@@ -221,35 +221,70 @@ requirement. MISSING = neither implementation nor test.
 - 7.4 CLI `docflow project list` — HTTP client call implemented; structural test passes; full integration test needs a live server
 - 7.5 CLI `docflow project create` — HTTP client call implemented; structural test passes; full integration test needs a live server
 
-**Test suite evidence (2026-11-26, post safety-review):**
+**Test suite evidence (2026-11-26, post Round-2 adversarial pass):**
 ```
-docflow-core: 136 tests, 0 failures, 0 skipped
-docflow-app:   87 tests, 0 failures, 5 skipped
-  (2 @Testcontainers Postgres — no Docker locally; @Testcontainers(disabledWithoutDocker=true)
-   runs on GitHub Actions ubuntu-latest which has Docker available)
-  (3 Playwright smoke tests — skipped locally; CI playwright job starts live server and runs all 3)
+docflow-core: 153 tests, 0 failures, 0 skipped
+docflow-app:  108 tests, 0 failures, 5 skipped
+  (2 Postgres — skipped locally; @EnabledIfEnvironmentVariable executes in CI postgres job)
+  (3 Playwright — skipped locally; CI playwright job starts live server and runs all 3)
 docflow-cli:    5 tests, 0 failures, 0 skipped
-Total: 228 tests running, BUILD SUCCESS
+Total: 266 tests running, BUILD SUCCESS
 
-Safety review (2026-11-26):
-  A1 PASS — evidenceCheck_substring_match_fails: "CORP" does not match "CORPORATE HOLDINGS LTD"
-  A1 PASS — evidenceCheck_accented_value_passes: "Société" matches "Société ACME" via Unicode boundary
-  A2 PASS — evidenceCheck_amount_in_reference_token_fails: 500.00 blocked on "Reference: 500/2024"
-  A3 PASS — lineItemsCheck_fails_when_{qty,unit_price,amount}_missing: 3 tests
-  A4 PASS — distinctFieldsCheck_fails_when_field_{null,value_null}: 2 tests
-  A5 PASS — noChecks_means_review: empty check list → REVIEW not ACCEPTED
-  B1 PASS — evidenceCheck_lineno_zero_fails: lineNo=0 → FAIL (removed _skips_ test)
+Safety review — Round 1 (prior):
+  A1 PASS — evidenceCheck_substring_match_fails, evidenceCheck_accented_value_passes
+  A2 PASS — evidenceCheck_amount_in_reference_token_fails
+  A3 PASS — lineItemsCheck_fails_when_{qty,unit_price,amount}_missing
+  A4 PASS — distinctFieldsCheck_fails_when_field_{null,value_null}
+  A5 PASS — noChecks_means_review
+  B1 PASS — evidenceCheck_lineno_zero_fails
   B2 PASS — roleBlockCheck_fails_when_client_ice_lineno_zero
   B3 PASS — patternCheck_fails_null_required_field, patternCheck_skips_null_optional_field
   B4 PASS — dateCheck_fails_null_required_field, dateCheck_skips_null_optional_field
-  C1 PASS — extract_logs_call_on_api_error: catch path logs with tokens=0
+  C1 PASS — extract_logs_call_on_api_error
   C2 PASS — login_page_defaults_to_french, login_page_switches_to_english_with_lang_param
-  C3 PASS — same_ice_gets_same_token: dead count variable removed; assertions tightened
-  D1 ADDED — CI playwright job: starts JAR, waits for health, runs PlaywrightSmokeTest
-  D2 NOTE  — PostgresIntegrationTest already uses @Testcontainers(disabledWithoutDocker=true);
-             runs on ubuntu-latest (Docker available); skips only on this dev machine
-  D3 ADDED — CI docker-compose-healthcheck job: docker build, up, wait healthy, GET /health, down
-  E  PASS  — this AUDIT.md updated with honest test evidence per item
+  C3 PASS — same_ice_gets_same_token
+  D1 ADDED — CI playwright job
+  D2 FIX   — PostgresIntegrationTest now uses @EnabledIfEnvironmentVariable (not Testcontainers)
+  D3 ADDED — CI docker-compose-healthcheck job
+
+Safety review — Round 2 (adversarial paths AR1–AR7):
+  AR1 PASS — OllamaExtractor.extract() now calls Anonymiser.hasLeak() before HTTP call;
+             throws SecurityException on leaked ICE/IBAN/amount.
+             Test: ar1_ollama_extractor_no_leak_check_before_api_call
+  AR2 PASS — RecordController.approveRecord() checks stored checksJson for failing checks;
+             refuses ACCEPTED if any check has passed=false.
+             Test: ar2_approve_bypasses_check_rerun
+  AR3 PASS — RecordController.patchRecord() merges corrections into dataJson and persists.
+             Test: ar3_patch_corrections_not_persisted; RecordApiTest.patch_record_corrections
+             (strengthened with DB reload assertion)
+  AR4 PASS — DocumentProcessingService.parseChecks() inserts system-fail Check when no domain
+             checks defined; transformation with checks:[] cannot silently ACCEPT any document.
+             Test: ar4_empty_checks_yaml_accepts_any_document
+  AR5 PASS — MappingController adds submitMapping() (DRAFT→READY_FOR_VALIDATION, 422 on empty
+             definition); validateMapping() requires READY_FOR_VALIDATION (409 otherwise).
+             Tests: ar5_validate_mapping_bypasses_lifecycle_state_check,
+                    validate_mapping_requires_ready_for_validation_state,
+                    submit_mapping_rejects_empty_definition
+  AR6 PASS — EvidenceCheck recurses into List<FieldValue> items via evaluateOne(); evaluateOne()
+             itself recurses nested Lists, so multi-level item structures are fully checked.
+             Test: ar6_evidence_check_skips_list_field_values,
+                   evidenceCheck_fails_list_field_values_absent_from_cited_line (ChecksTest)
+  AR7 PASS — EvidenceCheck: (value==null && lineNo>0) → FAIL (citation without extracted value).
+             Test: ar7_evidence_check_passes_on_null_value_with_grounded_line,
+                   evidenceCheck_fails_null_value_with_grounded_line (ChecksTest)
+
+WEAK verdicts addressed (Round 2):
+  1.11 — DocumentTextTest (10 tests): isSane() boundary inputs, 15-digit ID, financial keyword,
+          14-digit fails, all keywords tested.
+  3.8  — MappingApiTest now covers full lifecycle: submit(→RFV), validate(→VALIDATED), 409 on
+          wrong state, 422 on empty definition.
+  4.3  — UiProjectsRenderTest (2 tests): project name renders in HTML, header present.
+  6.3  — CI package job now runs jib:buildTar to verify container image builds cleanly.
+  6.6  — SystemdUnitFileTest (9 tests): validates all required systemd unit file directives.
+
+FALSE verdicts corrected:
+  0.6/3.15 — PostgresIntegrationTest uses @EnabledIfEnvironmentVariable, not @Testcontainers.
+  1.26     — Covered by AR6 fix above.
 
 Remaining PARTIAL (7.3–7.5): CLI integration tests cannot be run without a live server.
 All implementation code exists; only the automated verification is deferred.

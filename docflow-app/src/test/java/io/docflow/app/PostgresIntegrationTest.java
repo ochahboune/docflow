@@ -5,37 +5,26 @@ import io.docflow.app.storage.entity.WorkspaceEntity;
 import io.docflow.app.storage.repository.ProjectRepository;
 import io.docflow.app.storage.repository.WorkspaceRepository;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * Runs only in the postgres CI job where SPRING_DATASOURCE_URL points at the
+ * postgres:16 service container. Uses that live database instead of Testcontainers
+ * so Docker API version negotiation (which fails on GitHub Actions Docker ≥26 with
+ * the shaded docker-java 3.3.x included in TC ≤1.21.4) is never attempted.
+ *
+ * To run locally: set SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/docflow_test
+ * and start a local postgres with the credentials from ci.yml.
+ */
 @SpringBootTest
-@Testcontainers(disabledWithoutDocker = true)
+@EnabledIfEnvironmentVariable(named = "SPRING_DATASOURCE_URL", matches = "jdbc:postgresql.*")
 class PostgresIntegrationTest {
-
-    @Container
-    static PostgreSQLContainer<?> postgres =
-        new PostgreSQLContainer<>("postgres:16-alpine");
-
-    @DynamicPropertySource
-    static void configure(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", postgres::getJdbcUrl);
-        registry.add("spring.datasource.username", postgres::getUsername);
-        registry.add("spring.datasource.password", postgres::getPassword);
-        registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
-        registry.add("spring.jpa.database-platform",
-            () -> "org.hibernate.dialect.PostgreSQLDialect");
-        registry.add("spring.flyway.enabled", () -> "true");
-        registry.add("spring.h2.console.enabled", () -> "false");
-    }
 
     @Autowired WorkspaceRepository workspaceRepository;
     @Autowired ProjectRepository projectRepository;

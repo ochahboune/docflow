@@ -62,6 +62,7 @@ jobs:
           SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/docflow_test
           SPRING_DATASOURCE_USERNAME: docflow
           SPRING_DATASOURCE_PASSWORD: docflow
+          SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
           SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.PostgreSQLDialect
         run: mvn -B verify -Dspring.profiles.active=postgres-test --no-transfer-progress
 

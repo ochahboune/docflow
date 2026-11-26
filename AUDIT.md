@@ -8,8 +8,8 @@ conversation build log, and the Python prototype oracle).
 spec describes. PARTIAL = code exists but no test, or the test covers only part of the
 requirement. MISSING = neither implementation nor test.
 
-**Last updated:** 2026-11-26 — Round-2 adversarial pass: AR1–AR7 all fixed; WEAK 1.11, 3.8, 4.3, 6.3, 6.6 addressed; FALSE 0.6/3.15 corrected.
-**Test suite:** 266 tests running (153 core + 108 app + 5 cli), 5 skipped (2 Postgres/Docker + 3 Playwright), BUILD SUCCESS.
+**Last updated:** 2026-11-26 — AR2 redesign: approve re-runs domain checks, 409 on failure, APPROVED_OVERRIDE with audit row for authorized override.
+**Test suite:** 271 tests running (153 core + 113 app + 5 cli), 5 skipped (2 Postgres/Docker + 3 Playwright), BUILD SUCCESS.
 
 ---
 
@@ -111,7 +111,7 @@ requirement. MISSING = neither implementation nor test.
 | 3.1 | "Projects CRUD: GET/POST /api/v1/projects; GET/PATCH/DELETE /api/v1/projects/{id}" | DONE | `api/ProjectController.java` | `ProjectApiTest` (6 tests: list, create, get, update, delete, 404) | — |
 | 3.2 | "Transformations CRUD: GET/POST /api/v1/projects/{id}/transformations; GET/PATCH /api/v1/transformations/{id}" | DONE | `api/TransformationController.java` | `TransformationApiTest` (5 tests: list, create, get, update, 404) | — |
 | 3.3 | "Documents: POST multipart /api/v1/projects/{id}/documents; GET list; GET by id" | DONE | `api/DocumentController.java` | `DocumentApiTest` (5 tests: upload, list, get, 404-project, 404-doc) | — |
-| 3.4 | "Records: GET /api/v1/documents/{id}/record; PATCH corrections; POST approve; POST reject" | DONE | `api/RecordController.java` (all 4 endpoints) | `RecordApiTest` (5 tests: get, approve→ACCEPTED, reject→REJECTED, patch, 404) | — |
+| 3.4 | "Records: GET /api/v1/documents/{id}/record; PATCH corrections; POST approve (re-runs checks; 409 on failure; APPROVED_OVERRIDE on authorized override); POST reject" | DONE | `api/RecordController.java` → `RecordApprovalService`: re-runs domain checks on corrected data, returns 409+failingChecks if any fail, ACCEPTED if all pass, APPROVED_OVERRIDE+audit_row if override authorized | `RecordApiTest` (5 tests: get, approve→ACCEPTED, reject, patch, 404) + `RecordApproveApiTest` (5 tests: corrected→ACCEPTED, failing→409, override+reason→APPROVED_OVERRIDE+audit, empty-reason→400, operator-no-permission→403) | — |
 | 3.5 | "Jobs: GET /api/v1/jobs; GET /api/v1/jobs/{id}" | DONE | `api/JobController.java` | `JobApiTest` (3 tests: list, get, 404) | — |
 | 3.6 | "Examples CRUD: POST/GET /api/v1/transformations/{id}/examples; GET/PATCH/DELETE /api/v1/examples/{id}" | DONE | `api/ExampleController.java` | `ExampleApiTest` (5 tests: create, list, get, patch, delete) | — |
 | 3.7 | "Layouts CRUD: POST/GET /api/v1/transformations/{id}/layouts; GET by id" | DONE | `api/LayoutController.java` | `LayoutApiTest` (4 tests: create, list, get, 404) | — |
@@ -159,7 +159,7 @@ requirement. MISSING = neither implementation nor test.
 | 5.5 | "DocxRenderer: DOCX output with one paragraph per field (or poi-tl template fill)" | DONE | `app/render/DocxRenderer.java` (XWPFDocument, paragraph per field) | `DocxRendererTest` (4 tests: format/contentType/extension, renders records, renders empty, field values present) | — |
 | 5.6 | "PdfRenderer: PDF output" | DONE | `app/render/PdfRenderer.java` (PDFBox PDDocument, one page per record, Standard14Fonts.HELVETICA) + `PdfRendererBean.java` | `PdfRendererTest` (4 tests: format/contentType/extension, one page per record, empty records → blank page; uses `Loader.loadPDF()` PDFBox 3.x API) | — |
 | 5.7 | "UblRenderer: UBL 2.1 XML invoice output" | DONE | `app/render/UblRenderer.java` (pure string-building, vendor_ice/client_ice/vendor_name/client_name/subtotal/total/date/invoice_number, XML-escaping) + `UblRendererBean.java` | `UblRendererTest` (7 tests: format, empty records, single record fields, multiple records, XML escaping, missing fields use defaults, namespace declarations) | — |
-| 5.8 | "ExportController: GET /api/v1/projects/{id}/export?format= and /api/v1/transformations/{id}/export" | DONE | `api/ExportController.java` | `ExportApiTest` (5 tests) | — |
+| 5.8 | "ExportController: GET /api/v1/projects/{id}/export?format= and /api/v1/transformations/{id}/export; includes ACCEPTED and APPROVED_OVERRIDE rows; _overridden flag per row" | DONE | `api/ExportController.java` — now queries `findByDocumentProjectIdAndStatusIn(List.of("ACCEPTED","APPROVED_OVERRIDE"))` and adds `_overridden: true/false` to each exported row | `ExportApiTest` (5 tests) | — |
 | 5.9 | "PackageController: GET /api/v1/projects/{id}/package (ZIP with manifest + transformations YAML + records JSON)" | DONE | `api/PackageController.java` | `PackageApiTest.download_package_returns_zip_with_manifest` | — |
 | 5.10 | "PackageController: POST /api/v1/projects/{id}/package (import .dfpkg, create TransformationEntities)" | DONE | `PackageController.importFromZip()` reads transformations/*.yaml | `PackageApiTest.import_package_creates_transformations` | — |
 | 5.11 | "CsvRendererBean and JsonRendererBean as Spring @Component wrappers" | DONE | `app/render/CsvRendererBean.java extends CsvRenderer @Component`, `app/render/JsonRendererBean.java extends JsonRenderer @Component` | Context loads; ExportController autowires `List<RecordRenderer>` | — |
@@ -221,14 +221,14 @@ requirement. MISSING = neither implementation nor test.
 - 7.4 CLI `docflow project list` — HTTP client call implemented; structural test passes; full integration test needs a live server
 - 7.5 CLI `docflow project create` — HTTP client call implemented; structural test passes; full integration test needs a live server
 
-**Test suite evidence (2026-11-26, post Round-2 adversarial pass):**
+**Test suite evidence (2026-11-26, post AR2 redesign):**
 ```
 docflow-core: 153 tests, 0 failures, 0 skipped
-docflow-app:  108 tests, 0 failures, 5 skipped
+docflow-app:  113 tests, 0 failures, 5 skipped
   (2 Postgres — skipped locally; @EnabledIfEnvironmentVariable executes in CI postgres job)
   (3 Playwright — skipped locally; CI playwright job starts live server and runs all 3)
 docflow-cli:    5 tests, 0 failures, 0 skipped
-Total: 266 tests running, BUILD SUCCESS
+Total: 271 tests running, BUILD SUCCESS
 
 Safety review — Round 1 (prior):
   A1 PASS — evidenceCheck_substring_match_fails, evidenceCheck_accented_value_passes
@@ -251,9 +251,17 @@ Safety review — Round 2 (adversarial paths AR1–AR7):
   AR1 PASS — OllamaExtractor.extract() now calls Anonymiser.hasLeak() before HTTP call;
              throws SecurityException on leaked ICE/IBAN/amount.
              Test: ar1_ollama_extractor_no_leak_check_before_api_call
-  AR2 PASS — RecordController.approveRecord() checks stored checksJson for failing checks;
-             refuses ACCEPTED if any check has passed=false.
-             Test: ar2_approve_bypasses_check_rerun
+  AR2 PASS — RecordApprovalService.approve() re-runs all domain checks on the record's current
+             (corrected) data. All pass → ACCEPTED (path=human-corrected). Any fail → 409 with
+             failingChecks array. override=true + non-empty reason + permission → APPROVED_OVERRIDE
+             + audit_event row. EvidenceCheck excluded from re-run (can't verify line numbers on
+             corrected data). Override gate: admin always; operator only if project.allowOverride=true.
+             V3 Flyway migration adds override_reason, override_failed_checks_json to record and
+             allow_override to project.
+             Tests: ar2_approve_bypasses_check_rerun (AR2 adversarial — expects 409+failingChecks),
+                    RecordApproveApiTest (5 tests: corrected→ACCEPTED, failing→409,
+                    override+reason→APPROVED_OVERRIDE+audit, empty-reason→400,
+                    operator-no-permission→403)
   AR3 PASS — RecordController.patchRecord() merges corrections into dataJson and persists.
              Test: ar3_patch_corrections_not_persisted; RecordApiTest.patch_record_corrections
              (strengthened with DB reload assertion)

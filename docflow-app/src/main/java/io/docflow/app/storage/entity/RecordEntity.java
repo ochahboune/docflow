@@ -40,6 +40,12 @@ public class RecordEntity {
     @JoinColumn(name = "reviewed_by")
     private AppUserEntity reviewedBy;
 
+    @Column(name = "override_reason", columnDefinition = "TEXT")
+    private String overrideReason;
+
+    @Column(name = "override_failed_checks_json", columnDefinition = "TEXT")
+    private String overrideFailedChecksJson;
+
     // transient helper — not stored; patch endpoint uses this to signal modification
     @Transient
     private LocalDateTime updatedAt;
@@ -75,6 +81,12 @@ public class RecordEntity {
 
     public AppUserEntity getReviewedBy() { return reviewedBy; }
     public void setReviewedBy(AppUserEntity reviewedBy) { this.reviewedBy = reviewedBy; }
+
+    public String getOverrideReason() { return overrideReason; }
+    public void setOverrideReason(String overrideReason) { this.overrideReason = overrideReason; }
+
+    public String getOverrideFailedChecksJson() { return overrideFailedChecksJson; }
+    public void setOverrideFailedChecksJson(String overrideFailedChecksJson) { this.overrideFailedChecksJson = overrideFailedChecksJson; }
 
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }

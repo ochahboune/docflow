@@ -2,19 +2,21 @@ package io.docflow.app.api;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.docflow.app.api.dto.ApproveRequest;
 import io.docflow.app.api.dto.RecordPatchRequest;
 import io.docflow.app.storage.entity.RecordEntity;
 import io.docflow.app.storage.repository.DocumentRepository;
 import io.docflow.app.storage.repository.RecordRepository;
+import io.docflow.app.storage.service.RecordApprovalService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -24,12 +26,15 @@ public class RecordController {
 
     private final RecordRepository recordRepository;
     private final DocumentRepository documentRepository;
+    private final RecordApprovalService approvalService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public RecordController(RecordRepository recordRepository,
-                            DocumentRepository documentRepository) {
+                            DocumentRepository documentRepository,
+                            RecordApprovalService approvalService) {
         this.recordRepository = recordRepository;
         this.documentRepository = documentRepository;
+        this.approvalService = approvalService;
     }
 
     @GetMapping("/documents/{id}/record")
@@ -50,7 +55,6 @@ public class RecordController {
     public ResponseEntity<Map<String, Object>> patchRecord(@PathVariable Long id,
                                                            @RequestBody RecordPatchRequest req) {
         return recordRepository.findById(id).map(r -> {
-            // AR3: merge corrections into data_json and persist them
             Map<String, String> corrections = req.getCorrections();
             if (corrections != null && !corrections.isEmpty()) {
                 try {
@@ -69,36 +73,39 @@ public class RecordController {
         }).orElse(ResponseEntity.notFound().build());
     }
 
+    /**
+     * Approve a record.
+     *
+     * Re-runs all domain checks on the record's current (possibly corrected) data.
+     * - All checks pass → 200 ACCEPTED
+     * - Any check fails, no override requested → 409 with failingChecks list
+     * - override=true + non-empty reason + permission → 200 APPROVED_OVERRIDE + audit row
+     * - override=true + empty reason → 400
+     * - override=true + no project permission → 403
+     */
     @PostMapping("/records/{id}/approve")
-    @Operation(summary = "Approve a record — only succeeds if all stored checks pass")
+    @Operation(summary = "Approve a record after re-running all domain checks")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<Map<String, Object>> approveRecord(@PathVariable Long id) {
-        return recordRepository.findById(id).map(r -> {
-            // AR2: refuse to approve when any stored check is failing.
-            // Re-running the full pipeline is not needed; we verify the stored check results.
-            if (hasFailingCheck(r.getChecksJson())) {
-                // Return the record as-is (status unchanged) to signal refusal
-                return ResponseEntity.ok(toMap(r));
-            }
-            r.setStatus("ACCEPTED");
-            r.setReviewedAt(LocalDateTime.now());
-            return ResponseEntity.ok(toMap(recordRepository.save(r)));
-        }).orElse(ResponseEntity.notFound().build());
-    }
+    public ResponseEntity<Map<String, Object>> approveRecord(
+            @PathVariable Long id,
+            @RequestBody(required = false) ApproveRequest req,
+            Authentication auth) {
 
-    /** Returns true if the checksJson contains at least one failed check. */
-    @SuppressWarnings("unchecked")
-    private boolean hasFailingCheck(String checksJson) {
-        if (checksJson == null || checksJson.isBlank() || "[]".equals(checksJson.strip())) {
-            return false;
-        }
-        try {
-            List<Map<String, Object>> checks = objectMapper.readValue(checksJson,
-                new TypeReference<List<Map<String, Object>>>() {});
-            return checks.stream().anyMatch(c -> Boolean.FALSE.equals(c.get("passed")));
-        } catch (Exception e) {
-            return true; // cannot parse → assume failing to be safe
-        }
+        boolean override = req != null && Boolean.TRUE.equals(req.getOverride());
+        String reason = req != null ? req.getReason() : null;
+
+        RecordApprovalService.ApprovalResult result = approvalService.approve(id, override, reason, auth);
+
+        return switch (result) {
+            case RecordApprovalService.ApprovalResult.Accepted a ->
+                ResponseEntity.ok(toMap(a.record()));
+            case RecordApprovalService.ApprovalResult.Overridden o ->
+                ResponseEntity.ok(toMap(o.record()));
+            case RecordApprovalService.ApprovalResult.ChecksFailed f ->
+                ResponseEntity.status(409).body(Map.of("failingChecks", f.failures()));
+            case RecordApprovalService.ApprovalResult.Rejected r ->
+                ResponseEntity.status(r.httpStatus()).body(Map.of("message", r.message()));
+        };
     }
 
     @PostMapping("/records/{id}/reject")
@@ -123,6 +130,7 @@ public class RecordController {
         m.put("complianceStatus", r.getComplianceStatus());
         m.put("createdAt", r.getCreatedAt());
         m.put("reviewedAt", r.getReviewedAt());
+        m.put("overrideReason", r.getOverrideReason());
         return m;
     }
 }

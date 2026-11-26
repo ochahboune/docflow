@@ -66,6 +66,27 @@
             </div>
         </div>
 
+        <!-- Override confirmation dialog -->
+        <dialog id="override-dialog" style="border-radius:8px;border:1px solid #d1d5db;padding:1.5rem;min-width:420px;">
+            <h3 style="margin-top:0;color:#991b1b;">Approuver avec dérogation</h3>
+            <p id="override-checks-summary" style="font-size:0.9rem;color:#374151;margin-bottom:1rem;"></p>
+            <div style="margin-bottom:1rem;">
+                <label for="override-reason" style="display:block;font-weight:600;margin-bottom:0.3rem;">
+                    Motif de dérogation <span style="color:#991b1b;">*</span>
+                </label>
+                <textarea id="override-reason" rows="3"
+                          style="width:100%;box-sizing:border-box;border:1px solid #d1d5db;border-radius:4px;padding:0.5rem;font-size:0.95rem;"
+                          placeholder="Expliquez pourquoi cette dérogation est justifiée…"></textarea>
+                <p id="override-reason-error" style="color:#991b1b;font-size:0.85rem;display:none;">Le motif est obligatoire.</p>
+            </div>
+            <div style="display:flex;gap:0.75rem;justify-content:flex-end;">
+                <button onclick="closeOverrideDialog()" class="btn btn-secondary">Annuler</button>
+                <button onclick="submitOverride()" class="btn" style="background:#991b1b;color:#fff;border:none;">
+                    Confirmer la dérogation
+                </button>
+            </div>
+        </dialog>
+
         <!-- Outputs tab -->
         <div id="pane-outputs" class="tab-pane" style="display:none;">
             <div class="card">
@@ -91,6 +112,42 @@
         document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
         document.getElementById('pane-' + name).style.display = '';
         document.getElementById('tab-' + name).classList.add('active');
+    }
+
+    let _overrideRecordId = null;
+
+    function openOverrideDialog(recordId, failingChecks) {
+        _overrideRecordId = recordId;
+        const summary = document.getElementById('override-checks-summary');
+        const checks = Array.isArray(failingChecks) ? failingChecks : [];
+        summary.innerHTML = checks.length > 0
+            ? '<strong>Vérifications échouées :</strong><ul style="margin:0.5rem 0 0 1rem;">'
+              + checks.map(c => `<li>${c.id}: ${c.message}</li>`).join('')
+              + '</ul>'
+            : '<em>Des vérifications ont échoué.</em>';
+        document.getElementById('override-reason').value = '';
+        document.getElementById('override-reason-error').style.display = 'none';
+        document.getElementById('override-dialog').showModal();
+    }
+
+    function closeOverrideDialog() {
+        document.getElementById('override-dialog').close();
+    }
+
+    function submitOverride() {
+        const reason = document.getElementById('override-reason').value.trim();
+        if (!reason) {
+            document.getElementById('override-reason-error').style.display = 'block';
+            return;
+        }
+        fetch(`/api/v1/records/${_overrideRecordId}/approve`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({override: true, reason})
+        })
+        .then(r => r.json())
+        .then(() => { closeOverrideDialog(); location.reload(); })
+        .catch(() => alert('Erreur lors de la dérogation.'));
     }
 </script>
 </body>

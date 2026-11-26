@@ -134,18 +134,12 @@ class AdversarialRound2Test {
         assertThat(record.get("status")).as("wrong total must produce REVIEW").isEqualTo("REVIEW");
         long recordId = ((Number) record.get("recordId")).longValue();
 
-        // Approve without correcting the data
-        MvcResult approveResult = mockMvc.perform(
-                post("/api/v1/records/{id}/approve", recordId))
-                .andExpect(status().isOk()).andReturn();
-
-        Map<String, Object> approved = json(approveResult);
-
-        // FAILS: status becomes ACCEPTED even though SumCheck still fails on the stored data.
-        // A correct implementation would refuse approval or re-run checks and return REVIEW.
-        assertThat(approved.get("status"))
-                .as("approve must not set ACCEPTED when SumCheck still fails on stored data")
-                .isNotEqualTo("ACCEPTED");
+        // Re-running checks on the corrected data: 1000 + 200 = 1200 ≠ 999.99 → SumCheck fails.
+        // The approve endpoint must return 409 with the list of failing checks.
+        mockMvc.perform(post("/api/v1/records/{id}/approve", recordId))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.failingChecks").isArray())
+                .andExpect(jsonPath("$.failingChecks.length()").value(org.hamcrest.Matchers.greaterThan(0)));
     }
 
     // -------------------------------------------------------------------------

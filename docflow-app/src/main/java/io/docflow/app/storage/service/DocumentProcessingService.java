@@ -91,6 +91,7 @@ public class DocumentProcessingService {
         record.setCreatedAt(LocalDateTime.now());
         RecordEntity saved = recordRepository.save(record);
 
+        doc.setTransformation(transformation);
         doc.setStatus("PROCESSED");
         documentRepository.save(doc);
 

@@ -16,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -25,7 +26,7 @@ import java.util.stream.Collectors;
 @Tag(name = "Export", description = "Export accepted records in various formats")
 public class ExportController {
 
-    private static final String ACCEPTED = "ACCEPTED";
+    private static final List<String> EXPORT_STATUSES = List.of("ACCEPTED", "APPROVED_OVERRIDE");
 
     private final ProjectRepository projectRepository;
     private final TransformationRepository transformationRepository;
@@ -49,7 +50,7 @@ public class ExportController {
     }
 
     @GetMapping("/projects/{id}/export")
-    @Operation(summary = "Export all ACCEPTED records for a project")
+    @Operation(summary = "Export all accepted records for a project (ACCEPTED and APPROVED_OVERRIDE)")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<byte[]> exportProject(
             @PathVariable Long id,
@@ -59,12 +60,12 @@ public class ExportController {
             return ResponseEntity.notFound().build();
         }
 
-        List<RecordEntity> entities = recordRepository.findByDocumentProjectIdAndStatus(id, ACCEPTED);
+        List<RecordEntity> entities = recordRepository.findByDocumentProjectIdAndStatusIn(id, EXPORT_STATUSES);
         return buildResponse(entities, format);
     }
 
     @GetMapping("/transformations/{id}/export")
-    @Operation(summary = "Export all ACCEPTED records for a transformation")
+    @Operation(summary = "Export all accepted records for a transformation (ACCEPTED and APPROVED_OVERRIDE)")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<byte[]> exportTransformation(
             @PathVariable Long id,
@@ -74,7 +75,7 @@ public class ExportController {
             return ResponseEntity.notFound().build();
         }
 
-        List<RecordEntity> entities = recordRepository.findByDocumentTransformationIdAndStatus(id, ACCEPTED);
+        List<RecordEntity> entities = recordRepository.findByDocumentTransformationIdAndStatusIn(id, EXPORT_STATUSES);
         return buildResponse(entities, format);
     }
 
@@ -85,7 +86,7 @@ public class ExportController {
         }
 
         List<Map<String, Object>> records = entities.stream()
-                .map(this::parseDataJson)
+                .map(this::toExportMap)
                 .collect(Collectors.toList());
 
         try {
@@ -105,6 +106,15 @@ public class ExportController {
                 .filter(r -> r.format().equalsIgnoreCase(format))
                 .findFirst()
                 .orElse(null);
+    }
+
+    private Map<String, Object> toExportMap(RecordEntity entity) {
+        Map<String, Object> data = parseDataJson(entity);
+        // Add the _overridden flag so consumers can distinguish override-approved rows
+        boolean overridden = "APPROVED_OVERRIDE".equals(entity.getStatus());
+        Map<String, Object> result = new LinkedHashMap<>(data);
+        result.put("_overridden", overridden);
+        return result;
     }
 
     private Map<String, Object> parseDataJson(RecordEntity entity) {

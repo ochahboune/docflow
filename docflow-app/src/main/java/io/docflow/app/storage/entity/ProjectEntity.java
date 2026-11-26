@@ -29,6 +29,9 @@ public class ProjectEntity {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt = LocalDateTime.now();
 
+    @Column(name = "allow_override", nullable = false)
+    private boolean allowOverride = false;
+
     @OneToMany(mappedBy = "project", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<TransformationEntity> transformations = new ArrayList<>();
 
@@ -66,4 +69,7 @@ public class ProjectEntity {
 
     public List<DocumentEntity> getDocuments() { return documents; }
     public void setDocuments(List<DocumentEntity> documents) { this.documents = documents; }
+
+    public boolean isAllowOverride() { return allowOverride; }
+    public void setAllowOverride(boolean allowOverride) { this.allowOverride = allowOverride; }
 }

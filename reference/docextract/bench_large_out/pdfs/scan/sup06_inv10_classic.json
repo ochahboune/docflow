@@ -1,0 +1,31 @@
+{
+  "vendor": "CASABLANCA SUPPLY CO",
+  "vendor_ice": "334455667000006",
+  "invoice_number": "FC-2024-0010",
+  "date": "05/06/2024",
+  "bill_to": "GRAND SUD DISTRIBUTION",
+  "client_ice": "666777888000055",
+  "subtotal": 22420.96,
+  "tax": 4306.49,
+  "total": 26727.45,
+  "lines": [
+    {
+      "description": "Transport et logistique",
+      "qty": 11,
+      "unit_price": 269.24,
+      "amount": 2961.64
+    },
+    {
+      "description": "Services informatiques",
+      "qty": 19,
+      "unit_price": 974.15,
+      "amount": 18508.85
+    },
+    {
+      "description": "Fournitures de bureau",
+      "qty": 17,
+      "unit_price": 55.91,
+      "amount": 950.47
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "vendor": "ATLAS INDUSTRIES SA",
+  "vendor_ice": "987654321000002",
+  "invoice_number": "FACT/2024/0005",
+  "date": "14/11/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 32487.41,
+  "tax": 6447.36,
+  "total": 38934.77,
+  "lines": [
+    {
+      "description": "Équipement informatique",
+      "qty": 15,
+      "unit_price": 1293.67,
+      "amount": 19405.05
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 18,
+      "unit_price": 680.39,
+      "amount": 12247.02
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 1,
+      "unit_price": 388.1,
+      "amount": 388.1
+    },
+    {
+      "description": "Produits alimentaires",
+      "qty": 4,
+      "unit_price": 111.81,
+      "amount": 447.24
+    }
+  ]
+}

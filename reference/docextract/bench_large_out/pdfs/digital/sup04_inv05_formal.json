@@ -1,0 +1,31 @@
+{
+  "vendor": "NORD AFRIQUE SERVICES",
+  "vendor_ice": "556677889000004",
+  "invoice_number": "F20240005",
+  "date": "07/10/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 4870.14,
+  "tax": 636.8,
+  "total": 5506.94,
+  "lines": [
+    {
+      "description": "Produits alimentaires",
+      "qty": 20,
+      "unit_price": 102.87,
+      "amount": 2057.4
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 4,
+      "unit_price": 411.12,
+      "amount": 1644.48
+    },
+    {
+      "description": "Fournitures de bureau",
+      "qty": 6,
+      "unit_price": 194.71,
+      "amount": 1168.26
+    }
+  ]
+}

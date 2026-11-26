@@ -1,0 +1,31 @@
+{
+  "vendor": "CASABLANCA SUPPLY CO",
+  "vendor_ice": "334455667000006",
+  "invoice_number": "FC-2024-0011",
+  "date": "24/10/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 9615.22,
+  "tax": 1643.63,
+  "total": 11258.85,
+  "lines": [
+    {
+      "description": "Produits alimentaires",
+      "qty": 8,
+      "unit_price": 106.39,
+      "amount": 851.12
+    },
+    {
+      "description": "Pièces détachées auto",
+      "qty": 20,
+      "unit_price": 350.38,
+      "amount": 7007.6
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 5,
+      "unit_price": 351.3,
+      "amount": 1756.5
+    }
+  ]
+}

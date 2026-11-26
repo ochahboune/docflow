@@ -1,0 +1,37 @@
+{
+  "vendor": "ACME MAROC SARL",
+  "vendor_ice": "123456789000001",
+  "invoice_number": "FC-2024-0002",
+  "date": "17/04/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 12484.64,
+  "tax": 1880.49,
+  "total": 14365.13,
+  "lines": [
+    {
+      "description": "Matériaux de construction",
+      "qty": 18,
+      "unit_price": 233.9,
+      "amount": 4210.2
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 15,
+      "unit_price": 356.24,
+      "amount": 5343.6
+    },
+    {
+      "description": "Pièces détachées auto",
+      "qty": 1,
+      "unit_price": 655.28,
+      "amount": 655.28
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 6,
+      "unit_price": 379.26,
+      "amount": 2275.56
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "vendor": "GRAND ATLAS COMMERCE SA",
+  "vendor_ice": "667788990000009",
+  "invoice_number": "F20240005",
+  "date": "03/03/2024",
+  "bill_to": "ATLANTIQUE COMMERCE SA",
+  "client_ice": "777888999000033",
+  "subtotal": 18614.25,
+  "tax": 3722.85,
+  "total": 22337.1,
+  "lines": [
+    {
+      "description": "Matériel électrique",
+      "qty": 16,
+      "unit_price": 211.58,
+      "amount": 3385.28
+    },
+    {
+      "description": "Fournitures de bureau",
+      "qty": 12,
+      "unit_price": 74.44,
+      "amount": 893.28
+    },
+    {
+      "description": "Pièces détachées auto",
+      "qty": 19,
+      "unit_price": 754.51,
+      "amount": 14335.69
+    }
+  ]
+}

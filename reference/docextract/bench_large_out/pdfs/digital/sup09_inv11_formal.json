@@ -1,0 +1,37 @@
+{
+  "vendor": "GRAND ATLAS COMMERCE SA",
+  "vendor_ice": "667788990000009",
+  "invoice_number": "F20240011",
+  "date": "18/03/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 14790.76,
+  "tax": 2918.14,
+  "total": 17708.9,
+  "lines": [
+    {
+      "description": "Matériel électrique",
+      "qty": 10,
+      "unit_price": 132.28,
+      "amount": 1322.8
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 4,
+      "unit_price": 166.71,
+      "amount": 666.84
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 14,
+      "unit_price": 569.48,
+      "amount": 7972.72
+    },
+    {
+      "description": "Matériaux de construction",
+      "qty": 20,
+      "unit_price": 241.42,
+      "amount": 4828.4
+    }
+  ]
+}

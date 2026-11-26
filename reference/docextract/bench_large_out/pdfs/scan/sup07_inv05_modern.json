@@ -1,0 +1,31 @@
+{
+  "vendor": "RIAD IMPORT EXPORT SARL",
+  "vendor_ice": "445566778000007",
+  "invoice_number": "FACT/2024/0005",
+  "date": "22/02/2024",
+  "bill_to": "MEDINA TRADING SARL",
+  "client_ice": "333444555000044",
+  "subtotal": 10215.86,
+  "tax": 2043.17,
+  "total": 12259.03,
+  "lines": [
+    {
+      "description": "Travaux d'installation",
+      "qty": 8,
+      "unit_price": 544.0,
+      "amount": 4352.0
+    },
+    {
+      "description": "Matériaux de construction",
+      "qty": 11,
+      "unit_price": 252.18,
+      "amount": 2773.98
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 12,
+      "unit_price": 257.49,
+      "amount": 3089.88
+    }
+  ]
+}

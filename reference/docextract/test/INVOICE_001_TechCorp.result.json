@@ -1,0 +1,56 @@
+{
+  "document": "test/INVOICE_001_TechCorp.pdf",
+  "status": "ACCEPTED",
+  "mode": "single",
+  "data": {
+    "vendor": "TECHCORP SOLUTIONS",
+    "invoice_number": "INV-2024-0547",
+    "date": "15/03/2024",
+    "due_date": "14/04/2024",
+    "bill_to": "Enterprise Solutions Inc",
+    "subtotal": 6500.0,
+    "tax": 1300.0,
+    "total": 7800.0,
+    "lines": [
+      {
+        "description": "Cloud Software License (Annual)",
+        "qty": 5,
+        "unit_price": 200.0,
+        "amount": 1000.0
+      },
+      {
+        "description": "Implementation Services",
+        "qty": 40,
+        "unit_price": 75.0,
+        "amount": 3000.0
+      },
+      {
+        "description": "Training Sessions (2 days)",
+        "qty": 2,
+        "unit_price": 500.0,
+        "amount": 1000.0
+      },
+      {
+        "description": "Technical Support (3 months)",
+        "qty": 1,
+        "unit_price": 1500.0,
+        "amount": 1500.0
+      }
+    ],
+    "date_raw": "15 March 2024",
+    "due_date_raw": "14 April 2024"
+  },
+  "disagreements": [],
+  "rule_errors": [],
+  "evidence_warnings": [],
+  "supplier_notes": [],
+  "timing": {
+    "ocr_s": 0.06,
+    "text_src": "text_layer",
+    "extract_a_s": 307.83,
+    "a_prompt_tokens": 1542,
+    "a_output_tokens": 252,
+    "a_prompt_s": 74.896,
+    "a_output_s": 50.032
+  }
+}

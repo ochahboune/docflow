@@ -1,0 +1,31 @@
+{
+  "vendor": "GRAND ATLAS COMMERCE SA",
+  "vendor_ice": "667788990000009",
+  "invoice_number": "F20240007",
+  "date": "05/10/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 25521.83,
+  "tax": 4930.75,
+  "total": 30452.58,
+  "lines": [
+    {
+      "description": "Matériaux de construction",
+      "qty": 18,
+      "unit_price": 336.86,
+      "amount": 6063.48
+    },
+    {
+      "description": "Services informatiques",
+      "qty": 17,
+      "unit_price": 1066.05,
+      "amount": 18122.85
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 10,
+      "unit_price": 133.55,
+      "amount": 1335.5
+    }
+  ]
+}

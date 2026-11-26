@@ -1,0 +1,25 @@
+{
+  "vendor": "ATLAS INDUSTRIES SA",
+  "vendor_ice": "987654321000002",
+  "invoice_number": "FACT/2024/0011",
+  "date": "18/02/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 2789.73,
+  "tax": 390.56,
+  "total": 3180.29,
+  "lines": [
+    {
+      "description": "Transport et logistique",
+      "qty": 5,
+      "unit_price": 476.64,
+      "amount": 2383.2
+    },
+    {
+      "description": "Produits alimentaires",
+      "qty": 3,
+      "unit_price": 135.51,
+      "amount": 406.53
+    }
+  ]
+}

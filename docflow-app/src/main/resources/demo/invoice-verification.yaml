@@ -1,0 +1,64 @@
+name: "Invoice Verification"
+description: "Verifies Moroccan supplier invoices (HT, TVA, TTC amounts + ICE identity)"
+reviewPolicy: "review"
+layoutField: "vendor_ice"
+dateFields:
+  - invoice_date
+  - due_date
+fieldDescriptions:
+  invoice_number: "Numéro de facture (ex: FAC-2024-0001)"
+  invoice_date: "Date d'émission de la facture"
+  due_date: "Date d'échéance"
+  vendor_ice: "ICE du fournisseur (15 chiffres)"
+  client_ice: "ICE du client (15 chiffres)"
+  amount_ht: "Montant hors taxes (HT)"
+  amount_tva: "Montant de la TVA"
+  amount_ttc: "Montant toutes taxes comprises (TTC)"
+schema:
+  type: object
+  required:
+    - invoice_number
+    - vendor_ice
+    - amount_ttc
+  properties:
+    invoice_number:
+      type: string
+    invoice_date:
+      type: string
+    due_date:
+      type: string
+    vendor_ice:
+      type: string
+    client_ice:
+      type: string
+    amount_ht:
+      type: number
+    amount_tva:
+      type: number
+    amount_ttc:
+      type: number
+rules:
+  - type: sum
+    total: amount_ttc
+    addends:
+      - amount_ht
+      - amount_tva
+  - type: pattern
+    field: vendor_ice
+    pattern: "^\\d{15}$"
+    message: "ICE fournisseur doit contenir exactement 15 chiffres"
+  - type: pattern
+    field: invoice_number
+    pattern: "^[A-Z0-9\\-/]+$"
+    message: "Numéro de facture invalide"
+shots:
+  - text: |
+      FACTURE N° FAC-2024-0001
+      Date: 15/01/2024
+      ICE Fournisseur: 123456789000001
+      ICE Client: 999888777000001
+      Montant HT: 10 000,00 DH
+      TVA (20%): 2 000,00 DH
+      Montant TTC: 12 000,00 DH
+    expected: >
+      {"data":{"invoice_number":"FAC-2024-0001","invoice_date":"15/01/2024","vendor_ice":"123456789000001","client_ice":"999888777000001","amount_ht":10000.00,"amount_tva":2000.00,"amount_ttc":12000.00},"lines":{"invoice_number":1,"invoice_date":2,"vendor_ice":3,"client_ice":4,"amount_ht":5,"amount_tva":6,"amount_ttc":7}}

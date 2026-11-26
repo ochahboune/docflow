@@ -1,0 +1,2 @@
+requests>=2.28
+pypdfium2>=4.0        # only needed for PDF input

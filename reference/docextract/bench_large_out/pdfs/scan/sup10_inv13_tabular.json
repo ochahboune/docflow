@@ -1,0 +1,31 @@
+{
+  "vendor": "SAHARA DISTRIBUTION SARL",
+  "vendor_ice": "778899001000010",
+  "invoice_number": "FAC/00013",
+  "date": "03/08/2024",
+  "bill_to": "GRAND SUD DISTRIBUTION",
+  "client_ice": "666777888000055",
+  "subtotal": 10182.54,
+  "tax": 1837.48,
+  "total": 12020.02,
+  "lines": [
+    {
+      "description": "Travaux d'installation",
+      "qty": 17,
+      "unit_price": 403.85,
+      "amount": 6865.45
+    },
+    {
+      "description": "Produits alimentaires",
+      "qty": 14,
+      "unit_price": 107.5,
+      "amount": 1505.0
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 7,
+      "unit_price": 258.87,
+      "amount": 1812.09
+    }
+  ]
+}

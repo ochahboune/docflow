@@ -1,0 +1,37 @@
+{
+  "vendor": "SAHARA DISTRIBUTION SARL",
+  "vendor_ice": "778899001000010",
+  "invoice_number": "FAC/00004",
+  "date": "16/04/2024",
+  "bill_to": "MEDINA TRADING SARL",
+  "client_ice": "333444555000044",
+  "subtotal": 7791.44,
+  "tax": 1406.86,
+  "total": 9198.3,
+  "lines": [
+    {
+      "description": "Pièces détachées auto",
+      "qty": 2,
+      "unit_price": 360.72,
+      "amount": 721.44
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 7,
+      "unit_price": 360.54,
+      "amount": 2523.78
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 16,
+      "unit_price": 131.74,
+      "amount": 2107.84
+    },
+    {
+      "description": "Matériaux de construction",
+      "qty": 14,
+      "unit_price": 174.17,
+      "amount": 2438.38
+    }
+  ]
+}

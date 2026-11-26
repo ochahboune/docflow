@@ -1,0 +1,25 @@
+{
+  "vendor": "NORD AFRIQUE SERVICES",
+  "vendor_ice": "556677889000004",
+  "invoice_number": "F20240012",
+  "date": "23/07/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 4785.12,
+  "tax": 442.95,
+  "total": 5228.07,
+  "lines": [
+    {
+      "description": "Produits alimentaires",
+      "qty": 16,
+      "unit_price": 96.42,
+      "amount": 1542.72
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 12,
+      "unit_price": 270.2,
+      "amount": 3242.4
+    }
+  ]
+}

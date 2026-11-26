@@ -1,0 +1,37 @@
+{
+  "vendor": "NORD AFRIQUE SERVICES",
+  "vendor_ice": "556677889000004",
+  "invoice_number": "F20240009",
+  "date": "27/07/2024",
+  "bill_to": "MEDINA TRADING SARL",
+  "client_ice": "333444555000044",
+  "subtotal": 13279.54,
+  "tax": 2259.26,
+  "total": 15538.8,
+  "lines": [
+    {
+      "description": "Matériel électrique",
+      "qty": 8,
+      "unit_price": 262.76,
+      "amount": 2102.08
+    },
+    {
+      "description": "Produits alimentaires",
+      "qty": 3,
+      "unit_price": 63.47,
+      "amount": 190.41
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 15,
+      "unit_price": 197.55,
+      "amount": 2963.25
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 15,
+      "unit_price": 534.92,
+      "amount": 8023.8
+    }
+  ]
+}

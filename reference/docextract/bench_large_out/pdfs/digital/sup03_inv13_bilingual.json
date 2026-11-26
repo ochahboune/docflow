@@ -1,0 +1,37 @@
+{
+  "vendor": "MAGHREB TECH SARL",
+  "vendor_ice": "112233445000003",
+  "invoice_number": "INV-2024-013",
+  "date": "09/11/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 7834.86,
+  "tax": 1440.73,
+  "total": 9275.59,
+  "lines": [
+    {
+      "description": "Services informatiques",
+      "qty": 3,
+      "unit_price": 942.19,
+      "amount": 2826.57
+    },
+    {
+      "description": "Pièces détachées auto",
+      "qty": 8,
+      "unit_price": 363.03,
+      "amount": 2904.24
+    },
+    {
+      "description": "Produits alimentaires",
+      "qty": 11,
+      "unit_price": 137.16,
+      "amount": 1508.76
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 3,
+      "unit_price": 198.43,
+      "amount": 595.29
+    }
+  ]
+}

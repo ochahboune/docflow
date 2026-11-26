@@ -1,0 +1,31 @@
+{
+  "vendor": "CASABLANCA SUPPLY CO",
+  "vendor_ice": "334455667000006",
+  "invoice_number": "FC-2024-0001",
+  "date": "24/05/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 12086.19,
+  "tax": 2417.24,
+  "total": 14503.43,
+  "lines": [
+    {
+      "description": "Matériel électrique",
+      "qty": 15,
+      "unit_price": 198.49,
+      "amount": 2977.35
+    },
+    {
+      "description": "Services informatiques",
+      "qty": 12,
+      "unit_price": 599.2,
+      "amount": 7190.4
+    },
+    {
+      "description": "Fournitures de bureau",
+      "qty": 18,
+      "unit_price": 106.58,
+      "amount": 1918.44
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "vendor": "MERIDIEN DISTRIBUTION SA",
+  "vendor_ice": "223344556000005",
+  "invoice_number": "FAC/00012",
+  "date": "28/11/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 32557.18,
+  "tax": 6511.44,
+  "total": 39068.62,
+  "lines": [
+    {
+      "description": "Services informatiques",
+      "qty": 17,
+      "unit_price": 625.6,
+      "amount": 10635.2
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 16,
+      "unit_price": 562.7,
+      "amount": 9003.2
+    },
+    {
+      "description": "Matériaux de construction",
+      "qty": 2,
+      "unit_price": 190.71,
+      "amount": 381.42
+    },
+    {
+      "description": "Équipement informatique",
+      "qty": 18,
+      "unit_price": 696.52,
+      "amount": 12537.36
+    }
+  ]
+}

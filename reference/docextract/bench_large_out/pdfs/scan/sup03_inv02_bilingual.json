@@ -1,0 +1,37 @@
+{
+  "vendor": "MAGHREB TECH SARL",
+  "vendor_ice": "112233445000003",
+  "invoice_number": "INV-2024-002",
+  "date": "12/08/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 22209.57,
+  "tax": 4441.91,
+  "total": 26651.48,
+  "lines": [
+    {
+      "description": "Fournitures de bureau",
+      "qty": 14,
+      "unit_price": 121.84,
+      "amount": 1705.76
+    },
+    {
+      "description": "Équipement informatique",
+      "qty": 8,
+      "unit_price": 1506.65,
+      "amount": 12053.2
+    },
+    {
+      "description": "Services informatiques",
+      "qty": 9,
+      "unit_price": 532.63,
+      "amount": 4793.67
+    },
+    {
+      "description": "Pièces détachées auto",
+      "qty": 14,
+      "unit_price": 261.21,
+      "amount": 3656.94
+    }
+  ]
+}

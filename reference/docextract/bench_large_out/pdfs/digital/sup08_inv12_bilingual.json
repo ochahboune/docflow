@@ -1,0 +1,31 @@
+{
+  "vendor": "FARO SERVICES SARL",
+  "vendor_ice": "556677889000008",
+  "invoice_number": "INV-2024-012",
+  "date": "10/02/2024",
+  "bill_to": "GRAND SUD DISTRIBUTION",
+  "client_ice": "666777888000055",
+  "subtotal": 14514.9,
+  "tax": 2837.24,
+  "total": 17352.14,
+  "lines": [
+    {
+      "description": "Services informatiques",
+      "qty": 12,
+      "unit_price": 1048.53,
+      "amount": 12582.36
+    },
+    {
+      "description": "Matériaux de construction",
+      "qty": 3,
+      "unit_price": 278.93,
+      "amount": 836.79
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 3,
+      "unit_price": 365.25,
+      "amount": 1095.75
+    }
+  ]
+}

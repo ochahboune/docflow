@@ -1,0 +1,31 @@
+{
+  "vendor": "FARO SERVICES SARL",
+  "vendor_ice": "556677889000008",
+  "invoice_number": "INV-2024-008",
+  "date": "10/09/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 11767.15,
+  "tax": 2353.43,
+  "total": 14120.58,
+  "lines": [
+    {
+      "description": "Matériaux de construction",
+      "qty": 19,
+      "unit_price": 293.7,
+      "amount": 5580.3
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 10,
+      "unit_price": 387.34,
+      "amount": 3873.4
+    },
+    {
+      "description": "Pièces détachées auto",
+      "qty": 3,
+      "unit_price": 771.15,
+      "amount": 2313.45
+    }
+  ]
+}

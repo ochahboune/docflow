@@ -1,0 +1,25 @@
+{
+  "vendor": "MAGHREB TECH SARL",
+  "vendor_ice": "112233445000003",
+  "invoice_number": "INV-2024-010",
+  "date": "20/08/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 15488.28,
+  "tax": 3097.66,
+  "total": 18585.94,
+  "lines": [
+    {
+      "description": "Services informatiques",
+      "qty": 19,
+      "unit_price": 474.99,
+      "amount": 9024.81
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 13,
+      "unit_price": 497.19,
+      "amount": 6463.47
+    }
+  ]
+}

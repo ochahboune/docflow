@@ -1,0 +1,31 @@
+{
+  "vendor": "FARO SERVICES SARL",
+  "vendor_ice": "556677889000008",
+  "invoice_number": "INV-2024-015",
+  "date": "18/10/2024",
+  "bill_to": "MEDINA TRADING SARL",
+  "client_ice": "333444555000044",
+  "subtotal": 17980.92,
+  "tax": 2370.55,
+  "total": 20351.47,
+  "lines": [
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 15,
+      "unit_price": 489.95,
+      "amount": 7349.25
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 17,
+      "unit_price": 360.46,
+      "amount": 6127.82
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 13,
+      "unit_price": 346.45,
+      "amount": 4503.85
+    }
+  ]
+}

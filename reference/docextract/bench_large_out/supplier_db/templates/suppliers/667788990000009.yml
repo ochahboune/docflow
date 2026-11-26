@@ -1,0 +1,44 @@
+template_name: '667788990000009'
+issuer: GRAND ATLAS COMMERCE SA
+keywords:
+- '667788990000009'
+exclude_keywords: []
+required_fields: []
+state: validated
+_seen: 2
+fields:
+  vendor:
+    parser: regex
+    regex: (?im)^Dénomination[^\S\n]*[:\-]?[^\S\n]*([^\r\n]+)
+  vendor_ice:
+    parser: regex
+    regex: (?im)^I\.C\.E[^\S\n]*[:\-]?[^\S\n]*(\d{15})
+  invoice_number:
+    parser: regex
+    regex: (?im)^Facture[^\S\n]+N°[^\S\n]*[:\-]?[^\S\n]*([A-Z][A-Z0-9\-/]+)
+  date:
+    parser: regex
+    regex: (?im)^Le[^\S\n]*[:\-]?[^\S\n]*(\d{2}\.\d{2}\.\d{4})
+  bill_to:
+    parser: regex
+    regex: (?im)^Nom[^\S\n]+client[^\S\n]*[:\-]?[^\S\n]*([^\r\n]+)
+  client_ice:
+    parser: regex
+    regex: (?im)^ICE[^\S\n]+client[^\S\n]*[:\-]?[^\S\n]*(\d{15})
+  subtotal:
+    parser: regex
+    regex: (?im)^TOTAL[^\S\n]+HT[^\S\n]*[:\-]?[^\S\n]*([\d]+\.[\d]{1,2})
+    type: float
+  tax:
+    parser: regex
+    regex: (?im)^T\.V\.A[^\S\n]*[:\-]?[^\S\n]*([\d]+\.[\d]{1,2})
+    type: float
+  total:
+    parser: regex
+    regex: (?im)^TOTAL[^\S\n]+TTC[^\S\n]*[:\-]?[^\S\n]*([\d]+\.[\d]{1,2})
+    type: float
+options:
+  decimal_separator: .
+  remove_whitespace: false
+  remove_accents: false
+  lowercase: false

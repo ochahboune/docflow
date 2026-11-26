@@ -1,0 +1,25 @@
+{
+  "vendor": "ATLAS INDUSTRIES SA",
+  "vendor_ice": "987654321000002",
+  "invoice_number": "FACT/2024/0013",
+  "date": "18/12/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 2478.29,
+  "tax": 429.32,
+  "total": 2907.61,
+  "lines": [
+    {
+      "description": "Produits alimentaires",
+      "qty": 20,
+      "unit_price": 55.28,
+      "amount": 1105.6
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 11,
+      "unit_price": 124.79,
+      "amount": 1372.69
+    }
+  ]
+}

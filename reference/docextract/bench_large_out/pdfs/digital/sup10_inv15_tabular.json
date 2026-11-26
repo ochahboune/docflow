@@ -1,0 +1,25 @@
+{
+  "vendor": "SAHARA DISTRIBUTION SARL",
+  "vendor_ice": "778899001000010",
+  "invoice_number": "FAC/00015",
+  "date": "28/05/2024",
+  "bill_to": "GRAND SUD DISTRIBUTION",
+  "client_ice": "666777888000055",
+  "subtotal": 6819.34,
+  "tax": 1295.9,
+  "total": 8115.24,
+  "lines": [
+    {
+      "description": "Produits alimentaires",
+      "qty": 18,
+      "unit_price": 62.93,
+      "amount": 1132.74
+    },
+    {
+      "description": "Pièces détachées auto",
+      "qty": 10,
+      "unit_price": 568.66,
+      "amount": 5686.6
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "vendor": "MAGHREB TECH SARL",
+  "vendor_ice": "112233445000003",
+  "invoice_number": "INV-2024-013",
+  "date": "04/04/2024",
+  "bill_to": "GRAND SUD DISTRIBUTION",
+  "client_ice": "666777888000055",
+  "subtotal": 42714.34,
+  "tax": 8542.87,
+  "total": 51257.21,
+  "lines": [
+    {
+      "description": "Matériaux de construction",
+      "qty": 8,
+      "unit_price": 215.35,
+      "amount": 1722.8
+    },
+    {
+      "description": "Services informatiques",
+      "qty": 16,
+      "unit_price": 861.14,
+      "amount": 13778.24
+    },
+    {
+      "description": "Équipement informatique",
+      "qty": 18,
+      "unit_price": 1511.85,
+      "amount": 27213.3
+    }
+  ]
+}

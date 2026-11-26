@@ -1,0 +1,25 @@
+{
+  "vendor": "SAHARA DISTRIBUTION SARL",
+  "vendor_ice": "778899001000010",
+  "invoice_number": "FAC/00011",
+  "date": "17/06/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 7727.82,
+  "tax": 1545.56,
+  "total": 9273.38,
+  "lines": [
+    {
+      "description": "Équipement informatique",
+      "qty": 5,
+      "unit_price": 855.1,
+      "amount": 4275.5
+    },
+    {
+      "description": "Pièces détachées auto",
+      "qty": 16,
+      "unit_price": 215.77,
+      "amount": 3452.32
+    }
+  ]
+}

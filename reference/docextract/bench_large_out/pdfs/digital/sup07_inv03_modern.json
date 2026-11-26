@@ -1,0 +1,25 @@
+{
+  "vendor": "RIAD IMPORT EXPORT SARL",
+  "vendor_ice": "445566778000007",
+  "invoice_number": "FACT/2024/0003",
+  "date": "21/07/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 7268.52,
+  "tax": 1453.7,
+  "total": 8722.22,
+  "lines": [
+    {
+      "description": "Services informatiques",
+      "qty": 9,
+      "unit_price": 329.44,
+      "amount": 2964.96
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 12,
+      "unit_price": 358.63,
+      "amount": 4303.56
+    }
+  ]
+}

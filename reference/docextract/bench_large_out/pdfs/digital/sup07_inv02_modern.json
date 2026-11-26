@@ -1,0 +1,25 @@
+{
+  "vendor": "RIAD IMPORT EXPORT SARL",
+  "vendor_ice": "445566778000007",
+  "invoice_number": "FACT/2024/0002",
+  "date": "04/02/2024",
+  "bill_to": "MEDINA TRADING SARL",
+  "client_ice": "333444555000044",
+  "subtotal": 6045.8,
+  "tax": 968.31,
+  "total": 7014.11,
+  "lines": [
+    {
+      "description": "Transport et logistique",
+      "qty": 13,
+      "unit_price": 308.78,
+      "amount": 4014.14
+    },
+    {
+      "description": "Fournitures de bureau",
+      "qty": 18,
+      "unit_price": 112.87,
+      "amount": 2031.66
+    }
+  ]
+}

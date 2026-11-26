@@ -1,0 +1,25 @@
+{
+  "vendor": "SAHARA DISTRIBUTION SARL",
+  "vendor_ice": "778899001000010",
+  "invoice_number": "FAC/00014",
+  "date": "17/02/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 1227.52,
+  "tax": 220.76,
+  "total": 1448.28,
+  "lines": [
+    {
+      "description": "Produits alimentaires",
+      "qty": 6,
+      "unit_price": 68.72,
+      "amount": 412.32
+    },
+    {
+      "description": "Fournitures de bureau",
+      "qty": 8,
+      "unit_price": 101.9,
+      "amount": 815.2
+    }
+  ]
+}

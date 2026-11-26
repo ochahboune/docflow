@@ -1,0 +1,25 @@
+{
+  "vendor": "MAGHREB TECH SARL",
+  "vendor_ice": "112233445000003",
+  "invoice_number": "INV-2024-007",
+  "date": "05/09/2024",
+  "bill_to": "ATLANTIQUE COMMERCE SA",
+  "client_ice": "777888999000033",
+  "subtotal": 5039.96,
+  "tax": 1007.99,
+  "total": 6047.95,
+  "lines": [
+    {
+      "description": "Travaux d'installation",
+      "qty": 6,
+      "unit_price": 557.76,
+      "amount": 3346.56
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 10,
+      "unit_price": 169.34,
+      "amount": 1693.4
+    }
+  ]
+}

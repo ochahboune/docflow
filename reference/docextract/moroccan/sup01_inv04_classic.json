@@ -1,0 +1,25 @@
+{
+  "vendor": "ACME MAROC SARL",
+  "vendor_ice": "123456789000001",
+  "invoice_number": "FC-2024-0004",
+  "date": "26/05/2024",
+  "bill_to": "GRAND SUD DISTRIBUTION",
+  "client_ice": "666777888000055",
+  "subtotal": 7011.74,
+  "tax": 1263.84,
+  "total": 8275.58,
+  "lines": [
+    {
+      "description": "Services informatiques",
+      "qty": 4,
+      "unit_price": 1175.8,
+      "amount": 4703.2
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 13,
+      "unit_price": 177.58,
+      "amount": 2308.54
+    }
+  ]
+}

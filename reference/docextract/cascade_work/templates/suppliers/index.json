@@ -1,0 +1,23 @@
+{
+  "123456789000001": {
+    "state": "validated",
+    "issuer": "ACME MAROC SARL",
+    "file": "cascade_work/templates/suppliers/123456789000001.yml",
+    "updated": "2026-11-25 13:16",
+    "seen": 2
+  },
+  "987654321000002": {
+    "state": "validated",
+    "issuer": "ATLAS INDUSTRIES SA",
+    "file": "cascade_work/templates/suppliers/987654321000002.yml",
+    "updated": "2026-11-25 13:17",
+    "seen": 2
+  },
+  "112233445000003": {
+    "state": "validated",
+    "issuer": "MAGHREB TECH SARL",
+    "file": "cascade_work/templates/suppliers/112233445000003.yml",
+    "updated": "2026-11-25 13:19",
+    "seen": 2
+  }
+}

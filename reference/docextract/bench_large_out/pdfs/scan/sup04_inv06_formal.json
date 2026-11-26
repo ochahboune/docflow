@@ -1,0 +1,31 @@
+{
+  "vendor": "NORD AFRIQUE SERVICES",
+  "vendor_ice": "556677889000004",
+  "invoice_number": "F20240006",
+  "date": "16/11/2024",
+  "bill_to": "ATLANTIQUE COMMERCE SA",
+  "client_ice": "777888999000033",
+  "subtotal": 3915.91,
+  "tax": 666.89,
+  "total": 4582.8,
+  "lines": [
+    {
+      "description": "Transport et logistique",
+      "qty": 12,
+      "unit_price": 161.52,
+      "amount": 1938.24
+    },
+    {
+      "description": "Matériaux de construction",
+      "qty": 3,
+      "unit_price": 315.01,
+      "amount": 945.03
+    },
+    {
+      "description": "Services informatiques",
+      "qty": 1,
+      "unit_price": 1032.64,
+      "amount": 1032.64
+    }
+  ]
+}

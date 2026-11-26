@@ -1,0 +1,37 @@
+{
+  "vendor": "SAHARA DISTRIBUTION SARL",
+  "vendor_ice": "778899001000010",
+  "invoice_number": "FAC/00003",
+  "date": "19/12/2024",
+  "bill_to": "ATLANTIQUE COMMERCE SA",
+  "client_ice": "777888999000033",
+  "subtotal": 6847.28,
+  "tax": 994.62,
+  "total": 7841.9,
+  "lines": [
+    {
+      "description": "Produits alimentaires",
+      "qty": 20,
+      "unit_price": 73.04,
+      "amount": 1460.8
+    },
+    {
+      "description": "Matériaux de construction",
+      "qty": 3,
+      "unit_price": 217.27,
+      "amount": 651.81
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 5,
+      "unit_price": 441.83,
+      "amount": 2209.15
+    },
+    {
+      "description": "Pièces détachées auto",
+      "qty": 6,
+      "unit_price": 420.92,
+      "amount": 2525.52
+    }
+  ]
+}

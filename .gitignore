@@ -1,0 +1,12 @@
+target/
+*.class
+*.jar
+*.war
+*.ear
+*.iml
+.idea/
+.mvn/timing.properties
+*.swp
+.DS_Store
+docflow-data/
+/tmp/

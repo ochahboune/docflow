@@ -1,0 +1,37 @@
+{
+  "vendor": "CASABLANCA SUPPLY CO",
+  "vendor_ice": "334455667000006",
+  "invoice_number": "FC-2024-0009",
+  "date": "22/05/2024",
+  "bill_to": "MEDINA TRADING SARL",
+  "client_ice": "333444555000044",
+  "subtotal": 41309.68,
+  "tax": 8261.94,
+  "total": 49571.62,
+  "lines": [
+    {
+      "description": "Fournitures de bureau",
+      "qty": 19,
+      "unit_price": 94.87,
+      "amount": 1802.53
+    },
+    {
+      "description": "Équipement informatique",
+      "qty": 14,
+      "unit_price": 1535.47,
+      "amount": 21496.58
+    },
+    {
+      "description": "Services informatiques",
+      "qty": 15,
+      "unit_price": 1060.77,
+      "amount": 15911.55
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 7,
+      "unit_price": 299.86,
+      "amount": 2099.02
+    }
+  ]
+}

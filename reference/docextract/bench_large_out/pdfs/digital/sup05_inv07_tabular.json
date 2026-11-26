@@ -1,0 +1,25 @@
+{
+  "vendor": "MERIDIEN DISTRIBUTION SA",
+  "vendor_ice": "223344556000005",
+  "invoice_number": "FAC/00007",
+  "date": "02/02/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 3013.2,
+  "tax": 562.21,
+  "total": 3575.41,
+  "lines": [
+    {
+      "description": "Produits alimentaires",
+      "qty": 15,
+      "unit_price": 44.92,
+      "amount": 673.8
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 10,
+      "unit_price": 233.94,
+      "amount": 2339.4
+    }
+  ]
+}

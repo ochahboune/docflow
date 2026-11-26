@@ -1,0 +1,44 @@
+template_name: '123456789000001'
+issuer: ACME MAROC SARL
+keywords:
+- '123456789000001'
+exclude_keywords: []
+required_fields: []
+state: validated
+_seen: 2
+fields:
+  vendor:
+    parser: regex
+    regex: (?im)^Raison[^\S\n]+sociale[^\S\n]*[:\-]?[^\S\n]*([^\r\n]+)
+  vendor_ice:
+    parser: regex
+    regex: (?im)^ICE[^\S\n]*[:\-]?[^\S\n]*(\d{15})
+  invoice_number:
+    parser: regex
+    regex: (?im)^N°[^\S\n]+Facture[^\S\n]*[:\-]?[^\S\n]*([A-Z][A-Z0-9\-/]+)
+  date:
+    parser: regex
+    regex: (?im)^Date[^\S\n]*[:\-]?[^\S\n]*(\d{2}/\d{2}/\d{4})
+  bill_to:
+    parser: regex
+    regex: (?im)^Client[^\S\n]*[:\-]?[^\S\n]*([^\r\n]+)
+  client_ice:
+    parser: regex
+    regex: (?im)^ICE[^\S\n]+client[^\S\n]*[:\-]?[^\S\n]*(\d{15})
+  subtotal:
+    parser: regex
+    regex: (?im)^Total[^\S\n]+HT[^\S\n]*[:\-]?[^\S\n]*([\d]+\.[\d]{1,2})
+    type: float
+  tax:
+    parser: regex
+    regex: (?im)^Total[^\S\n]+TVA[^\S\n]*[:\-]?[^\S\n]*([\d]+\.[\d]{1,2})
+    type: float
+  total:
+    parser: regex
+    regex: (?im)^Total[^\S\n]+TTC[^\S\n]*[:\-]?[^\S\n]*([\d]+\.[\d]{1,2})
+    type: float
+options:
+  decimal_separator: .
+  remove_whitespace: false
+  remove_accents: false
+  lowercase: false

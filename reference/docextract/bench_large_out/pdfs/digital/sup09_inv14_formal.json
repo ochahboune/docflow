@@ -1,0 +1,37 @@
+{
+  "vendor": "GRAND ATLAS COMMERCE SA",
+  "vendor_ice": "667788990000009",
+  "invoice_number": "F20240014",
+  "date": "02/08/2024",
+  "bill_to": "MEDINA TRADING SARL",
+  "client_ice": "333444555000044",
+  "subtotal": 3796.22,
+  "tax": 507.22,
+  "total": 4303.44,
+  "lines": [
+    {
+      "description": "Travaux d'installation",
+      "qty": 1,
+      "unit_price": 428.55,
+      "amount": 428.55
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 3,
+      "unit_price": 237.92,
+      "amount": 713.76
+    },
+    {
+      "description": "Produits alimentaires",
+      "qty": 4,
+      "unit_price": 122.58,
+      "amount": 490.32
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 11,
+      "unit_price": 196.69,
+      "amount": 2163.59
+    }
+  ]
+}

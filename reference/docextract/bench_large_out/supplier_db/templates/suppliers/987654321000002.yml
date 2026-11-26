@@ -1,0 +1,41 @@
+template_name: '987654321000002'
+issuer: ATLAS INDUSTRIES SA
+keywords:
+- '987654321000002'
+exclude_keywords: []
+required_fields: []
+state: ready_for_validation
+_seen: 15
+fields:
+  vendor:
+    parser: regex
+    regex: (?im)^(ATLAS\ INDUSTRIES\ SA)[^\S\n]*$
+  vendor_ice:
+    parser: regex
+    regex: (?im)^ICE[^\S\n]*[:\-]?[^\S\n]*(\d{15})
+  invoice_number:
+    parser: regex
+    regex: (?im)^Numéro[^\S\n]+facture[^\S\n]*[:\-]?[^\S\n]*([A-Z][A-Z0-9\-/]+)
+  date:
+    parser: regex
+    regex: (?im)^Date[^\S\n]+de[^\S\n]+facturation[^\S\n]*[:\-]?[^\S\n]*(\d{1,2}\s+\w+\s+\d{4})
+  bill_to:
+    parser: regex
+    regex: (?im)^Destinataire[^\S\n]*[:\-]?[^\S\n]*([^\r\n]+)
+  subtotal:
+    parser: regex
+    regex: (?im)^Montant[^\S\n]+HT[^\S\n]*[:\-]?[^\S\n]*([\d]+\.[\d]{1,2})
+    type: float
+  tax:
+    parser: regex
+    regex: (?im)^Montant[^\S\n]+TVA[^\S\n]*[:\-]?[^\S\n]*([\d]+\.[\d]{1,2})
+    type: float
+  total:
+    parser: regex
+    regex: (?im)^Net[^\S\n]+à[^\S\n]+payer[^\S\n]*[:\-]?[^\S\n]*([\d]+\.[\d]{1,2})
+    type: float
+options:
+  decimal_separator: .
+  remove_whitespace: false
+  remove_accents: false
+  lowercase: false

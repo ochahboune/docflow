@@ -1,0 +1,15 @@
+{
+  "vendor": "Blue Ridge Supply Co.",
+  "invoice_number": "2026-1142",
+  "date": "11/02/2026",
+  "due_date": "12/02/2026",
+  "bill_to": "Northwind Traders LLC",
+  "subtotal": 2090.50,
+  "tax": 200.00,
+  "total": 2290.50,
+  "lines": [
+    {"description": "Steel mounting brackets",    "qty": 40, "unit_price": 30.00,  "amount": 1200.00},
+    {"description": "Installation hardware kit",  "qty": 15, "unit_price": 46.70,  "amount": 700.50},
+    {"description": "Freight and handling",       "qty": 1,  "unit_price": 190.00, "amount": 190.00}
+  ]
+}

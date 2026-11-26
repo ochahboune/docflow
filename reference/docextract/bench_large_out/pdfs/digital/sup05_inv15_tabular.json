@@ -1,0 +1,25 @@
+{
+  "vendor": "MERIDIEN DISTRIBUTION SA",
+  "vendor_ice": "223344556000005",
+  "invoice_number": "FAC/00015",
+  "date": "24/09/2024",
+  "bill_to": "GRAND SUD DISTRIBUTION",
+  "client_ice": "666777888000055",
+  "subtotal": 15192.36,
+  "tax": 2975.17,
+  "total": 18167.53,
+  "lines": [
+    {
+      "description": "Équipement informatique",
+      "qty": 14,
+      "unit_price": 1009.81,
+      "amount": 14137.34
+    },
+    {
+      "description": "Produits alimentaires",
+      "qty": 17,
+      "unit_price": 62.06,
+      "amount": 1055.02
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "vendor": "ACME MAROC SARL",
+  "vendor_ice": "123456789000001",
+  "invoice_number": "FC-2024-0011",
+  "date": "14/07/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 3233.51,
+  "tax": 646.7,
+  "total": 3880.21,
+  "lines": [
+    {
+      "description": "Matériaux de construction",
+      "qty": 13,
+      "unit_price": 173.28,
+      "amount": 2252.64
+    },
+    {
+      "description": "Fournitures de bureau",
+      "qty": 11,
+      "unit_price": 89.17,
+      "amount": 980.87
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "vendor": "FARO SERVICES SARL",
+  "vendor_ice": "556677889000008",
+  "invoice_number": "INV-2024-007",
+  "date": "04/05/2024",
+  "bill_to": "MEDINA TRADING SARL",
+  "client_ice": "333444555000044",
+  "subtotal": 6809.4,
+  "tax": 1150.89,
+  "total": 7960.29,
+  "lines": [
+    {
+      "description": "Matériaux de construction",
+      "qty": 20,
+      "unit_price": 242.02,
+      "amount": 4840.4
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 12,
+      "unit_price": 135.25,
+      "amount": 1623.0
+    },
+    {
+      "description": "Fournitures de bureau",
+      "qty": 4,
+      "unit_price": 86.5,
+      "amount": 346.0
+    }
+  ]
+}

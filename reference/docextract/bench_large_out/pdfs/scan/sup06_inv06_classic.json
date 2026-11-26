@@ -1,0 +1,31 @@
+{
+  "vendor": "CASABLANCA SUPPLY CO",
+  "vendor_ice": "334455667000006",
+  "invoice_number": "FC-2024-0006",
+  "date": "10/07/2024",
+  "bill_to": "GRAND SUD DISTRIBUTION",
+  "client_ice": "666777888000055",
+  "subtotal": 5449.32,
+  "tax": 1062.92,
+  "total": 6512.24,
+  "lines": [
+    {
+      "description": "Pièces détachées auto",
+      "qty": 3,
+      "unit_price": 759.86,
+      "amount": 2279.58
+    },
+    {
+      "description": "Produits alimentaires",
+      "qty": 3,
+      "unit_price": 149.68,
+      "amount": 449.04
+    },
+    {
+      "description": "Matériaux de construction",
+      "qty": 18,
+      "unit_price": 151.15,
+      "amount": 2720.7
+    }
+  ]
+}

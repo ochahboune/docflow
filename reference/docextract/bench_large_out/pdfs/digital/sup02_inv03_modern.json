@@ -1,0 +1,37 @@
+{
+  "vendor": "ATLAS INDUSTRIES SA",
+  "vendor_ice": "987654321000002",
+  "invoice_number": "FACT/2024/0003",
+  "date": "04/02/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 18824.78,
+  "tax": 3668.93,
+  "total": 22493.71,
+  "lines": [
+    {
+      "description": "Travaux d'installation",
+      "qty": 15,
+      "unit_price": 681.92,
+      "amount": 10228.8
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 2,
+      "unit_price": 369.35,
+      "amount": 738.7
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 4,
+      "unit_price": 93.33,
+      "amount": 373.32
+    },
+    {
+      "description": "Pièces détachées auto",
+      "qty": 11,
+      "unit_price": 680.36,
+      "amount": 7483.96
+    }
+  ]
+}

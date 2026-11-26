@@ -1,0 +1,25 @@
+{
+  "vendor": "FARO SERVICES SARL",
+  "vendor_ice": "556677889000008",
+  "invoice_number": "INV-2024-008",
+  "date": "17/07/2024",
+  "bill_to": "GRAND SUD DISTRIBUTION",
+  "client_ice": "666777888000055",
+  "subtotal": 4203.71,
+  "tax": 826.64,
+  "total": 5030.35,
+  "lines": [
+    {
+      "description": "Travaux d'installation",
+      "qty": 11,
+      "unit_price": 360.79,
+      "amount": 3968.69
+    },
+    {
+      "description": "Produits alimentaires",
+      "qty": 6,
+      "unit_price": 39.17,
+      "amount": 235.02
+    }
+  ]
+}

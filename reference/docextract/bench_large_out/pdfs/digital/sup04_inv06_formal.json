@@ -1,0 +1,31 @@
+{
+  "vendor": "NORD AFRIQUE SERVICES",
+  "vendor_ice": "556677889000004",
+  "invoice_number": "F20240006",
+  "date": "01/10/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 7560.64,
+  "tax": 1243.57,
+  "total": 8804.21,
+  "lines": [
+    {
+      "description": "Matériel électrique",
+      "qty": 7,
+      "unit_price": 96.72,
+      "amount": 677.04
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 8,
+      "unit_price": 300.95,
+      "amount": 2407.6
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 10,
+      "unit_price": 447.6,
+      "amount": 4476.0
+    }
+  ]
+}

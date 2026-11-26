@@ -1,0 +1,37 @@
+{
+  "vendor": "MERIDIEN DISTRIBUTION SA",
+  "vendor_ice": "223344556000005",
+  "invoice_number": "FAC/00004",
+  "date": "27/11/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 21405.78,
+  "tax": 4184.36,
+  "total": 25590.14,
+  "lines": [
+    {
+      "description": "Équipement informatique",
+      "qty": 7,
+      "unit_price": 1946.97,
+      "amount": 13628.79
+    },
+    {
+      "description": "Matériaux de construction",
+      "qty": 10,
+      "unit_price": 160.52,
+      "amount": 1605.2
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 9,
+      "unit_price": 506.51,
+      "amount": 4558.59
+    },
+    {
+      "description": "Produits alimentaires",
+      "qty": 20,
+      "unit_price": 80.66,
+      "amount": 1613.2
+    }
+  ]
+}

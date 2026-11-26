@@ -1,0 +1,31 @@
+{
+  "vendor": "FARO SERVICES SARL",
+  "vendor_ice": "556677889000008",
+  "invoice_number": "INV-2024-014",
+  "date": "08/07/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 20539.1,
+  "tax": 4011.09,
+  "total": 24550.19,
+  "lines": [
+    {
+      "description": "Transport et logistique",
+      "qty": 6,
+      "unit_price": 268.69,
+      "amount": 1612.14
+    },
+    {
+      "description": "Matériaux de construction",
+      "qty": 16,
+      "unit_price": 242.06,
+      "amount": 3872.96
+    },
+    {
+      "description": "Équipement informatique",
+      "qty": 8,
+      "unit_price": 1881.75,
+      "amount": 15054.0
+    }
+  ]
+}

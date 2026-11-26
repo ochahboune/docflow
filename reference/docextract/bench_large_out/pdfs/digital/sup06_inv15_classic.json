@@ -1,0 +1,25 @@
+{
+  "vendor": "CASABLANCA SUPPLY CO",
+  "vendor_ice": "334455667000006",
+  "invoice_number": "FC-2024-0015",
+  "date": "22/02/2024",
+  "bill_to": "ATLANTIQUE COMMERCE SA",
+  "client_ice": "777888999000033",
+  "subtotal": 25797.0,
+  "tax": 5159.4,
+  "total": 30956.4,
+  "lines": [
+    {
+      "description": "Services informatiques",
+      "qty": 20,
+      "unit_price": 1095.81,
+      "amount": 21916.2
+    },
+    {
+      "description": "Matériaux de construction",
+      "qty": 18,
+      "unit_price": 215.6,
+      "amount": 3880.8
+    }
+  ]
+}

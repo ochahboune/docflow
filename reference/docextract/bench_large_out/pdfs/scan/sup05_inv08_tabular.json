@@ -1,0 +1,37 @@
+{
+  "vendor": "MERIDIEN DISTRIBUTION SA",
+  "vendor_ice": "223344556000005",
+  "invoice_number": "FAC/00008",
+  "date": "26/11/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 15827.61,
+  "tax": 3045.82,
+  "total": 18873.43,
+  "lines": [
+    {
+      "description": "Transport et logistique",
+      "qty": 4,
+      "unit_price": 498.76,
+      "amount": 1995.04
+    },
+    {
+      "description": "Pièces détachées auto",
+      "qty": 12,
+      "unit_price": 365.66,
+      "amount": 4387.92
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 19,
+      "unit_price": 363.83,
+      "amount": 6912.77
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 9,
+      "unit_price": 281.32,
+      "amount": 2531.88
+    }
+  ]
+}

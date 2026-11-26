@@ -1,0 +1,31 @@
+{
+  "vendor": "ACME MAROC SARL",
+  "vendor_ice": "123456789000001",
+  "invoice_number": "FC-2024-0015",
+  "date": "21/11/2024",
+  "bill_to": "MEDINA TRADING SARL",
+  "client_ice": "333444555000044",
+  "subtotal": 6732.81,
+  "tax": 1298.26,
+  "total": 8031.07,
+  "lines": [
+    {
+      "description": "Services informatiques",
+      "qty": 4,
+      "unit_price": 523.12,
+      "amount": 2092.48
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 3,
+      "unit_price": 268.33,
+      "amount": 804.99
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 19,
+      "unit_price": 201.86,
+      "amount": 3835.34
+    }
+  ]
+}

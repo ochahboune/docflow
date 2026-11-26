@@ -1,0 +1,37 @@
+{
+  "vendor": "ATLAS INDUSTRIES SA",
+  "vendor_ice": "987654321000002",
+  "invoice_number": "FACT/2024/0010",
+  "date": "28/11/2024",
+  "bill_to": "GRAND SUD DISTRIBUTION",
+  "client_ice": "666777888000055",
+  "subtotal": 13642.18,
+  "tax": 2478.15,
+  "total": 16120.33,
+  "lines": [
+    {
+      "description": "Pièces détachées auto",
+      "qty": 20,
+      "unit_price": 311.77,
+      "amount": 6235.4
+    },
+    {
+      "description": "Produits alimentaires",
+      "qty": 6,
+      "unit_price": 105.02,
+      "amount": 630.12
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 11,
+      "unit_price": 321.94,
+      "amount": 3541.34
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 19,
+      "unit_price": 170.28,
+      "amount": 3235.32
+    }
+  ]
+}

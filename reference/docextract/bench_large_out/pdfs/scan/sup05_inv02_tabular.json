@@ -1,0 +1,37 @@
+{
+  "vendor": "MERIDIEN DISTRIBUTION SA",
+  "vendor_ice": "223344556000005",
+  "invoice_number": "FAC/00002",
+  "date": "21/06/2024",
+  "bill_to": "MEDINA TRADING SARL",
+  "client_ice": "333444555000044",
+  "subtotal": 10600.77,
+  "tax": 2088.37,
+  "total": 12689.14,
+  "lines": [
+    {
+      "description": "Pièces détachées auto",
+      "qty": 12,
+      "unit_price": 390.29,
+      "amount": 4683.48
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 3,
+      "unit_price": 229.9,
+      "amount": 689.7
+    },
+    {
+      "description": "Équipement informatique",
+      "qty": 3,
+      "unit_price": 1565.95,
+      "amount": 4697.85
+    },
+    {
+      "description": "Produits alimentaires",
+      "qty": 6,
+      "unit_price": 88.29,
+      "amount": 529.74
+    }
+  ]
+}

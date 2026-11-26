@@ -1,0 +1,31 @@
+{
+  "vendor": "NORD AFRIQUE SERVICES",
+  "vendor_ice": "556677889000004",
+  "invoice_number": "F20240008",
+  "date": "27/11/2024",
+  "bill_to": "ATLANTIQUE COMMERCE SA",
+  "client_ice": "777888999000033",
+  "subtotal": 12841.14,
+  "tax": 2568.23,
+  "total": 15409.37,
+  "lines": [
+    {
+      "description": "Fournitures de bureau",
+      "qty": 17,
+      "unit_price": 194.82,
+      "amount": 3311.94
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 9,
+      "unit_price": 557.96,
+      "amount": 5021.64
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 18,
+      "unit_price": 250.42,
+      "amount": 4507.56
+    }
+  ]
+}

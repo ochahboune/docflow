@@ -1,0 +1,31 @@
+{
+  "vendor": "GRAND ATLAS COMMERCE SA",
+  "vendor_ice": "667788990000009",
+  "invoice_number": "F20240011",
+  "date": "02/07/2024",
+  "bill_to": "GRAND SUD DISTRIBUTION",
+  "client_ice": "666777888000055",
+  "subtotal": 13354.86,
+  "tax": 2228.76,
+  "total": 15583.62,
+  "lines": [
+    {
+      "description": "Transport et logistique",
+      "qty": 18,
+      "unit_price": 409.46,
+      "amount": 7370.28
+    },
+    {
+      "description": "Services informatiques",
+      "qty": 15,
+      "unit_price": 303.56,
+      "amount": 4553.4
+    },
+    {
+      "description": "Matériaux de construction",
+      "qty": 6,
+      "unit_price": 238.53,
+      "amount": 1431.18
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "vendor": "GRAND ATLAS COMMERCE SA",
+  "vendor_ice": "667788990000009",
+  "invoice_number": "F20240014",
+  "date": "13/07/2024",
+  "bill_to": "GRAND SUD DISTRIBUTION",
+  "client_ice": "666777888000055",
+  "subtotal": 3430.62,
+  "tax": 621.8,
+  "total": 4052.42,
+  "lines": [
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 3,
+      "unit_price": 164.94,
+      "amount": 494.82
+    },
+    {
+      "description": "Pièces détachées auto",
+      "qty": 6,
+      "unit_price": 489.3,
+      "amount": 2935.8
+    }
+  ]
+}

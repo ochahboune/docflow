@@ -1,0 +1,25 @@
+{
+  "vendor": "GRAND ATLAS COMMERCE SA",
+  "vendor_ice": "667788990000009",
+  "invoice_number": "F20240009",
+  "date": "08/06/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 7369.3,
+  "tax": 878.19,
+  "total": 8247.49,
+  "lines": [
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 11,
+      "unit_price": 416.55,
+      "amount": 4582.05
+    },
+    {
+      "description": "Équipement informatique",
+      "qty": 5,
+      "unit_price": 557.45,
+      "amount": 2787.25
+    }
+  ]
+}

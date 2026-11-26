@@ -1,0 +1,25 @@
+{
+  "vendor": "RIAD IMPORT EXPORT SARL",
+  "vendor_ice": "445566778000007",
+  "invoice_number": "FACT/2024/0009",
+  "date": "19/09/2024",
+  "bill_to": "ATLANTIQUE COMMERCE SA",
+  "client_ice": "777888999000033",
+  "subtotal": 10016.04,
+  "tax": 1954.66,
+  "total": 11970.7,
+  "lines": [
+    {
+      "description": "Services informatiques",
+      "qty": 8,
+      "unit_price": 1150.87,
+      "amount": 9206.96
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 2,
+      "unit_price": 404.54,
+      "amount": 809.08
+    }
+  ]
+}

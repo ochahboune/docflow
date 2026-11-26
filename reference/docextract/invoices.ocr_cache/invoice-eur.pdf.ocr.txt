@@ -1,0 +1,37 @@
+Nordlicht Software GmbH
+Speicherstrasse 14, 20457 Hamburg, Germany
+VAT ID: DE 298 441 067
+
+INVOICE DETAILS
+Invoice Number: RE-2026-0387
+Invoice date: 14.10.2026
+Payment terms: 30 days net
+
+BILL TO
+Castellan Logistics B.V.
+Wilhelminakade 91
+3072 AP Rotterdam
+
+Description Qty Unit price Amount
+Fleet tracking platform, annual licence 1 €2,900.00 €2,900.00
+Onboarding workshop (days) 2 €450.00 €900.00
+Priority support, 12 months 1 €250.00 €250.00
+Subtotal: €4,050.00
+VAT 19%: €769.50
+
+Total amount due: €4,819.50
+
+Payment instructions are on page 2.
+
+Payment instructions
+Please transfer the amount due within 30 days and quote the invoice number.
+
+BANK TRANSFER
+Beneficiary: Nordlicht Software GmbH
+Bank: Deutsche Bank AG
+IBAN: DE89 3704 0044 0532 0130 00
+SWIFT/BIC: DEUTDEFF
+
+QUESTIONS
+accounts@nordlicht-software.example
++49 40 5550 0142

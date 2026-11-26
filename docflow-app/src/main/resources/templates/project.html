@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      lang="fr">
+<head th:replace="~{layout :: head(${project != null ? project.name : 'Projet'})}">
+    <title>Projet</title>
+</head>
+<body>
+<nav th:replace="~{layout :: nav}"></nav>
+<main>
+    <div th:if="${project == null}">
+        <p style="color:#991b1b;">Projet introuvable.</p>
+        <a th:href="@{/ui/projects}" class="btn btn-secondary">Retour aux projets</a>
+    </div>
+
+    <div th:if="${project != null}">
+        <div style="display:flex; align-items:center; gap:1rem; margin-bottom:1.5rem;">
+            <a th:href="@{/ui/projects}" style="color:#6b7280; text-decoration:none;">&#8592; Projets</a>
+            <h1 style="margin:0" th:text="${project.name}">Projet</h1>
+            <span style="font-size:0.85rem; color:#6b7280;"
+                  th:text="${project.cloudPolicy}">local</span>
+        </div>
+
+        <!-- Tabs -->
+        <div style="display:flex; gap:0; border-bottom:2px solid #e5e7eb; margin-bottom:1.5rem;">
+            <button class="tab-btn active" onclick="showTab('transformations')" id="tab-transformations">
+                Transformations
+            </button>
+            <button class="tab-btn" onclick="showTab('documents')" id="tab-documents">
+                Documents
+            </button>
+            <button class="tab-btn" onclick="showTab('review')" id="tab-review">
+                Revue
+            </button>
+            <button class="tab-btn" onclick="showTab('outputs')" id="tab-outputs">
+                Sorties
+            </button>
+        </div>
+
+        <!-- Transformations tab -->
+        <div id="pane-transformations" class="tab-pane">
+            <div class="card">
+                <p style="color:#6b7280;">Aucune transformation configurée pour ce projet.</p>
+                <a href="#" class="btn btn-primary">+ Nouvelle transformation</a>
+            </div>
+        </div>
+
+        <!-- Documents tab -->
+        <div id="pane-documents" class="tab-pane" style="display:none;">
+            <div class="card">
+                <p style="color:#6b7280;">Aucun document importé.</p>
+                <a th:href="@{/ui/inbox}" class="btn btn-primary">Importer des documents</a>
+            </div>
+        </div>
+
+        <!-- Review tab -->
+        <div id="pane-review" class="tab-pane" style="display:none;">
+            <div class="card">
+                <div id="review-panel"
+                     th:attr="hx-get=@{'/api/v1/projects/' + ${project.id} + '/documents'}"
+                     hx-trigger="click[#tab-review:matches(.active)] from:body"
+                     hx-target="#review-panel"
+                     hx-swap="innerHTML">
+                    <p style="color:#6b7280;">Aucun document en attente de revue.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Outputs tab -->
+        <div id="pane-outputs" class="tab-pane" style="display:none;">
+            <div class="card">
+                <p style="color:#6b7280;">Aucune sortie générée.</p>
+            </div>
+        </div>
+    </div>
+</main>
+
+<style>
+    .tab-btn {
+        background: none; border: none; border-bottom: 2px solid transparent;
+        padding: 0.6rem 1.2rem; font-size: 0.95rem; cursor: pointer; color: #6b7280;
+        margin-bottom: -2px;
+    }
+    .tab-btn.active { border-bottom-color: #1a56db; color: #1a56db; font-weight: 600; }
+    .tab-btn:hover { color: #1a56db; }
+</style>
+
+<script>
+    function showTab(name) {
+        document.querySelectorAll('.tab-pane').forEach(p => p.style.display = 'none');
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('pane-' + name).style.display = '';
+        document.getElementById('tab-' + name).classList.add('active');
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "vendor": "NORD AFRIQUE SERVICES",
+  "vendor_ice": "556677889000004",
+  "invoice_number": "F20240004",
+  "date": "02/11/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 1434.96,
+  "tax": 286.99,
+  "total": 1721.95,
+  "lines": [
+    {
+      "description": "Pièces détachées auto",
+      "qty": 1,
+      "unit_price": 572.8,
+      "amount": 572.8
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 8,
+      "unit_price": 107.77,
+      "amount": 862.16
+    }
+  ]
+}

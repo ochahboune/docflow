@@ -1,0 +1,208 @@
+{
+  "created": "2026-11-25 08:28",
+  "ocr_model": "glm-ocr",
+  "llm_model": "qwen3.5:4b",
+  "path_b_model": "qwen3.5:4b",
+  "mode": "single",
+  "date_fields": [
+    "date",
+    "due_date"
+  ],
+  "date_format": "%d/%m/%Y",
+  "variant": 0,
+  "self_test_accuracy": 1.0,
+  "schema": {
+    "type": "object",
+    "properties": {
+      "vendor": {
+        "type": "string"
+      },
+      "invoice_number": {
+        "type": "string"
+      },
+      "date": {
+        "type": "string"
+      },
+      "due_date": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "bill_to": {
+        "type": "string"
+      },
+      "subtotal": {
+        "type": "number"
+      },
+      "tax": {
+        "type": "number"
+      },
+      "total": {
+        "type": "number"
+      },
+      "lines": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "description": {
+              "type": "string"
+            },
+            "qty": {
+              "type": "number"
+            },
+            "unit_price": {
+              "type": "number"
+            },
+            "amount": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "description",
+            "qty",
+            "unit_price",
+            "amount"
+          ]
+        }
+      }
+    },
+    "required": [
+      "vendor",
+      "invoice_number",
+      "date",
+      "due_date",
+      "bill_to",
+      "subtotal",
+      "tax",
+      "total",
+      "lines"
+    ]
+  },
+  "rules": [
+    {
+      "type": "sum",
+      "fields": [
+        "subtotal",
+        "tax"
+      ],
+      "equals": "total"
+    },
+    {
+      "type": "list_sum",
+      "list": "lines",
+      "field": "amount",
+      "equals": "subtotal"
+    }
+  ],
+  "field_hints": {
+    "vendor": [
+      "Nordlicht Software GmbH",
+      "Blue Ridge Supply Co."
+    ],
+    "invoice_number": [
+      "RE-2026-0387",
+      "2026-1142"
+    ],
+    "date": [
+      "14/10/2026",
+      "11/02/2026"
+    ],
+    "due_date": [
+      "12/02/2026"
+    ],
+    "bill_to": [
+      "Castellan Logistics B.V.",
+      "Northwind Traders LLC"
+    ],
+    "subtotal": [
+      4050.0,
+      2090.5
+    ],
+    "tax": [
+      769.5,
+      200.0
+    ],
+    "total": [
+      4819.5,
+      2290.5
+    ],
+    "date_raw": [
+      "14.10.2026",
+      "11/02/2026"
+    ]
+  },
+  "field_descs": {},
+  "shots": [
+    [
+      "Nordlicht Software GmbH\nSpeicherstrasse 14, 20457 Hamburg, Germany\nINVOICE DETAILS\nInvoice Number: RE-2026-0387\nInvoice date: 14.10.2026\nPayment terms: 30 days net\nBILL TO\nCastellan Logistics B.V.\nWilhelminakade 91\nDescription Qty Unit price Amount\nFleet tracking platform, annual licence 1 €2,900.00 €2,900.00\nOnboarding workshop (days) 2 €450.00 €900.00\nPriority support, 12 months 1 €250.00 €250.00\n\nSubtotal: €4,050.00\nVAT 19%: €769.50\n\nBANK TRANSFER\nBeneficiary: Nordlicht Software GmbH\nBank: Deutsche Bank AG",
+      {
+        "vendor": "Nordlicht Software GmbH",
+        "invoice_number": "RE-2026-0387",
+        "date": "14/10/2026",
+        "due_date": null,
+        "bill_to": "Castellan Logistics B.V.",
+        "subtotal": 4050.0,
+        "tax": 769.5,
+        "total": 4819.5,
+        "lines": [
+          {
+            "description": "Fleet tracking platform, annual licence",
+            "qty": 1,
+            "unit_price": 2900.0,
+            "amount": 2900.0
+          },
+          {
+            "description": "Onboarding workshop (days)",
+            "qty": 2,
+            "unit_price": 450.0,
+            "amount": 900.0
+          },
+          {
+            "description": "Priority support, 12 months",
+            "qty": 1,
+            "unit_price": 250.0,
+            "amount": 250.0
+          }
+        ],
+        "date_raw": "14.10.2026"
+      }
+    ],
+    [
+      "Blue Ridge Supply Co.\n412 Harbor Street, Asheville, NC 28801\nINVOICE DETAILS\nInvoice No: 2026-1142\nDate: 11/02/2026\nDue date: 12/02/2026\n\nBILL TO\nNorthwind Traders LLC\n88 Market Lane\nDescription Qty Unit price Amount\nSteel mounting brackets 40 $30.00 $1,200.00\nInstallation hardware kit 15 $46.70 $700.50\nFreight and handling 1 $190.00 $190.00\nSubtotal: $2,090.50\nSales tax: $200.00\nAmount Due: $2,290.50",
+      {
+        "vendor": "Blue Ridge Supply Co.",
+        "invoice_number": "2026-1142",
+        "date": "11/02/2026",
+        "due_date": "12/02/2026",
+        "bill_to": "Northwind Traders LLC",
+        "subtotal": 2090.5,
+        "tax": 200.0,
+        "total": 2290.5,
+        "lines": [
+          {
+            "description": "Steel mounting brackets",
+            "qty": 40,
+            "unit_price": 30.0,
+            "amount": 1200.0
+          },
+          {
+            "description": "Installation hardware kit",
+            "qty": 15,
+            "unit_price": 46.7,
+            "amount": 700.5
+          },
+          {
+            "description": "Freight and handling",
+            "qty": 1,
+            "unit_price": 190.0,
+            "amount": 190.0
+          }
+        ],
+        "date_raw": "11/02/2026",
+        "due_date_raw": "12/02/2026"
+      }
+    ]
+  ]
+}

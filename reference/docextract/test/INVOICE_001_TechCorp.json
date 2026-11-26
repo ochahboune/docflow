@@ -1,0 +1,16 @@
+{
+  "vendor": "TECHCORP SOLUTIONS",
+  "invoice_number": "INV-2024-0547",
+  "date": "15/03/2024",
+  "due_date": "14/04/2024",
+  "bill_to": "Enterprise Solutions Inc",
+  "subtotal": 6500.00,
+  "tax": 1300.00,
+  "total": 7800.00,
+  "lines": [
+    {"description": "Cloud Software License (Annual)", "qty": 5,  "unit_price": 200.00,  "amount": 1000.00},
+    {"description": "Implementation Services",         "qty": 40, "unit_price": 75.00,   "amount": 3000.00},
+    {"description": "Training Sessions (2 days)",      "qty": 2,  "unit_price": 500.00,  "amount": 1000.00},
+    {"description": "Technical Support (3 months)",    "qty": 1,  "unit_price": 1500.00, "amount": 1500.00}
+  ]
+}

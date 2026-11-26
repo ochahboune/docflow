@@ -1,0 +1,37 @@
+{
+  "vendor": "GRAND ATLAS COMMERCE SA",
+  "vendor_ice": "667788990000009",
+  "invoice_number": "F20240008",
+  "date": "15/05/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 24667.33,
+  "tax": 4933.47,
+  "total": 29600.8,
+  "lines": [
+    {
+      "description": "Fournitures de bureau",
+      "qty": 15,
+      "unit_price": 182.69,
+      "amount": 2740.35
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 1,
+      "unit_price": 457.45,
+      "amount": 457.45
+    },
+    {
+      "description": "Équipement informatique",
+      "qty": 13,
+      "unit_price": 1253.01,
+      "amount": 16289.13
+    },
+    {
+      "description": "Services informatiques",
+      "qty": 8,
+      "unit_price": 647.55,
+      "amount": 5180.4
+    }
+  ]
+}

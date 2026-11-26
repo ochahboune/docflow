@@ -1,0 +1,25 @@
+{
+  "vendor": "MAGHREB TECH SARL",
+  "vendor_ice": "112233445000003",
+  "invoice_number": "INV-2024-006",
+  "date": "21/03/2024",
+  "bill_to": "ATLANTIQUE COMMERCE SA",
+  "client_ice": "777888999000033",
+  "subtotal": 23897.05,
+  "tax": 4779.41,
+  "total": 28676.46,
+  "lines": [
+    {
+      "description": "Matériaux de construction",
+      "qty": 9,
+      "unit_price": 202.56,
+      "amount": 1823.04
+    },
+    {
+      "description": "Équipement informatique",
+      "qty": 19,
+      "unit_price": 1161.79,
+      "amount": 22074.01
+    }
+  ]
+}

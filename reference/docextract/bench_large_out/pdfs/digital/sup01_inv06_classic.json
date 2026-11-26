@@ -1,0 +1,31 @@
+{
+  "vendor": "ACME MAROC SARL",
+  "vendor_ice": "123456789000001",
+  "invoice_number": "FC-2024-0006",
+  "date": "12/03/2024",
+  "bill_to": "ATLANTIQUE COMMERCE SA",
+  "client_ice": "777888999000033",
+  "subtotal": 20895.14,
+  "tax": 4052.13,
+  "total": 24947.27,
+  "lines": [
+    {
+      "description": "Pièces détachées auto",
+      "qty": 20,
+      "unit_price": 580.99,
+      "amount": 11619.8
+    },
+    {
+      "description": "Produits alimentaires",
+      "qty": 18,
+      "unit_price": 117.5,
+      "amount": 2115.0
+    },
+    {
+      "description": "Équipement informatique",
+      "qty": 6,
+      "unit_price": 1193.39,
+      "amount": 7160.34
+    }
+  ]
+}

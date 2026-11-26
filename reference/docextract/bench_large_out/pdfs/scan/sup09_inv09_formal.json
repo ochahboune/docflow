@@ -1,0 +1,37 @@
+{
+  "vendor": "GRAND ATLAS COMMERCE SA",
+  "vendor_ice": "667788990000009",
+  "invoice_number": "F20240009",
+  "date": "19/09/2024",
+  "bill_to": "MEDINA TRADING SARL",
+  "client_ice": "333444555000044",
+  "subtotal": 47268.42,
+  "tax": 9453.68,
+  "total": 56722.1,
+  "lines": [
+    {
+      "description": "Matériel électrique",
+      "qty": 9,
+      "unit_price": 150.07,
+      "amount": 1350.63
+    },
+    {
+      "description": "Services informatiques",
+      "qty": 17,
+      "unit_price": 1059.63,
+      "amount": 18013.71
+    },
+    {
+      "description": "Équipement informatique",
+      "qty": 19,
+      "unit_price": 1446.54,
+      "amount": 27484.26
+    },
+    {
+      "description": "Fournitures de bureau",
+      "qty": 3,
+      "unit_price": 139.94,
+      "amount": 419.82
+    }
+  ]
+}

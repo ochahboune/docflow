@@ -1,0 +1,37 @@
+{
+  "vendor": "MERIDIEN DISTRIBUTION SA",
+  "vendor_ice": "223344556000005",
+  "invoice_number": "FAC/00003",
+  "date": "06/11/2024",
+  "bill_to": "GRAND SUD DISTRIBUTION",
+  "client_ice": "666777888000055",
+  "subtotal": 12600.53,
+  "tax": 2364.15,
+  "total": 14964.68,
+  "lines": [
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 4,
+      "unit_price": 156.98,
+      "amount": 627.92
+    },
+    {
+      "description": "Matériaux de construction",
+      "qty": 12,
+      "unit_price": 263.3,
+      "amount": 3159.6
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 3,
+      "unit_price": 412.9,
+      "amount": 1238.7
+    },
+    {
+      "description": "Services informatiques",
+      "qty": 9,
+      "unit_price": 841.59,
+      "amount": 7574.31
+    }
+  ]
+}

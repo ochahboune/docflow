@@ -1,0 +1,629 @@
+Output dir  : /home/othman/projects/docextract/bench_large_out
+Results file: bench_large_out/results.jsonl
+Model       : qwen3.5:4b  SCAN_POLICY=review
+Config      : 10 suppliers × 30 invoices  defect_rate=10%
+Generating 10×15 digital invoices (defect_rate=10%) …
+  sup01_inv01_classic.pdf  (classic, ICE=000001, DEFECTS=['missing_client_ice'])
+  sup01_inv02_classic.pdf  (classic, ICE=000001, DEFECTS=['wrong_total'])
+  sup01_inv03_classic.pdf  (classic, ICE=000001)
+  sup01_inv04_classic.pdf  (classic, ICE=000001)
+  sup01_inv05_classic.pdf  (classic, ICE=000001)
+  sup01_inv06_classic.pdf  (classic, ICE=000001)
+  sup01_inv07_classic.pdf  (classic, ICE=000001)
+  sup01_inv08_classic.pdf  (classic, ICE=000001)
+  sup01_inv09_classic.pdf  (classic, ICE=000001)
+  sup01_inv10_classic.pdf  (classic, ICE=000001)
+  sup01_inv11_classic.pdf  (classic, ICE=000001)
+  sup01_inv12_classic.pdf  (classic, ICE=000001)
+  sup01_inv13_classic.pdf  (classic, ICE=000001)
+  sup01_inv14_classic.pdf  (classic, ICE=000001)
+  sup01_inv15_classic.pdf  (classic, ICE=000001)
+  sup02_inv01_modern.pdf  (modern, ICE=000002, DEFECTS=['missing_client_ice'])
+  sup02_inv02_modern.pdf  (modern, ICE=000002, DEFECTS=['wrong_total'])
+  sup02_inv03_modern.pdf  (modern, ICE=000002)
+  sup02_inv04_modern.pdf  (modern, ICE=000002)
+  sup02_inv05_modern.pdf  (modern, ICE=000002)
+  sup02_inv06_modern.pdf  (modern, ICE=000002)
+  sup02_inv07_modern.pdf  (modern, ICE=000002)
+  sup02_inv08_modern.pdf  (modern, ICE=000002)
+  sup02_inv09_modern.pdf  (modern, ICE=000002)
+  sup02_inv10_modern.pdf  (modern, ICE=000002)
+  sup02_inv11_modern.pdf  (modern, ICE=000002)
+  sup02_inv12_modern.pdf  (modern, ICE=000002)
+  sup02_inv13_modern.pdf  (modern, ICE=000002)
+  sup02_inv14_modern.pdf  (modern, ICE=000002)
+  sup02_inv15_modern.pdf  (modern, ICE=000002)
+  sup03_inv01_bilingual.pdf  (bilingual, ICE=000003, DEFECTS=['missing_if'])
+  sup03_inv02_bilingual.pdf  (bilingual, ICE=000003, DEFECTS=['wrong_total'])
+  sup03_inv03_bilingual.pdf  (bilingual, ICE=000003)
+  sup03_inv04_bilingual.pdf  (bilingual, ICE=000003)
+  sup03_inv05_bilingual.pdf  (bilingual, ICE=000003)
+  sup03_inv06_bilingual.pdf  (bilingual, ICE=000003)
+  sup03_inv07_bilingual.pdf  (bilingual, ICE=000003)
+  sup03_inv08_bilingual.pdf  (bilingual, ICE=000003)
+  sup03_inv09_bilingual.pdf  (bilingual, ICE=000003)
+  sup03_inv10_bilingual.pdf  (bilingual, ICE=000003)
+  sup03_inv11_bilingual.pdf  (bilingual, ICE=000003)
+  sup03_inv12_bilingual.pdf  (bilingual, ICE=000003)
+  sup03_inv13_bilingual.pdf  (bilingual, ICE=000003)
+  sup03_inv14_bilingual.pdf  (bilingual, ICE=000003)
+  sup03_inv15_bilingual.pdf  (bilingual, ICE=000003)
+  sup04_inv01_formal.pdf  (formal, ICE=000004, DEFECTS=['missing_if'])
+  sup04_inv02_formal.pdf  (formal, ICE=000004, DEFECTS=['wrong_total'])
+  sup04_inv03_formal.pdf  (formal, ICE=000004)
+  sup04_inv04_formal.pdf  (formal, ICE=000004)
+  sup04_inv05_formal.pdf  (formal, ICE=000004)
+  sup04_inv06_formal.pdf  (formal, ICE=000004)
+  sup04_inv07_formal.pdf  (formal, ICE=000004)
+  sup04_inv08_formal.pdf  (formal, ICE=000004)
+  sup04_inv09_formal.pdf  (formal, ICE=000004)
+  sup04_inv10_formal.pdf  (formal, ICE=000004)
+  sup04_inv11_formal.pdf  (formal, ICE=000004)
+  sup04_inv12_formal.pdf  (formal, ICE=000004)
+  sup04_inv13_formal.pdf  (formal, ICE=000004)
+  sup04_inv14_formal.pdf  (formal, ICE=000004)
+  sup04_inv15_formal.pdf  (formal, ICE=000004)
+  sup05_inv01_tabular.pdf  (tabular, ICE=000005, DEFECTS=['missing_if'])
+  sup05_inv02_tabular.pdf  (tabular, ICE=000005, DEFECTS=['missing_if'])
+  sup05_inv03_tabular.pdf  (tabular, ICE=000005)
+  sup05_inv04_tabular.pdf  (tabular, ICE=000005)
+  sup05_inv05_tabular.pdf  (tabular, ICE=000005)
+  sup05_inv06_tabular.pdf  (tabular, ICE=000005)
+  sup05_inv07_tabular.pdf  (tabular, ICE=000005)
+  sup05_inv08_tabular.pdf  (tabular, ICE=000005)
+  sup05_inv09_tabular.pdf  (tabular, ICE=000005)
+  sup05_inv10_tabular.pdf  (tabular, ICE=000005)
+  sup05_inv11_tabular.pdf  (tabular, ICE=000005)
+  sup05_inv12_tabular.pdf  (tabular, ICE=000005)
+  sup05_inv13_tabular.pdf  (tabular, ICE=000005)
+  sup05_inv14_tabular.pdf  (tabular, ICE=000005)
+  sup05_inv15_tabular.pdf  (tabular, ICE=000005)
+  sup06_inv01_classic.pdf  (classic, ICE=000006, DEFECTS=['wrong_total'])
+  sup06_inv02_classic.pdf  (classic, ICE=000006, DEFECTS=['missing_if'])
+  sup06_inv03_classic.pdf  (classic, ICE=000006)
+  sup06_inv04_classic.pdf  (classic, ICE=000006)
+  sup06_inv05_classic.pdf  (classic, ICE=000006)
+  sup06_inv06_classic.pdf  (classic, ICE=000006)
+  sup06_inv07_classic.pdf  (classic, ICE=000006)
+  sup06_inv08_classic.pdf  (classic, ICE=000006)
+  sup06_inv09_classic.pdf  (classic, ICE=000006)
+  sup06_inv10_classic.pdf  (classic, ICE=000006)
+  sup06_inv11_classic.pdf  (classic, ICE=000006)
+  sup06_inv12_classic.pdf  (classic, ICE=000006)
+  sup06_inv13_classic.pdf  (classic, ICE=000006)
+  sup06_inv14_classic.pdf  (classic, ICE=000006)
+  sup06_inv15_classic.pdf  (classic, ICE=000006)
+  sup07_inv01_modern.pdf  (modern, ICE=000007, DEFECTS=['wrong_total'])
+  sup07_inv02_modern.pdf  (modern, ICE=000007, DEFECTS=['missing_if'])
+  sup07_inv03_modern.pdf  (modern, ICE=000007)
+  sup07_inv04_modern.pdf  (modern, ICE=000007)
+  sup07_inv05_modern.pdf  (modern, ICE=000007)
+  sup07_inv06_modern.pdf  (modern, ICE=000007)
+  sup07_inv07_modern.pdf  (modern, ICE=000007)
+  sup07_inv08_modern.pdf  (modern, ICE=000007)
+  sup07_inv09_modern.pdf  (modern, ICE=000007)
+  sup07_inv10_modern.pdf  (modern, ICE=000007)
+  sup07_inv11_modern.pdf  (modern, ICE=000007)
+  sup07_inv12_modern.pdf  (modern, ICE=000007)
+  sup07_inv13_modern.pdf  (modern, ICE=000007)
+  sup07_inv14_modern.pdf  (modern, ICE=000007)
+  sup07_inv15_modern.pdf  (modern, ICE=000007)
+  sup08_inv01_bilingual.pdf  (bilingual, ICE=000008, DEFECTS=['wrong_total'])
+  sup08_inv02_bilingual.pdf  (bilingual, ICE=000008, DEFECTS=['missing_client_ice'])
+  sup08_inv03_bilingual.pdf  (bilingual, ICE=000008)
+  sup08_inv04_bilingual.pdf  (bilingual, ICE=000008)
+  sup08_inv05_bilingual.pdf  (bilingual, ICE=000008)
+  sup08_inv06_bilingual.pdf  (bilingual, ICE=000008)
+  sup08_inv07_bilingual.pdf  (bilingual, ICE=000008)
+  sup08_inv08_bilingual.pdf  (bilingual, ICE=000008)
+  sup08_inv09_bilingual.pdf  (bilingual, ICE=000008)
+  sup08_inv10_bilingual.pdf  (bilingual, ICE=000008)
+  sup08_inv11_bilingual.pdf  (bilingual, ICE=000008)
+  sup08_inv12_bilingual.pdf  (bilingual, ICE=000008)
+  sup08_inv13_bilingual.pdf  (bilingual, ICE=000008)
+  sup08_inv14_bilingual.pdf  (bilingual, ICE=000008)
+  sup08_inv15_bilingual.pdf  (bilingual, ICE=000008)
+  sup09_inv01_formal.pdf  (formal, ICE=000009, DEFECTS=['missing_if'])
+  sup09_inv02_formal.pdf  (formal, ICE=000009, DEFECTS=['wrong_total'])
+  sup09_inv03_formal.pdf  (formal, ICE=000009)
+  sup09_inv04_formal.pdf  (formal, ICE=000009)
+  sup09_inv05_formal.pdf  (formal, ICE=000009)
+  sup09_inv06_formal.pdf  (formal, ICE=000009)
+  sup09_inv07_formal.pdf  (formal, ICE=000009)
+  sup09_inv08_formal.pdf  (formal, ICE=000009)
+  sup09_inv09_formal.pdf  (formal, ICE=000009)
+  sup09_inv10_formal.pdf  (formal, ICE=000009)
+  sup09_inv11_formal.pdf  (formal, ICE=000009)
+  sup09_inv12_formal.pdf  (formal, ICE=000009)
+  sup09_inv13_formal.pdf  (formal, ICE=000009)
+  sup09_inv14_formal.pdf  (formal, ICE=000009)
+  sup09_inv15_formal.pdf  (formal, ICE=000009)
+  sup10_inv01_tabular.pdf  (tabular, ICE=000010, DEFECTS=['wrong_total'])
+  sup10_inv02_tabular.pdf  (tabular, ICE=000010, DEFECTS=['missing_if'])
+  sup10_inv03_tabular.pdf  (tabular, ICE=000010)
+  sup10_inv04_tabular.pdf  (tabular, ICE=000010)
+  sup10_inv05_tabular.pdf  (tabular, ICE=000010)
+  sup10_inv06_tabular.pdf  (tabular, ICE=000010)
+  sup10_inv07_tabular.pdf  (tabular, ICE=000010)
+  sup10_inv08_tabular.pdf  (tabular, ICE=000010)
+  sup10_inv09_tabular.pdf  (tabular, ICE=000010)
+  sup10_inv10_tabular.pdf  (tabular, ICE=000010)
+  sup10_inv11_tabular.pdf  (tabular, ICE=000010)
+  sup10_inv12_tabular.pdf  (tabular, ICE=000010)
+  sup10_inv13_tabular.pdf  (tabular, ICE=000010)
+  sup10_inv14_tabular.pdf  (tabular, ICE=000010)
+  sup10_inv15_tabular.pdf  (tabular, ICE=000010)
+Generating 10×15 scan invoices …
+  sup01_inv01_classic.pdf  (classic, ICE=000001, DEFECTS=['missing_if'])
+  sup01_inv02_classic.pdf  (classic, ICE=000001, DEFECTS=['wrong_total'])
+  sup01_inv03_classic.pdf  (classic, ICE=000001)
+  sup01_inv04_classic.pdf  (classic, ICE=000001)
+  sup01_inv05_classic.pdf  (classic, ICE=000001)
+  sup01_inv06_classic.pdf  (classic, ICE=000001)
+  sup01_inv07_classic.pdf  (classic, ICE=000001)
+  sup01_inv08_classic.pdf  (classic, ICE=000001)
+  sup01_inv09_classic.pdf  (classic, ICE=000001)
+  sup01_inv10_classic.pdf  (classic, ICE=000001)
+  sup01_inv11_classic.pdf  (classic, ICE=000001)
+  sup01_inv12_classic.pdf  (classic, ICE=000001)
+  sup01_inv13_classic.pdf  (classic, ICE=000001)
+  sup01_inv14_classic.pdf  (classic, ICE=000001)
+  sup01_inv15_classic.pdf  (classic, ICE=000001)
+  sup02_inv01_modern.pdf  (modern, ICE=000002, DEFECTS=['missing_if'])
+  sup02_inv02_modern.pdf  (modern, ICE=000002, DEFECTS=['wrong_total'])
+  sup02_inv03_modern.pdf  (modern, ICE=000002)
+  sup02_inv04_modern.pdf  (modern, ICE=000002)
+  sup02_inv05_modern.pdf  (modern, ICE=000002)
+  sup02_inv06_modern.pdf  (modern, ICE=000002)
+  sup02_inv07_modern.pdf  (modern, ICE=000002)
+  sup02_inv08_modern.pdf  (modern, ICE=000002)
+  sup02_inv09_modern.pdf  (modern, ICE=000002)
+  sup02_inv10_modern.pdf  (modern, ICE=000002)
+  sup02_inv11_modern.pdf  (modern, ICE=000002)
+  sup02_inv12_modern.pdf  (modern, ICE=000002)
+  sup02_inv13_modern.pdf  (modern, ICE=000002)
+  sup02_inv14_modern.pdf  (modern, ICE=000002)
+  sup02_inv15_modern.pdf  (modern, ICE=000002)
+  sup03_inv01_bilingual.pdf  (bilingual, ICE=000003, DEFECTS=['missing_if'])
+  sup03_inv02_bilingual.pdf  (bilingual, ICE=000003, DEFECTS=['wrong_total'])
+  sup03_inv03_bilingual.pdf  (bilingual, ICE=000003)
+  sup03_inv04_bilingual.pdf  (bilingual, ICE=000003)
+  sup03_inv05_bilingual.pdf  (bilingual, ICE=000003)
+  sup03_inv06_bilingual.pdf  (bilingual, ICE=000003)
+  sup03_inv07_bilingual.pdf  (bilingual, ICE=000003)
+  sup03_inv08_bilingual.pdf  (bilingual, ICE=000003)
+  sup03_inv09_bilingual.pdf  (bilingual, ICE=000003)
+  sup03_inv10_bilingual.pdf  (bilingual, ICE=000003)
+  sup03_inv11_bilingual.pdf  (bilingual, ICE=000003)
+  sup03_inv12_bilingual.pdf  (bilingual, ICE=000003)
+  sup03_inv13_bilingual.pdf  (bilingual, ICE=000003)
+  sup03_inv14_bilingual.pdf  (bilingual, ICE=000003)
+  sup03_inv15_bilingual.pdf  (bilingual, ICE=000003)
+  sup04_inv01_formal.pdf  (formal, ICE=000004, DEFECTS=['wrong_total'])
+  sup04_inv02_formal.pdf  (formal, ICE=000004, DEFECTS=['wrong_total'])
+  sup04_inv03_formal.pdf  (formal, ICE=000004)
+  sup04_inv04_formal.pdf  (formal, ICE=000004)
+  sup04_inv05_formal.pdf  (formal, ICE=000004)
+  sup04_inv06_formal.pdf  (formal, ICE=000004)
+  sup04_inv07_formal.pdf  (formal, ICE=000004)
+  sup04_inv08_formal.pdf  (formal, ICE=000004)
+  sup04_inv09_formal.pdf  (formal, ICE=000004)
+  sup04_inv10_formal.pdf  (formal, ICE=000004)
+  sup04_inv11_formal.pdf  (formal, ICE=000004)
+  sup04_inv12_formal.pdf  (formal, ICE=000004)
+  sup04_inv13_formal.pdf  (formal, ICE=000004)
+  sup04_inv14_formal.pdf  (formal, ICE=000004)
+  sup04_inv15_formal.pdf  (formal, ICE=000004)
+  sup05_inv01_tabular.pdf  (tabular, ICE=000005, DEFECTS=['missing_client_ice'])
+  sup05_inv02_tabular.pdf  (tabular, ICE=000005, DEFECTS=['wrong_total'])
+  sup05_inv03_tabular.pdf  (tabular, ICE=000005)
+  sup05_inv04_tabular.pdf  (tabular, ICE=000005)
+  sup05_inv05_tabular.pdf  (tabular, ICE=000005)
+  sup05_inv06_tabular.pdf  (tabular, ICE=000005)
+  sup05_inv07_tabular.pdf  (tabular, ICE=000005)
+  sup05_inv08_tabular.pdf  (tabular, ICE=000005)
+  sup05_inv09_tabular.pdf  (tabular, ICE=000005)
+  sup05_inv10_tabular.pdf  (tabular, ICE=000005)
+  sup05_inv11_tabular.pdf  (tabular, ICE=000005)
+  sup05_inv12_tabular.pdf  (tabular, ICE=000005)
+  sup05_inv13_tabular.pdf  (tabular, ICE=000005)
+  sup05_inv14_tabular.pdf  (tabular, ICE=000005)
+  sup05_inv15_tabular.pdf  (tabular, ICE=000005)
+  sup06_inv01_classic.pdf  (classic, ICE=000006, DEFECTS=['wrong_total'])
+  sup06_inv02_classic.pdf  (classic, ICE=000006, DEFECTS=['wrong_total'])
+  sup06_inv03_classic.pdf  (classic, ICE=000006)
+  sup06_inv04_classic.pdf  (classic, ICE=000006)
+  sup06_inv05_classic.pdf  (classic, ICE=000006)
+  sup06_inv06_classic.pdf  (classic, ICE=000006)
+  sup06_inv07_classic.pdf  (classic, ICE=000006)
+  sup06_inv08_classic.pdf  (classic, ICE=000006)
+  sup06_inv09_classic.pdf  (classic, ICE=000006)
+  sup06_inv10_classic.pdf  (classic, ICE=000006)
+  sup06_inv11_classic.pdf  (classic, ICE=000006)
+  sup06_inv12_classic.pdf  (classic, ICE=000006)
+  sup06_inv13_classic.pdf  (classic, ICE=000006)
+  sup06_inv14_classic.pdf  (classic, ICE=000006)
+  sup06_inv15_classic.pdf  (classic, ICE=000006)
+  sup07_inv01_modern.pdf  (modern, ICE=000007, DEFECTS=['missing_client_ice'])
+  sup07_inv02_modern.pdf  (modern, ICE=000007, DEFECTS=['missing_if'])
+  sup07_inv03_modern.pdf  (modern, ICE=000007)
+  sup07_inv04_modern.pdf  (modern, ICE=000007)
+  sup07_inv05_modern.pdf  (modern, ICE=000007)
+  sup07_inv06_modern.pdf  (modern, ICE=000007)
+  sup07_inv07_modern.pdf  (modern, ICE=000007)
+  sup07_inv08_modern.pdf  (modern, ICE=000007)
+  sup07_inv09_modern.pdf  (modern, ICE=000007)
+  sup07_inv10_modern.pdf  (modern, ICE=000007)
+  sup07_inv11_modern.pdf  (modern, ICE=000007)
+  sup07_inv12_modern.pdf  (modern, ICE=000007)
+  sup07_inv13_modern.pdf  (modern, ICE=000007)
+  sup07_inv14_modern.pdf  (modern, ICE=000007)
+  sup07_inv15_modern.pdf  (modern, ICE=000007)
+  sup08_inv01_bilingual.pdf  (bilingual, ICE=000008, DEFECTS=['wrong_total'])
+  sup08_inv02_bilingual.pdf  (bilingual, ICE=000008, DEFECTS=['missing_client_ice'])
+  sup08_inv03_bilingual.pdf  (bilingual, ICE=000008)
+  sup08_inv04_bilingual.pdf  (bilingual, ICE=000008)
+  sup08_inv05_bilingual.pdf  (bilingual, ICE=000008)
+  sup08_inv06_bilingual.pdf  (bilingual, ICE=000008)
+  sup08_inv07_bilingual.pdf  (bilingual, ICE=000008)
+  sup08_inv08_bilingual.pdf  (bilingual, ICE=000008)
+  sup08_inv09_bilingual.pdf  (bilingual, ICE=000008)
+  sup08_inv10_bilingual.pdf  (bilingual, ICE=000008)
+  sup08_inv11_bilingual.pdf  (bilingual, ICE=000008)
+  sup08_inv12_bilingual.pdf  (bilingual, ICE=000008)
+  sup08_inv13_bilingual.pdf  (bilingual, ICE=000008)
+  sup08_inv14_bilingual.pdf  (bilingual, ICE=000008)
+  sup08_inv15_bilingual.pdf  (bilingual, ICE=000008)
+  sup09_inv01_formal.pdf  (formal, ICE=000009, DEFECTS=['missing_client_ice'])
+  sup09_inv02_formal.pdf  (formal, ICE=000009, DEFECTS=['missing_client_ice'])
+  sup09_inv03_formal.pdf  (formal, ICE=000009)
+  sup09_inv04_formal.pdf  (formal, ICE=000009)
+  sup09_inv05_formal.pdf  (formal, ICE=000009)
+  sup09_inv06_formal.pdf  (formal, ICE=000009)
+  sup09_inv07_formal.pdf  (formal, ICE=000009)
+  sup09_inv08_formal.pdf  (formal, ICE=000009)
+  sup09_inv09_formal.pdf  (formal, ICE=000009)
+  sup09_inv10_formal.pdf  (formal, ICE=000009)
+  sup09_inv11_formal.pdf  (formal, ICE=000009)
+  sup09_inv12_formal.pdf  (formal, ICE=000009)
+  sup09_inv13_formal.pdf  (formal, ICE=000009)
+  sup09_inv14_formal.pdf  (formal, ICE=000009)
+  sup09_inv15_formal.pdf  (formal, ICE=000009)
+  sup10_inv01_tabular.pdf  (tabular, ICE=000010, DEFECTS=['missing_if'])
+  sup10_inv02_tabular.pdf  (tabular, ICE=000010, DEFECTS=['missing_client_ice'])
+  sup10_inv03_tabular.pdf  (tabular, ICE=000010)
+  sup10_inv04_tabular.pdf  (tabular, ICE=000010)
+  sup10_inv05_tabular.pdf  (tabular, ICE=000010)
+  sup10_inv06_tabular.pdf  (tabular, ICE=000010)
+  sup10_inv07_tabular.pdf  (tabular, ICE=000010)
+  sup10_inv08_tabular.pdf  (tabular, ICE=000010)
+  sup10_inv09_tabular.pdf  (tabular, ICE=000010)
+  sup10_inv10_tabular.pdf  (tabular, ICE=000010)
+  sup10_inv11_tabular.pdf  (tabular, ICE=000010)
+  sup10_inv12_tabular.pdf  (tabular, ICE=000010)
+  sup10_inv13_tabular.pdf  (tabular, ICE=000010)
+  sup10_inv14_tabular.pdf  (tabular, ICE=000010)
+  sup10_inv15_tabular.pdf  (tabular, ICE=000010)
+Total invoices: 300
+[  1/300] sup01_inv01_classic_dig                        text_layer LLM      ACCEPTED wr=0 DEF 108.4s
+[  2/300] sup01_inv02_classic_dig                        text_layer LLM      REVIEW   wr=1 DEF 81.4s
+         wrong: ['total']
+         rule : ['subtotal+tax=14365.13 ≠ total=15801.64']
+[  3/300] sup01_inv03_classic_dig                        text_layer LLM      ACCEPTED wr=0     70.5s
+[  4/300] sup01_inv04_classic_dig                        text_layer LLM      ACCEPTED wr=0     62.6s
+[  5/300] sup01_inv05_classic_dig                        text_layer LLM      ACCEPTED wr=0     63.6s
+[  6/300] sup01_inv06_classic_dig                        text_layer LLM      ACCEPTED wr=0     70.4s
+[  7/300] sup01_inv07_classic_dig                        text_layer LLM      ACCEPTED wr=0     79.4s
+[  8/300] sup01_inv08_classic_dig                        text_layer LLM      ACCEPTED wr=0     71.6s
+Output dir  : /home/othman/projects/docextract/bench_large_out
+Results file: bench_large_out/results.jsonl
+Model       : qwen3.5:4b  SCAN_POLICY=review
+Config      : 10 suppliers × 30 invoices  defect_rate=10%
+Digital PDFs already present, reusing.
+Scan PDFs already present, reusing.
+Total invoices: 300
+Resuming: 8 already done, 292 remaining.
+[  9/300] sup01_inv09_classic_dig                        text_layer LLM      ACCEPTED wr=0     41.8s
+[ 10/300] sup01_inv10_classic_dig                        text_layer template REVIEW   wr=0     79.9s
+[ 11/300] sup01_inv11_classic_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[ 12/300] sup01_inv12_classic_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[ 13/300] sup01_inv13_classic_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[ 14/300] sup01_inv14_classic_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[ 15/300] sup01_inv15_classic_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[ 16/300] sup02_inv01_modern_dig                         text_layer LLM      ACCEPTED wr=0 DEF 58.9s
+[ 17/300] sup02_inv02_modern_dig                         text_layer LLM      REVIEW   wr=1 DEF 64.2s
+         wrong: ['total']
+         rule : ['subtotal+tax=9227.00 ≠ total=10149.7']
+[ 18/300] sup02_inv03_modern_dig                         text_layer LLM      ACCEPTED wr=0     76.5s
+[ 19/300] sup02_inv04_modern_dig                         text_layer LLM      ACCEPTED wr=0     62.5s
+[ 20/300] sup02_inv05_modern_dig                         text_layer LLM      ACCEPTED wr=0     71.9s
+[ 21/300] sup02_inv06_modern_dig                         text_layer LLM      ACCEPTED wr=0     65.1s
+[ 22/300] sup02_inv07_modern_dig                         text_layer LLM      ACCEPTED wr=0     56.9s
+[ 23/300] sup02_inv08_modern_dig                         text_layer LLM      ACCEPTED wr=0     56.3s
+[ 24/300] sup02_inv09_modern_dig                         text_layer LLM      ACCEPTED wr=0     57.7s
+[ 25/300] sup02_inv10_modern_dig                         text_layer LLM      ACCEPTED wr=0     64.3s
+[ 26/300] sup02_inv11_modern_dig                         text_layer LLM      ACCEPTED wr=0     59.2s
+[ 27/300] sup02_inv12_modern_dig                         text_layer LLM      ACCEPTED wr=0     69.3s
+[ 28/300] sup02_inv13_modern_dig                         text_layer LLM      ACCEPTED wr=0     56.6s
+[ 29/300] sup02_inv14_modern_dig                         text_layer LLM      ACCEPTED wr=0     65.5s
+[ 30/300] sup02_inv15_modern_dig                         text_layer LLM      ACCEPTED wr=0     68.8s
+[ 31/300] sup03_inv01_bilingual_dig                      text_layer LLM      REVIEW   wr=0 DEF 58.9s
+[ 32/300] sup03_inv02_bilingual_dig                      text_layer LLM      REVIEW   wr=1 DEF 76.3s
+         wrong: ['total']
+         rule : ['subtotal+tax=10323.49 ≠ total=11355.84']
+[ 33/300] sup03_inv03_bilingual_dig                      text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[ 34/300] sup03_inv04_bilingual_dig                      text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[ 35/300] sup03_inv05_bilingual_dig                      text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[ 36/300] sup03_inv06_bilingual_dig                      text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[ 37/300] sup03_inv07_bilingual_dig                      text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[ 38/300] sup03_inv08_bilingual_dig                      text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[ 39/300] sup03_inv09_bilingual_dig                      text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[ 40/300] sup03_inv10_bilingual_dig                      text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[ 41/300] sup03_inv11_bilingual_dig                      text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[ 42/300] sup03_inv12_bilingual_dig                      text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[ 43/300] sup03_inv13_bilingual_dig                      text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[ 44/300] sup03_inv14_bilingual_dig                      text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[ 45/300] sup03_inv15_bilingual_dig                      text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[ 46/300] sup04_inv01_formal_dig                         text_layer LLM      ACCEPTED wr=0 DEF 78.1s
+[ 47/300] sup04_inv02_formal_dig                         text_layer LLM      REVIEW   wr=1 DEF 77.0s
+         wrong: ['total']
+         rule : ['subtotal+tax=18852.59 ≠ total=20737.85']
+[ 48/300] sup04_inv03_formal_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[ 49/300] sup04_inv04_formal_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[ 50/300] sup04_inv05_formal_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[ 51/300] sup04_inv06_formal_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[ 52/300] sup04_inv07_formal_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[ 53/300] sup04_inv08_formal_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[ 54/300] sup04_inv09_formal_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[ 55/300] sup04_inv10_formal_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[ 56/300] sup04_inv11_formal_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[ 57/300] sup04_inv12_formal_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[ 58/300] sup04_inv13_formal_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[ 59/300] sup04_inv14_formal_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[ 60/300] sup04_inv15_formal_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[ 61/300] sup05_inv01_tabular_dig                        text_layer LLM      ACCEPTED wr=0 DEF 58.7s
+[ 62/300] sup05_inv02_tabular_dig                        text_layer LLM      ACCEPTED wr=0 DEF 59.2s
+[ 63/300] sup05_inv03_tabular_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[ 64/300] sup05_inv04_tabular_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[ 65/300] sup05_inv05_tabular_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[ 66/300] sup05_inv06_tabular_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[ 67/300] sup05_inv07_tabular_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[ 68/300] sup05_inv08_tabular_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[ 69/300] sup05_inv09_tabular_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[ 70/300] sup05_inv10_tabular_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[ 71/300] sup05_inv11_tabular_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[ 72/300] sup05_inv12_tabular_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[ 73/300] sup05_inv13_tabular_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[ 74/300] sup05_inv14_tabular_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[ 75/300] sup05_inv15_tabular_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[ 76/300] sup06_inv01_classic_dig                        text_layer LLM      REVIEW   wr=1 DEF 71.6s
+         wrong: ['total']
+         rule : ['subtotal+tax=14503.43 ≠ total=15953.77']
+[ 77/300] sup06_inv02_classic_dig                        text_layer LLM      ACCEPTED wr=0 DEF 74.2s
+[ 78/300] sup06_inv03_classic_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[ 79/300] sup06_inv04_classic_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[ 80/300] sup06_inv05_classic_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[ 81/300] sup06_inv06_classic_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[ 82/300] sup06_inv07_classic_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[ 83/300] sup06_inv08_classic_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[ 84/300] sup06_inv09_classic_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[ 85/300] sup06_inv10_classic_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[ 86/300] sup06_inv11_classic_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[ 87/300] sup06_inv12_classic_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[ 88/300] sup06_inv13_classic_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[ 89/300] sup06_inv14_classic_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[ 90/300] sup06_inv15_classic_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[ 91/300] sup07_inv01_modern_dig                         text_layer LLM      REVIEW   wr=1 DEF 58.2s
+         wrong: ['total']
+         rule : ['subtotal+tax=7131.46 ≠ total=7844.61']
+[ 92/300] sup07_inv02_modern_dig                         text_layer LLM      ACCEPTED wr=0 DEF 58.7s
+[ 93/300] sup07_inv03_modern_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[ 94/300] sup07_inv04_modern_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[ 95/300] sup07_inv05_modern_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[ 96/300] sup07_inv06_modern_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[ 97/300] sup07_inv07_modern_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[ 98/300] sup07_inv08_modern_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[ 99/300] sup07_inv09_modern_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[100/300] sup07_inv10_modern_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[101/300] sup07_inv11_modern_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[102/300] sup07_inv12_modern_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[103/300] sup07_inv13_modern_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[104/300] sup07_inv14_modern_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[105/300] sup07_inv15_modern_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[106/300] sup08_inv01_bilingual_dig                      text_layer LLM      REVIEW   wr=1 DEF 74.1s
+         wrong: ['total']
+         rule : ['subtotal+tax=7339.82 ≠ total=8073.8']
+Failed to parse field client_ice with parser regex
+[107/300] sup08_inv02_bilingual_dig                      text_layer LLM      REVIEW   wr=0 DEF 77.4s
+[108/300] sup08_inv03_bilingual_dig                      text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[109/300] sup08_inv04_bilingual_dig                      text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[110/300] sup08_inv05_bilingual_dig                      text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[111/300] sup08_inv06_bilingual_dig                      text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[112/300] sup08_inv07_bilingual_dig                      text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[113/300] sup08_inv08_bilingual_dig                      text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[114/300] sup08_inv09_bilingual_dig                      text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[115/300] sup08_inv10_bilingual_dig                      text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[116/300] sup08_inv11_bilingual_dig                      text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[117/300] sup08_inv12_bilingual_dig                      text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[118/300] sup08_inv13_bilingual_dig                      text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[119/300] sup08_inv14_bilingual_dig                      text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[120/300] sup08_inv15_bilingual_dig                      text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[121/300] sup09_inv01_formal_dig                         text_layer LLM      ACCEPTED wr=0 DEF 62.6s
+[122/300] sup09_inv02_formal_dig                         text_layer LLM      REVIEW   wr=1 DEF 78.8s
+         wrong: ['total']
+         rule : ['subtotal+tax=18542.80 ≠ total=20397.08']
+[123/300] sup09_inv03_formal_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[124/300] sup09_inv04_formal_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[125/300] sup09_inv05_formal_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[126/300] sup09_inv06_formal_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[127/300] sup09_inv07_formal_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[128/300] sup09_inv08_formal_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[129/300] sup09_inv09_formal_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[130/300] sup09_inv10_formal_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[131/300] sup09_inv11_formal_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[132/300] sup09_inv12_formal_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[133/300] sup09_inv13_formal_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[134/300] sup09_inv14_formal_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[135/300] sup09_inv15_formal_dig                         text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[136/300] sup10_inv01_tabular_dig                        text_layer LLM      REVIEW   wr=1 DEF 73.4s
+         wrong: ['total']
+         rule : ['subtotal+tax=7562.37 ≠ total=8318.61']
+[137/300] sup10_inv02_tabular_dig                        text_layer LLM      ACCEPTED wr=0 DEF 76.1s
+[138/300] sup10_inv03_tabular_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[139/300] sup10_inv04_tabular_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[140/300] sup10_inv05_tabular_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[141/300] sup10_inv06_tabular_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[142/300] sup10_inv07_tabular_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[143/300] sup10_inv08_tabular_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[144/300] sup10_inv09_tabular_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[145/300] sup10_inv10_tabular_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[146/300] sup10_inv11_tabular_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[147/300] sup10_inv12_tabular_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 3)']
+[148/300] sup10_inv13_tabular_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 4)']
+[149/300] sup10_inv14_tabular_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[150/300] sup10_inv15_tabular_dig                        text_layer template ACCEPTED wr=1     0.0s
+         wrong: ['lines (count 0 vs 2)']
+[151/300] sup01_inv01_classic_scan                       ocr        template REVIEW   wr=1 DEF 124.0s
+         wrong: ['lines (count 0 vs 2)']
+[152/300] sup01_inv02_classic_scan                       ocr        template REVIEW   wr=2 DEF 107.3s
+         wrong: ['total', 'lines (count 0 vs 4)']
+         rule : ['subtotal+tax=9230.78 ≠ total=10153.86']
+[153/300] sup01_inv03_classic_scan                       ocr        template REVIEW   wr=1     102.6s
+         wrong: ['lines (count 0 vs 2)']
+[154/300] sup01_inv04_classic_scan                       ocr        template REVIEW   wr=1     107.8s
+         wrong: ['lines (count 0 vs 4)']
+[155/300] sup01_inv05_classic_scan                       ocr        template REVIEW   wr=1     102.8s
+         wrong: ['lines (count 0 vs 4)']
+[156/300] sup01_inv06_classic_scan                       ocr        template REVIEW   wr=1     104.5s
+         wrong: ['lines (count 0 vs 4)']
+[157/300] sup01_inv07_classic_scan                       ocr        template REVIEW   wr=1     109.8s
+         wrong: ['lines (count 0 vs 4)']
+Failed to parse field client_ice with parser regex
+Failed to parse field client_ice with parser regex
+[158/300] sup01_inv08_classic_scan                       ocr        template REVIEW   wr=1     166.9s
+         wrong: ['client_ice']
+         rule : ["client_ice='44455566000022' does not match known client ICE '444555666000022'"]
+[159/300] sup01_inv09_classic_scan                       ocr        template REVIEW   wr=2     104.1s
+         wrong: ['client_ice', 'lines (count 0 vs 3)']
+         rule : ["client_ice='44455566000022' does not match known client ICE '444555666000022'"]
+[160/300] sup01_inv10_classic_scan                       ocr        template REVIEW   wr=1     104.1s
+         wrong: ['lines (count 0 vs 4)']
+[161/300] sup01_inv11_classic_scan                       ocr        template REVIEW   wr=1     102.5s
+         wrong: ['lines (count 0 vs 2)']
+[162/300] sup01_inv12_classic_scan                       ocr        template REVIEW   wr=1     105.6s
+         wrong: ['lines (count 0 vs 2)']
+[163/300] sup01_inv13_classic_scan                       ocr        template REVIEW   wr=1     109.4s
+         wrong: ['lines (count 0 vs 3)']
+[164/300] sup01_inv14_classic_scan                       ocr        template REVIEW   wr=1     103.7s
+         wrong: ['lines (count 0 vs 3)']
+[165/300] sup01_inv15_classic_scan                       ocr        template REVIEW   wr=2     104.4s
+         wrong: ['client_ice', 'lines (count 0 vs 2)']
+         rule : ["client_ice='44455566000022' does not match known client ICE '444555666000022'"]

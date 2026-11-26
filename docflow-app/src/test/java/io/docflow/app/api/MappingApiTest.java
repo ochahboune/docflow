@@ -1,0 +1,96 @@
+package io.docflow.app.api;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import java.util.Map;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+@WithMockUser
+class MappingApiTest {
+
+    @Autowired MockMvc mockMvc;
+    @Autowired ObjectMapper objectMapper;
+
+    private Long createTransformation() throws Exception {
+        MvcResult rp = mockMvc.perform(post("/api/v1/projects")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"P\",\"cloudPolicy\":\"local\"}"))
+            .andExpect(status().isCreated()).andReturn();
+        Long pid = ((Number) objectMapper.readValue(rp.getResponse().getContentAsString(), Map.class).get("id")).longValue();
+        MvcResult rt = mockMvc.perform(post("/api/v1/projects/{id}/transformations", pid)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"T\"}"))
+            .andExpect(status().isCreated()).andReturn();
+        return ((Number) objectMapper.readValue(rt.getResponse().getContentAsString(), Map.class).get("id")).longValue();
+    }
+
+    @Test
+    void list_mappings_returns_empty_initially() throws Exception {
+        Long tid = createTransformation();
+        mockMvc.perform(get("/api/v1/transformations/{id}/mappings", tid))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$").isArray());
+    }
+
+    @Test
+    void create_mapping_auto_creates_layout() throws Exception {
+        Long tid = createTransformation();
+        MvcResult cr = mockMvc.perform(post("/api/v1/transformations/{id}/mappings", tid)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"definition\":\"{\\\"fields\\\":[]}\"}"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.state").value("DRAFT"))
+            .andExpect(jsonPath("$.definition").exists())
+            .andReturn();
+
+        Long mid = ((Number) objectMapper.readValue(cr.getResponse().getContentAsString(), Map.class).get("id")).longValue();
+
+        // Check it appears in the list
+        mockMvc.perform(get("/api/v1/transformations/{id}/mappings", tid))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].id").value(mid));
+    }
+
+    @Test
+    void validate_mapping_transitions_to_validated() throws Exception {
+        Long tid = createTransformation();
+        MvcResult cr = mockMvc.perform(post("/api/v1/transformations/{id}/mappings", tid)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"definition\":\"{}\"}"))
+            .andExpect(status().isCreated()).andReturn();
+        Long mid = ((Number) objectMapper.readValue(cr.getResponse().getContentAsString(), Map.class).get("id")).longValue();
+
+        // Validate the mapping
+        mockMvc.perform(post("/api/v1/mappings/{id}/validate", mid))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.state").value("VALIDATED"));
+    }
+
+    @Test
+    void get_mapping_404() throws Exception {
+        mockMvc.perform(get("/api/v1/mappings/99999"))
+            .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void validate_mapping_404() throws Exception {
+        mockMvc.perform(post("/api/v1/mappings/99999/validate"))
+            .andExpect(status().isNotFound());
+    }
+}

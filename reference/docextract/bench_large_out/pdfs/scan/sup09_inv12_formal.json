@@ -1,0 +1,25 @@
+{
+  "vendor": "GRAND ATLAS COMMERCE SA",
+  "vendor_ice": "667788990000009",
+  "invoice_number": "F20240012",
+  "date": "08/08/2024",
+  "bill_to": "GRAND SUD DISTRIBUTION",
+  "client_ice": "666777888000055",
+  "subtotal": 20464.25,
+  "tax": 4092.85,
+  "total": 24557.1,
+  "lines": [
+    {
+      "description": "Équipement informatique",
+      "qty": 10,
+      "unit_price": 1981.36,
+      "amount": 19813.6
+    },
+    {
+      "description": "Fournitures de bureau",
+      "qty": 11,
+      "unit_price": 59.15,
+      "amount": 650.65
+    }
+  ]
+}

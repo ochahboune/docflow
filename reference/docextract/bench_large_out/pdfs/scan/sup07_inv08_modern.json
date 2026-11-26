@@ -1,0 +1,25 @@
+{
+  "vendor": "RIAD IMPORT EXPORT SARL",
+  "vendor_ice": "445566778000007",
+  "invoice_number": "FACT/2024/0008",
+  "date": "08/02/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 17239.12,
+  "tax": 3447.82,
+  "total": 20686.94,
+  "lines": [
+    {
+      "description": "Fournitures de bureau",
+      "qty": 8,
+      "unit_price": 121.79,
+      "amount": 974.32
+    },
+    {
+      "description": "Équipement informatique",
+      "qty": 15,
+      "unit_price": 1084.32,
+      "amount": 16264.8
+    }
+  ]
+}

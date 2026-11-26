@@ -1,0 +1,37 @@
+{
+  "vendor": "RIAD IMPORT EXPORT SARL",
+  "vendor_ice": "445566778000007",
+  "invoice_number": "FACT/2024/0009",
+  "date": "18/02/2024",
+  "bill_to": "ATLANTIQUE COMMERCE SA",
+  "client_ice": "777888999000033",
+  "subtotal": 33671.61,
+  "tax": 6683.1,
+  "total": 40354.71,
+  "lines": [
+    {
+      "description": "Pièces détachées auto",
+      "qty": 1,
+      "unit_price": 515.68,
+      "amount": 515.68
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 15,
+      "unit_price": 518.3,
+      "amount": 7774.5
+    },
+    {
+      "description": "Produits alimentaires",
+      "qty": 8,
+      "unit_price": 106.72,
+      "amount": 853.76
+    },
+    {
+      "description": "Équipement informatique",
+      "qty": 19,
+      "unit_price": 1290.93,
+      "amount": 24527.67
+    }
+  ]
+}

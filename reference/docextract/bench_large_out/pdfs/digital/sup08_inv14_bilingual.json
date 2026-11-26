@@ -1,0 +1,37 @@
+{
+  "vendor": "FARO SERVICES SARL",
+  "vendor_ice": "556677889000008",
+  "invoice_number": "INV-2024-014",
+  "date": "03/12/2024",
+  "bill_to": "ATLANTIQUE COMMERCE SA",
+  "client_ice": "777888999000033",
+  "subtotal": 12366.84,
+  "tax": 2141.91,
+  "total": 14508.75,
+  "lines": [
+    {
+      "description": "Fournitures de bureau",
+      "qty": 15,
+      "unit_price": 198.65,
+      "amount": 2979.75
+    },
+    {
+      "description": "Matériaux de construction",
+      "qty": 17,
+      "unit_price": 254.55,
+      "amount": 4327.35
+    },
+    {
+      "description": "Pièces détachées auto",
+      "qty": 6,
+      "unit_price": 418.34,
+      "amount": 2510.04
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 10,
+      "unit_price": 254.97,
+      "amount": 2549.7
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "vendor": "FARO SERVICES SARL",
+  "vendor_ice": "556677889000008",
+  "invoice_number": "INV-2024-005",
+  "date": "03/02/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 12738.36,
+  "tax": 2439.73,
+  "total": 15178.09,
+  "lines": [
+    {
+      "description": "Travaux d'installation",
+      "qty": 11,
+      "unit_price": 711.85,
+      "amount": 7830.35
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 15,
+      "unit_price": 207.26,
+      "amount": 3108.9
+    },
+    {
+      "description": "Produits alimentaires",
+      "qty": 17,
+      "unit_price": 105.83,
+      "amount": 1799.11
+    }
+  ]
+}

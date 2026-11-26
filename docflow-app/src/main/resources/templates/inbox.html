@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      lang="fr">
+<head th:replace="~{layout :: head(#{nav.inbox})}">
+    <title>Boîte de réception</title>
+</head>
+<body>
+<nav th:replace="~{layout :: nav}"></nav>
+<main>
+    <h1 th:text="#{nav.inbox}">Boîte de réception</h1>
+
+    <!-- Upload area -->
+    <div class="card" style="text-align:center; padding:3rem 2rem;">
+        <div style="font-size:3rem; margin-bottom:1rem;">&#128196;</div>
+        <p style="font-size:1.1rem; font-weight:600; margin:0 0 0.5rem;">
+            Déposez des documents ici
+        </p>
+        <p style="color:#6b7280; margin:0 0 1.5rem; font-size:0.9rem;">
+            Formats acceptés : PDF, PNG, JPG, DOCX, XLSX
+        </p>
+        <form id="uploadForm"
+              hx-post="/api/v1/projects/1/documents"
+              hx-encoding="multipart/form-data"
+              hx-target="#upload-status"
+              hx-swap="innerHTML"
+              enctype="multipart/form-data"
+              style="display:inline-block;">
+            <input type="file" id="fileInput" name="file"
+                   accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx"
+                   style="display:none;" onchange="this.form.dispatchEvent(new Event('submit'))"/>
+            <label for="fileInput" class="btn btn-primary" style="cursor:pointer;">
+                Choisir un fichier
+            </label>
+        </form>
+        <div id="upload-status"></div>
+    </div>
+
+    <!-- Status list placeholder -->
+    <div class="card" style="margin-top:1.5rem;">
+        <h2 style="font-size:1rem; margin:0 0 1rem; font-weight:600; color:#374151;">
+            Documents récents
+        </h2>
+        <div id="recent-docs"
+             hx-get="/api/v1/projects/1/documents"
+             hx-trigger="load"
+             hx-target="this"
+             hx-swap="innerHTML">
+            <p style="color:#6b7280; text-align:center; padding:1rem 0; margin:0;">
+                Chargement…
+            </p>
+        </div>
+    </div>
+</main>
+</body>
+</html>

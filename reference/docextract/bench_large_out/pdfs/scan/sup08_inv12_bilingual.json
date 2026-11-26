@@ -1,0 +1,25 @@
+{
+  "vendor": "FARO SERVICES SARL",
+  "vendor_ice": "556677889000008",
+  "invoice_number": "INV-2024-012",
+  "date": "14/03/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 2841.69,
+  "tax": 508.98,
+  "total": 3350.67,
+  "lines": [
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 1,
+      "unit_price": 456.57,
+      "amount": 456.57
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 4,
+      "unit_price": 596.28,
+      "amount": 2385.12
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "vendor": "SAHARA DISTRIBUTION SARL",
+  "vendor_ice": "778899001000010",
+  "invoice_number": "FAC/00014",
+  "date": "03/05/2024",
+  "bill_to": "MEDINA TRADING SARL",
+  "client_ice": "333444555000044",
+  "subtotal": 13691.42,
+  "tax": 2665.21,
+  "total": 16356.63,
+  "lines": [
+    {
+      "description": "Équipement informatique",
+      "qty": 7,
+      "unit_price": 1551.26,
+      "amount": 10858.82
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 16,
+      "unit_price": 100.92,
+      "amount": 1614.72
+    },
+    {
+      "description": "Produits alimentaires",
+      "qty": 17,
+      "unit_price": 71.64,
+      "amount": 1217.88
+    }
+  ]
+}

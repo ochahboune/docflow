@@ -1,0 +1,31 @@
+{
+  "vendor": "GRAND ATLAS COMMERCE SA",
+  "vendor_ice": "667788990000009",
+  "invoice_number": "F20240010",
+  "date": "23/02/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 22136.93,
+  "tax": 4427.39,
+  "total": 26564.32,
+  "lines": [
+    {
+      "description": "Matériel électrique",
+      "qty": 6,
+      "unit_price": 288.58,
+      "amount": 1731.48
+    },
+    {
+      "description": "Pièces détachées auto",
+      "qty": 10,
+      "unit_price": 591.5,
+      "amount": 5915.0
+    },
+    {
+      "description": "Services informatiques",
+      "qty": 13,
+      "unit_price": 1114.65,
+      "amount": 14490.45
+    }
+  ]
+}

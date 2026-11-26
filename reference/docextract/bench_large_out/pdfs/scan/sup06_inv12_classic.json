@@ -1,0 +1,37 @@
+{
+  "vendor": "CASABLANCA SUPPLY CO",
+  "vendor_ice": "334455667000006",
+  "invoice_number": "FC-2024-0012",
+  "date": "23/01/2024",
+  "bill_to": "MEDINA TRADING SARL",
+  "client_ice": "333444555000044",
+  "subtotal": 15710.17,
+  "tax": 2532.78,
+  "total": 18242.95,
+  "lines": [
+    {
+      "description": "Travaux d'installation",
+      "qty": 9,
+      "unit_price": 657.59,
+      "amount": 5918.31
+    },
+    {
+      "description": "Matériaux de construction",
+      "qty": 14,
+      "unit_price": 331.52,
+      "amount": 4641.28
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 12,
+      "unit_price": 390.55,
+      "amount": 4686.6
+    },
+    {
+      "description": "Fournitures de bureau",
+      "qty": 6,
+      "unit_price": 77.33,
+      "amount": 463.98
+    }
+  ]
+}

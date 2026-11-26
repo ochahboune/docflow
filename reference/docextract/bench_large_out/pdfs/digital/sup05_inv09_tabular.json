@@ -1,0 +1,37 @@
+{
+  "vendor": "MERIDIEN DISTRIBUTION SA",
+  "vendor_ice": "223344556000005",
+  "invoice_number": "FAC/00009",
+  "date": "01/10/2024",
+  "bill_to": "GRAND SUD DISTRIBUTION",
+  "client_ice": "666777888000055",
+  "subtotal": 18210.86,
+  "tax": 3531.83,
+  "total": 21742.69,
+  "lines": [
+    {
+      "description": "Produits alimentaires",
+      "qty": 17,
+      "unit_price": 108.18,
+      "amount": 1839.06
+    },
+    {
+      "description": "Matériaux de construction",
+      "qty": 9,
+      "unit_price": 186.3,
+      "amount": 1676.7
+    },
+    {
+      "description": "Fournitures de bureau",
+      "qty": 19,
+      "unit_price": 115.38,
+      "amount": 2192.22
+    },
+    {
+      "description": "Pièces détachées auto",
+      "qty": 16,
+      "unit_price": 781.43,
+      "amount": 12502.88
+    }
+  ]
+}

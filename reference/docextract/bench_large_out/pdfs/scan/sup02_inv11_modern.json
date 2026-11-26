@@ -1,0 +1,31 @@
+{
+  "vendor": "ATLAS INDUSTRIES SA",
+  "vendor_ice": "987654321000002",
+  "invoice_number": "FACT/2024/0011",
+  "date": "11/11/2024",
+  "bill_to": "MEDINA TRADING SARL",
+  "client_ice": "333444555000044",
+  "subtotal": 33642.72,
+  "tax": 6083.34,
+  "total": 39726.06,
+  "lines": [
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 14,
+      "unit_price": 354.51,
+      "amount": 4963.14
+    },
+    {
+      "description": "Pièces détachées auto",
+      "qty": 16,
+      "unit_price": 694.89,
+      "amount": 11118.24
+    },
+    {
+      "description": "Services informatiques",
+      "qty": 17,
+      "unit_price": 1033.02,
+      "amount": 17561.34
+    }
+  ]
+}

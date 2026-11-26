@@ -1,0 +1,31 @@
+{
+  "vendor": "ATLAS INDUSTRIES SA",
+  "vendor_ice": "987654321000002",
+  "invoice_number": "FACT/2024/0006",
+  "date": "26/05/2024",
+  "bill_to": "MEDINA TRADING SARL",
+  "client_ice": "333444555000044",
+  "subtotal": 23685.44,
+  "tax": 4721.25,
+  "total": 28406.69,
+  "lines": [
+    {
+      "description": "Produits alimentaires",
+      "qty": 5,
+      "unit_price": 52.79,
+      "amount": 263.95
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 7,
+      "unit_price": 734.35,
+      "amount": 5140.45
+    },
+    {
+      "description": "Services informatiques",
+      "qty": 19,
+      "unit_price": 962.16,
+      "amount": 18281.04
+    }
+  ]
+}

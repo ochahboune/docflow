@@ -1,0 +1,37 @@
+{
+  "vendor": "FARO SERVICES SARL",
+  "vendor_ice": "556677889000008",
+  "invoice_number": "INV-2024-010",
+  "date": "05/10/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 58012.64,
+  "tax": 11602.53,
+  "total": 69615.17,
+  "lines": [
+    {
+      "description": "Équipement informatique",
+      "qty": 19,
+      "unit_price": 1639.82,
+      "amount": 31156.58
+    },
+    {
+      "description": "Fournitures de bureau",
+      "qty": 15,
+      "unit_price": 152.17,
+      "amount": 2282.55
+    },
+    {
+      "description": "Services informatiques",
+      "qty": 19,
+      "unit_price": 878.69,
+      "amount": 16695.11
+    },
+    {
+      "description": "Pièces détachées auto",
+      "qty": 20,
+      "unit_price": 393.92,
+      "amount": 7878.4
+    }
+  ]
+}

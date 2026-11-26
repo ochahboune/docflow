@@ -1,0 +1,25 @@
+{
+  "vendor": "RIAD IMPORT EXPORT SARL",
+  "vendor_ice": "445566778000007",
+  "invoice_number": "FACT/2024/0006",
+  "date": "25/06/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 4157.2,
+  "tax": 831.44,
+  "total": 4988.64,
+  "lines": [
+    {
+      "description": "Matériel électrique",
+      "qty": 9,
+      "unit_price": 268.85,
+      "amount": 2419.65
+    },
+    {
+      "description": "Matériaux de construction",
+      "qty": 5,
+      "unit_price": 347.51,
+      "amount": 1737.55
+    }
+  ]
+}

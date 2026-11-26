@@ -1,0 +1,31 @@
+{
+  "vendor": "ATLAS INDUSTRIES SA",
+  "vendor_ice": "987654321000002",
+  "invoice_number": "FACT/2024/0014",
+  "date": "16/09/2024",
+  "bill_to": "ATLANTIQUE COMMERCE SA",
+  "client_ice": "777888999000033",
+  "subtotal": 22629.97,
+  "tax": 4525.99,
+  "total": 27155.96,
+  "lines": [
+    {
+      "description": "Matériaux de construction",
+      "qty": 9,
+      "unit_price": 158.82,
+      "amount": 1429.38
+    },
+    {
+      "description": "Équipement informatique",
+      "qty": 11,
+      "unit_price": 1656.68,
+      "amount": 18223.48
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 9,
+      "unit_price": 330.79,
+      "amount": 2977.11
+    }
+  ]
+}

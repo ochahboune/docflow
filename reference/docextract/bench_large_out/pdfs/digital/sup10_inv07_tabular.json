@@ -1,0 +1,31 @@
+{
+  "vendor": "SAHARA DISTRIBUTION SARL",
+  "vendor_ice": "778899001000010",
+  "invoice_number": "FAC/00007",
+  "date": "15/11/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 18715.06,
+  "tax": 3359.96,
+  "total": 22075.02,
+  "lines": [
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 19,
+      "unit_price": 155.08,
+      "amount": 2946.52
+    },
+    {
+      "description": "Services informatiques",
+      "qty": 12,
+      "unit_price": 658.23,
+      "amount": 7898.76
+    },
+    {
+      "description": "Équipement informatique",
+      "qty": 9,
+      "unit_price": 874.42,
+      "amount": 7869.78
+    }
+  ]
+}

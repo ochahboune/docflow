@@ -1,0 +1,37 @@
+{
+  "vendor": "FARO SERVICES SARL",
+  "vendor_ice": "556677889000008",
+  "invoice_number": "INV-2024-003",
+  "date": "25/04/2024",
+  "bill_to": "ATLANTIQUE COMMERCE SA",
+  "client_ice": "777888999000033",
+  "subtotal": 21316.59,
+  "tax": 4197.88,
+  "total": 25514.47,
+  "lines": [
+    {
+      "description": "Équipement informatique",
+      "qty": 4,
+      "unit_price": 1800.79,
+      "amount": 7203.16
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 4,
+      "unit_price": 272.64,
+      "amount": 1090.56
+    },
+    {
+      "description": "Services informatiques",
+      "qty": 19,
+      "unit_price": 550.13,
+      "amount": 10452.47
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 14,
+      "unit_price": 183.6,
+      "amount": 2570.4
+    }
+  ]
+}

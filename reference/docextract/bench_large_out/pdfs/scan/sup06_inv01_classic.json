@@ -1,0 +1,31 @@
+{
+  "vendor": "CASABLANCA SUPPLY CO",
+  "vendor_ice": "334455667000006",
+  "invoice_number": "FC-2024-0001",
+  "date": "02/05/2024",
+  "bill_to": "ATLANTIQUE COMMERCE SA",
+  "client_ice": "777888999000033",
+  "subtotal": 10589.48,
+  "tax": 2117.9,
+  "total": 12707.38,
+  "lines": [
+    {
+      "description": "Pièces détachées auto",
+      "qty": 6,
+      "unit_price": 730.7,
+      "amount": 4384.2
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 16,
+      "unit_price": 283.79,
+      "amount": 4540.64
+    },
+    {
+      "description": "Fournitures de bureau",
+      "qty": 17,
+      "unit_price": 97.92,
+      "amount": 1664.64
+    }
+  ]
+}

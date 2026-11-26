@@ -1,0 +1,27 @@
+{
+  "template": "invoices_v2.json",
+  "timestamp": "2026-11-25 10:34",
+  "mode": "single",
+  "documents": 1,
+  "field_accuracy": 1.0,
+  "auto_accepted": 1,
+  "correct_among_accepted": 1,
+  "sent_to_review": 0,
+  "review_had_errors": 0,
+  "results": [
+    {
+      "file": "INVOICE_001_TechCorp.pdf",
+      "status": "ACCEPTED",
+      "wrong_fields": [],
+      "timing": {
+        "ocr_s": 0.06,
+        "text_src": "text_layer",
+        "extract_a_s": 307.83,
+        "a_prompt_tokens": 1542,
+        "a_output_tokens": 252,
+        "a_prompt_s": 74.896,
+        "a_output_s": 50.032
+      }
+    }
+  ]
+}

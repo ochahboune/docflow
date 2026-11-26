@@ -1,0 +1,37 @@
+{
+  "vendor": "RIAD IMPORT EXPORT SARL",
+  "vendor_ice": "445566778000007",
+  "invoice_number": "FACT/2024/0012",
+  "date": "04/12/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 13061.84,
+  "tax": 2470.85,
+  "total": 15532.69,
+  "lines": [
+    {
+      "description": "Transport et logistique",
+      "qty": 8,
+      "unit_price": 294.83,
+      "amount": 2358.64
+    },
+    {
+      "description": "Pièces détachées auto",
+      "qty": 15,
+      "unit_price": 439.24,
+      "amount": 6588.6
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 4,
+      "unit_price": 406.27,
+      "amount": 1625.08
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 11,
+      "unit_price": 226.32,
+      "amount": 2489.52
+    }
+  ]
+}

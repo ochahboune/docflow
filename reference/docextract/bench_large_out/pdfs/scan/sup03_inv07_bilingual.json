@@ -1,0 +1,31 @@
+{
+  "vendor": "MAGHREB TECH SARL",
+  "vendor_ice": "112233445000003",
+  "invoice_number": "INV-2024-007",
+  "date": "03/03/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 7469.87,
+  "tax": 1064.81,
+  "total": 8534.68,
+  "lines": [
+    {
+      "description": "Produits alimentaires",
+      "qty": 17,
+      "unit_price": 128.68,
+      "amount": 2187.56
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 12,
+      "unit_price": 413.77,
+      "amount": 4965.24
+    },
+    {
+      "description": "Fournitures de bureau",
+      "qty": 3,
+      "unit_price": 105.69,
+      "amount": 317.07
+    }
+  ]
+}

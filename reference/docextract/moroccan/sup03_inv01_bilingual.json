@@ -1,0 +1,37 @@
+{
+  "vendor": "MAGHREB TECH SARL",
+  "vendor_ice": "112233445000003",
+  "invoice_number": "INV-2024-001",
+  "date": "25/05/2024",
+  "bill_to": "GRAND SUD DISTRIBUTION",
+  "client_ice": "666777888000055",
+  "subtotal": 22744.17,
+  "tax": 4296.54,
+  "total": 27040.71,
+  "lines": [
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 6,
+      "unit_price": 281.49,
+      "amount": 1688.94
+    },
+    {
+      "description": "Équipement informatique",
+      "qty": 9,
+      "unit_price": 1957.83,
+      "amount": 17620.47
+    },
+    {
+      "description": "Produits alimentaires",
+      "qty": 6,
+      "unit_price": 90.92,
+      "amount": 545.52
+    },
+    {
+      "description": "Pièces détachées auto",
+      "qty": 4,
+      "unit_price": 722.31,
+      "amount": 2889.24
+    }
+  ]
+}

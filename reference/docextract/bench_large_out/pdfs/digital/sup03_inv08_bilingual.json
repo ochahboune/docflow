@@ -1,0 +1,25 @@
+{
+  "vendor": "MAGHREB TECH SARL",
+  "vendor_ice": "112233445000003",
+  "invoice_number": "INV-2024-008",
+  "date": "10/05/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 9194.64,
+  "tax": 1561.86,
+  "total": 10756.5,
+  "lines": [
+    {
+      "description": "Travaux d'installation",
+      "qty": 15,
+      "unit_price": 470.89,
+      "amount": 7063.35
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 7,
+      "unit_price": 304.47,
+      "amount": 2131.29
+    }
+  ]
+}

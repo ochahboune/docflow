@@ -1,0 +1,25 @@
+{
+  "vendor": "SAHARA DISTRIBUTION SARL",
+  "vendor_ice": "778899001000010",
+  "invoice_number": "FAC/00004",
+  "date": "14/12/2024",
+  "bill_to": "GRAND SUD DISTRIBUTION",
+  "client_ice": "666777888000055",
+  "subtotal": 9223.08,
+  "tax": 1304.95,
+  "total": 10528.03,
+  "lines": [
+    {
+      "description": "Services informatiques",
+      "qty": 15,
+      "unit_price": 338.12,
+      "amount": 5071.8
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 12,
+      "unit_price": 345.94,
+      "amount": 4151.28
+    }
+  ]
+}

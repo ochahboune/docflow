@@ -1,0 +1,230 @@
+{
+  "created": "2026-11-25 12:19",
+  "ocr_model": "glm-ocr",
+  "llm_model": "qwen3.5:2b",
+  "path_b_model": "qwen3.5:2b",
+  "mode": "single",
+  "date_fields": [
+    "date"
+  ],
+  "date_format": "%d/%m/%Y",
+  "variant": 0,
+  "self_test_accuracy": 1.0,
+  "schema": {
+    "type": "object",
+    "properties": {
+      "vendor": {
+        "type": "string"
+      },
+      "vendor_ice": {
+        "type": "string"
+      },
+      "invoice_number": {
+        "type": "string"
+      },
+      "date": {
+        "type": "string"
+      },
+      "bill_to": {
+        "type": "string"
+      },
+      "client_ice": {
+        "type": "string"
+      },
+      "subtotal": {
+        "type": "number"
+      },
+      "tax": {
+        "type": "number"
+      },
+      "total": {
+        "type": "number"
+      },
+      "lines": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "description": {
+              "type": "string"
+            },
+            "qty": {
+              "type": "number"
+            },
+            "unit_price": {
+              "type": "number"
+            },
+            "amount": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "description",
+            "qty",
+            "unit_price",
+            "amount"
+          ]
+        }
+      }
+    },
+    "required": [
+      "vendor",
+      "vendor_ice",
+      "invoice_number",
+      "date",
+      "bill_to",
+      "client_ice",
+      "subtotal",
+      "tax",
+      "total",
+      "lines"
+    ]
+  },
+  "rules": [
+    {
+      "type": "pattern",
+      "field": "vendor_ice",
+      "regex": "^\\d{15}$"
+    },
+    {
+      "type": "pattern",
+      "field": "client_ice",
+      "regex": "^\\d{15}$"
+    },
+    {
+      "type": "sum",
+      "fields": [
+        "subtotal",
+        "tax"
+      ],
+      "equals": "total"
+    },
+    {
+      "type": "list_sum",
+      "list": "lines",
+      "field": "amount",
+      "equals": "subtotal"
+    }
+  ],
+  "field_hints": {
+    "vendor": [
+      "ACME MAROC SARL",
+      "ATLAS INDUSTRIES SA"
+    ],
+    "vendor_ice": [
+      "123456789000001",
+      "987654321000002"
+    ],
+    "invoice_number": [
+      "FC-2024-0001",
+      "FACT/2024/0001"
+    ],
+    "date": [
+      "24/01/2024",
+      "15/05/2024"
+    ],
+    "bill_to": [
+      "SOCIÉTÉ IMPORT EXPORT SARL",
+      "MEDINA TRADING SARL"
+    ],
+    "client_ice": [
+      "111222333000011",
+      "333444555000044"
+    ],
+    "subtotal": [
+      4975.2,
+      5843.18
+    ],
+    "tax": [
+      995.04,
+      734.24
+    ],
+    "total": [
+      5970.24,
+      6577.42
+    ],
+    "date_raw": [
+      "24/01/2024",
+      "15/05/2024"
+    ]
+  },
+  "field_descs": {},
+  "shots": [
+    [
+      "L2: FOURNISSEUR\nL3: Raison sociale: ACME MAROC SARL\nL4: ICE: 123456789000001\nL5: IF: 12345001\nL8: 123 Rue Mohammed V, Casablanca\nL9: N° Facture: FC-2024-0001\nL10: Date: 24/01/2024\nL11: CLIENT\nL12: Client: SOCIÉTÉ IMPORT EXPORT SARL\nL13: ICE client: 111222333000011\nL14: 88 Rue du Port, Casablanca\nL15: Désignation Qté P.U. HT Montant HT TVA%\nL16: Pièces détachées auto 4 606.02 2424.08 20%\nL17: Matériel électrique 18 99.13 1784.34 20%\nL18: Fournitures de bureau 14 54.77 766.78 20%\nL19: Total HT: 4975.20\nL20: Total TVA: 995.04\nL21: Total TTC: 5970.24",
+      {
+        "vendor": "ACME MAROC SARL",
+        "vendor_ice": "123456789000001",
+        "invoice_number": "FC-2024-0001",
+        "date": "24/01/2024",
+        "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+        "client_ice": "111222333000011",
+        "subtotal": 4975.2,
+        "tax": 995.04,
+        "total": 5970.24,
+        "lines": [
+          {
+            "description": "Pièces détachées auto",
+            "qty": 4,
+            "unit_price": 606.02,
+            "amount": 2424.08
+          },
+          {
+            "description": "Matériel électrique",
+            "qty": 18,
+            "unit_price": 99.13,
+            "amount": 1784.34
+          },
+          {
+            "description": "Fournitures de bureau",
+            "qty": 14,
+            "unit_price": 54.77,
+            "amount": 766.78
+          }
+        ],
+        "date_raw": "24/01/2024"
+      }
+    ],
+    [
+      "L1: ATLAS INDUSTRIES SA\nL2: 45 Avenue Hassan II, Rabat\nL3: FACTURE\nL4: ICE: 987654321000002 Identifiant fiscal: 98765002 Registre commerce: RC 987002 Taxe professionnelle: TP 987002\nL5: Numéro facture: FACT/2024/0001\nL6: Date de facturation: 15 mai 2024\nL7: DESTINATAIRE\nL8: Destinataire: MEDINA TRADING SARL\nL9: ICE destinataire: 333444555000044\nL10: 17 Rue Ibn Battouta, Fès\nL11: Désignation Qté P.U. HT Montant HT TVA%\nL12: Produits pharmaceutiques 7 368.07 2576.49 7%\nL13: Fournitures de bureau 3 141.37 424.11 20%\nL14: Matériel électrique 6 197.51 1185.06 20%\nL15: Transport et logistique 8 207.19 1657.52 14%\nL16: Montant HT: 5843.18\nL17: Montant TVA: 734.24\nL18: Net à payer: 6577.42",
+      {
+        "vendor": "ATLAS INDUSTRIES SA",
+        "vendor_ice": "987654321000002",
+        "invoice_number": "FACT/2024/0001",
+        "date": "15/05/2024",
+        "bill_to": "MEDINA TRADING SARL",
+        "client_ice": "333444555000044",
+        "subtotal": 5843.18,
+        "tax": 734.24,
+        "total": 6577.42,
+        "lines": [
+          {
+            "description": "Produits pharmaceutiques",
+            "qty": 7,
+            "unit_price": 368.07,
+            "amount": 2576.49
+          },
+          {
+            "description": "Fournitures de bureau",
+            "qty": 3,
+            "unit_price": 141.37,
+            "amount": 424.11
+          },
+          {
+            "description": "Matériel électrique",
+            "qty": 6,
+            "unit_price": 197.51,
+            "amount": 1185.06
+          },
+          {
+            "description": "Transport et logistique",
+            "qty": 8,
+            "unit_price": 207.19,
+            "amount": 1657.52
+          }
+        ],
+        "date_raw": "15/05/2024"
+      }
+    ]
+  ]
+}

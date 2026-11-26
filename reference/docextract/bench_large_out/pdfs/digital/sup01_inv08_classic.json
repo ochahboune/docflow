@@ -1,0 +1,31 @@
+{
+  "vendor": "ACME MAROC SARL",
+  "vendor_ice": "123456789000001",
+  "invoice_number": "FC-2024-0008",
+  "date": "21/04/2024",
+  "bill_to": "ATLANTIQUE COMMERCE SA",
+  "client_ice": "777888999000033",
+  "subtotal": 19180.95,
+  "tax": 3836.19,
+  "total": 23017.14,
+  "lines": [
+    {
+      "description": "Travaux d'installation",
+      "qty": 9,
+      "unit_price": 319.82,
+      "amount": 2878.38
+    },
+    {
+      "description": "Services informatiques",
+      "qty": 18,
+      "unit_price": 785.08,
+      "amount": 14131.44
+    },
+    {
+      "description": "Fournitures de bureau",
+      "qty": 19,
+      "unit_price": 114.27,
+      "amount": 2171.13
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "vendor": "CASABLANCA SUPPLY CO",
+  "vendor_ice": "334455667000006",
+  "invoice_number": "FC-2024-0002",
+  "date": "08/12/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 13752.65,
+  "tax": 2750.53,
+  "total": 16503.18,
+  "lines": [
+    {
+      "description": "Travaux d'installation",
+      "qty": 11,
+      "unit_price": 622.35,
+      "amount": 6845.85
+    },
+    {
+      "description": "Pièces détachées auto",
+      "qty": 13,
+      "unit_price": 431.65,
+      "amount": 5611.45
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 5,
+      "unit_price": 188.97,
+      "amount": 944.85
+    },
+    {
+      "description": "Matériaux de construction",
+      "qty": 2,
+      "unit_price": 175.25,
+      "amount": 350.5
+    }
+  ]
+}

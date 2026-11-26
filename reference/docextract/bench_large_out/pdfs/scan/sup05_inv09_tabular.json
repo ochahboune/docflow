@@ -1,0 +1,25 @@
+{
+  "vendor": "MERIDIEN DISTRIBUTION SA",
+  "vendor_ice": "223344556000005",
+  "invoice_number": "FAC/00009",
+  "date": "10/05/2024",
+  "bill_to": "MEDINA TRADING SARL",
+  "client_ice": "333444555000044",
+  "subtotal": 16949.32,
+  "tax": 3389.86,
+  "total": 20339.18,
+  "lines": [
+    {
+      "description": "Équipement informatique",
+      "qty": 16,
+      "unit_price": 1029.71,
+      "amount": 16475.36
+    },
+    {
+      "description": "Fournitures de bureau",
+      "qty": 4,
+      "unit_price": 118.49,
+      "amount": 473.96
+    }
+  ]
+}

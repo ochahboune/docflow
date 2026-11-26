@@ -1,0 +1,31 @@
+{
+  "vendor": "SAHARA DISTRIBUTION SARL",
+  "vendor_ice": "778899001000010",
+  "invoice_number": "FAC/00006",
+  "date": "01/11/2024",
+  "bill_to": "MEDINA TRADING SARL",
+  "client_ice": "333444555000044",
+  "subtotal": 28402.63,
+  "tax": 5458.2,
+  "total": 33860.83,
+  "lines": [
+    {
+      "description": "Services informatiques",
+      "qty": 9,
+      "unit_price": 1025.99,
+      "amount": 9233.91
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 14,
+      "unit_price": 264.67,
+      "amount": 3705.38
+    },
+    {
+      "description": "Équipement informatique",
+      "qty": 19,
+      "unit_price": 813.86,
+      "amount": 15463.34
+    }
+  ]
+}

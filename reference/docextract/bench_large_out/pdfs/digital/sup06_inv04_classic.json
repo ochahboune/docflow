@@ -1,0 +1,37 @@
+{
+  "vendor": "CASABLANCA SUPPLY CO",
+  "vendor_ice": "334455667000006",
+  "invoice_number": "FC-2024-0004",
+  "date": "20/06/2024",
+  "bill_to": "ATLANTIQUE COMMERCE SA",
+  "client_ice": "777888999000033",
+  "subtotal": 31377.08,
+  "tax": 5341.6,
+  "total": 36718.68,
+  "lines": [
+    {
+      "description": "Travaux d'installation",
+      "qty": 18,
+      "unit_price": 440.0,
+      "amount": 7920.0
+    },
+    {
+      "description": "Équipement informatique",
+      "qty": 11,
+      "unit_price": 1440.2,
+      "amount": 15842.2
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 16,
+      "unit_price": 448.95,
+      "amount": 7183.2
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 2,
+      "unit_price": 215.84,
+      "amount": 431.68
+    }
+  ]
+}

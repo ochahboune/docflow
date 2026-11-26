@@ -1,0 +1,37 @@
+{
+  "vendor": "NORD AFRIQUE SERVICES",
+  "vendor_ice": "556677889000004",
+  "invoice_number": "F20240001",
+  "date": "27/12/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 22181.99,
+  "tax": 4254.76,
+  "total": 26436.75,
+  "lines": [
+    {
+      "description": "Matériel électrique",
+      "qty": 6,
+      "unit_price": 85.7,
+      "amount": 514.2
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 8,
+      "unit_price": 378.41,
+      "amount": 3027.28
+    },
+    {
+      "description": "Équipement informatique",
+      "qty": 18,
+      "unit_price": 989.39,
+      "amount": 17809.02
+    },
+    {
+      "description": "Fournitures de bureau",
+      "qty": 11,
+      "unit_price": 75.59,
+      "amount": 831.49
+    }
+  ]
+}

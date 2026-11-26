@@ -1,0 +1,15 @@
+{
+  "vendor": "Nordlicht Software GmbH",
+  "invoice_number": "RE-2026-0387",
+  "date": "14.10.2026",
+  "due_date": null,
+  "bill_to": "Castellan Logistics B.V.",
+  "subtotal": 4050.00,
+  "tax": 769.50,
+  "total": 4819.50,
+  "lines": [
+    {"description": "Fleet tracking platform, annual licence", "qty": 1, "unit_price": 2900.00, "amount": 2900.00},
+    {"description": "Onboarding workshop (days)",              "qty": 2, "unit_price": 450.00,  "amount": 900.00},
+    {"description": "Priority support, 12 months",            "qty": 1, "unit_price": 250.00,  "amount": 250.00}
+  ]
+}

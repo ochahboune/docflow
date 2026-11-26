@@ -1,0 +1,25 @@
+{
+  "vendor": "ACME MAROC SARL",
+  "vendor_ice": "123456789000001",
+  "invoice_number": "FC-2024-0001",
+  "date": "23/05/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 8329.08,
+  "tax": 951.13,
+  "total": 9280.21,
+  "lines": [
+    {
+      "description": "Services informatiques",
+      "qty": 4,
+      "unit_price": 707.87,
+      "amount": 2831.48
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 16,
+      "unit_price": 343.6,
+      "amount": 5497.6
+    }
+  ]
+}

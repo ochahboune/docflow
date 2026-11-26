@@ -1,0 +1,31 @@
+{
+  "vendor": "MAGHREB TECH SARL",
+  "vendor_ice": "112233445000003",
+  "invoice_number": "INV-2024-004",
+  "date": "25/02/2024",
+  "bill_to": "ATLANTIQUE COMMERCE SA",
+  "client_ice": "777888999000033",
+  "subtotal": 7428.17,
+  "tax": 930.26,
+  "total": 8358.43,
+  "lines": [
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 18,
+      "unit_price": 232.46,
+      "amount": 4184.28
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 1,
+      "unit_price": 190.37,
+      "amount": 190.37
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 9,
+      "unit_price": 339.28,
+      "amount": 3053.52
+    }
+  ]
+}

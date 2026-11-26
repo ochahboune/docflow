@@ -1,0 +1,28 @@
+Blue Ridge Supply Co.
+412 Harbor Street, Asheville, NC 28801
+billing@blueridgesupply.example
+
+INVOICE DETAILS
+Invoice No: 2026-1142
+Date: 11/02/2026
+Due date: 12/02/2026
+
+BILL TO
+Northwind Traders LLC
+88 Market Lane
+Charlotte, NC 28202
+
+Description Qty Unit price Amount
+Steel mounting brackets 40 $30.00 $1,200.00
+Installation hardware kit 15 $46.70 $700.50
+Freight and handling 1 $190.00 $190.00
+Subtotal: $2,090.50
+Sales tax: $200.00
+Amount Due: $2,290.50
+
+PAYMENT DETAILS
+Bank Name: Wells Fargo Bank, N.A.
+Account Number: 4000123456789
+Routing Number: 121000248
+
+Thank you for your business.

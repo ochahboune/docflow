@@ -1,0 +1,25 @@
+{
+  "vendor": "MAGHREB TECH SARL",
+  "vendor_ice": "112233445000003",
+  "invoice_number": "INV-2024-005",
+  "date": "17/10/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 1978.16,
+  "tax": 375.4,
+  "total": 2353.56,
+  "lines": [
+    {
+      "description": "Matériaux de construction",
+      "qty": 5,
+      "unit_price": 328.2,
+      "amount": 1641.0
+    },
+    {
+      "description": "Produits alimentaires",
+      "qty": 4,
+      "unit_price": 84.29,
+      "amount": 337.16
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "template": "invoices_v2.json",
+  "timestamp": "2026-11-25 11:33",
+  "test_dir": "test/",
+  "cpu": "13th Gen Intel(R) Core(TM) i7-1355U",
+  "phys_cores": 6,
+  "num_thread": 6,
+  "runs": 3,
+  "documents": 1,
+  "models": [
+    {
+      "model": "qwen3.5:2b",
+      "field_accuracy": 1.0,
+      "prompt_eval_s": {
+        "mean": 0.343,
+        "min": 0.203
+      },
+      "eval_s": {
+        "mean": 35.504,
+        "min": 25.828
+      },
+      "prompt_tokens": {
+        "mean": 1872.0,
+        "min": 1872
+      },
+      "output_tokens": {
+        "mean": 244.0,
+        "min": 244
+      },
+      "prompt_tok_s": {
+        "mean": 6152.3,
+        "min": 3991.5
+      },
+      "output_tok_s": {
+        "mean": 7.2,
+        "min": 5.7
+      }
+    },
+    {
+      "model": "qwen3.5:4b",
+      "field_accuracy": 1.0,
+      "prompt_eval_s": {
+        "mean": 85.381,
+        "min": 84.352
+      },
+      "eval_s": {
+        "mean": 42.296,
+        "min": 41.986
+      },
+      "prompt_tokens": {
+        "mean": 1872.0,
+        "min": 1872
+      },
+      "output_tokens": {
+        "mean": 243.0,
+        "min": 243
+      },
+      "prompt_tok_s": {
+        "mean": 21.9,
+        "min": 21.7
+      },
+      "output_tok_s": {
+        "mean": 5.7,
+        "min": 5.7
+      }
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "vendor": "MAGHREB TECH SARL",
+  "vendor_ice": "112233445000003",
+  "invoice_number": "INV-2024-015",
+  "date": "27/04/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 10044.72,
+  "tax": 2008.94,
+  "total": 12053.66,
+  "lines": [
+    {
+      "description": "Travaux d'installation",
+      "qty": 16,
+      "unit_price": 252.95,
+      "amount": 4047.2
+    },
+    {
+      "description": "Matériaux de construction",
+      "qty": 12,
+      "unit_price": 209.72,
+      "amount": 2516.64
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 13,
+      "unit_price": 267.76,
+      "amount": 3480.88
+    }
+  ]
+}

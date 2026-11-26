@@ -1,0 +1,31 @@
+{
+  "vendor": "MERIDIEN DISTRIBUTION SA",
+  "vendor_ice": "223344556000005",
+  "invoice_number": "FAC/00011",
+  "date": "17/03/2024",
+  "bill_to": "MEDINA TRADING SARL",
+  "client_ice": "333444555000044",
+  "subtotal": 6942.11,
+  "tax": 1095.01,
+  "total": 8037.12,
+  "lines": [
+    {
+      "description": "Matériel électrique",
+      "qty": 11,
+      "unit_price": 156.04,
+      "amount": 1716.44
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 10,
+      "unit_price": 489.02,
+      "amount": 4890.2
+    },
+    {
+      "description": "Matériaux de construction",
+      "qty": 1,
+      "unit_price": 335.47,
+      "amount": 335.47
+    }
+  ]
+}

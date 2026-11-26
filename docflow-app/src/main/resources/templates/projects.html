@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      lang="fr">
+<head th:replace="~{layout :: head(#{nav.projects})}">
+    <title>Projets</title>
+</head>
+<body>
+<nav th:replace="~{layout :: nav}"></nav>
+<main>
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:1.5rem;">
+        <h1 style="margin:0" th:text="#{nav.projects}">Projets</h1>
+        <a href="#" class="btn btn-primary">+ Nouveau projet</a>
+    </div>
+
+    <div class="card" th:if="${#lists.isEmpty(projects)}">
+        <p style="color:#6b7280; text-align:center; margin:0;">Aucun projet. Créez votre premier projet.</p>
+    </div>
+
+    <table th:unless="${#lists.isEmpty(projects)}">
+        <thead>
+            <tr>
+                <th>Nom</th>
+                <th>Politique cloud</th>
+                <th>Créé le</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="project : ${projects}">
+                <td>
+                    <a th:href="@{/ui/projects/{id}(id=${project.id})}"
+                       th:text="${project.name}">Projet</a>
+                </td>
+                <td th:text="${project.cloudPolicy}">local</td>
+                <td th:text="${#temporals.format(project.createdAt, 'dd/MM/yyyy')}">01/01/2025</td>
+                <td>
+                    <a th:href="@{/ui/projects/{id}(id=${project.id})}"
+                       class="btn btn-secondary">Ouvrir</a>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

@@ -1,0 +1,37 @@
+{
+  "vendor": "ACME MAROC SARL",
+  "vendor_ice": "123456789000001",
+  "invoice_number": "FC-2024-0010",
+  "date": "17/09/2024",
+  "bill_to": "GRAND SUD DISTRIBUTION",
+  "client_ice": "666777888000055",
+  "subtotal": 8872.6,
+  "tax": 1498.43,
+  "total": 10371.03,
+  "lines": [
+    {
+      "description": "Équipement informatique",
+      "qty": 5,
+      "unit_price": 1173.31,
+      "amount": 5866.55
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 13,
+      "unit_price": 161.84,
+      "amount": 2103.92
+    },
+    {
+      "description": "Produits alimentaires",
+      "qty": 1,
+      "unit_price": 43.01,
+      "amount": 43.01
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 8,
+      "unit_price": 107.39,
+      "amount": 859.12
+    }
+  ]
+}

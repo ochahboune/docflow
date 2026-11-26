@@ -1,0 +1,31 @@
+{
+  "vendor": "CASABLANCA SUPPLY CO",
+  "vendor_ice": "334455667000006",
+  "invoice_number": "FC-2024-0005",
+  "date": "07/12/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 11464.48,
+  "tax": 1515.59,
+  "total": 12980.07,
+  "lines": [
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 15,
+      "unit_price": 398.62,
+      "amount": 5979.3
+    },
+    {
+      "description": "Services informatiques",
+      "qty": 2,
+      "unit_price": 372.53,
+      "amount": 745.06
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 19,
+      "unit_price": 249.48,
+      "amount": 4740.12
+    }
+  ]
+}

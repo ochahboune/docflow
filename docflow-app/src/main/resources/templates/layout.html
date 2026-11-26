@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title th:text="${title} + ' — ' + #{app.name}">Docflow</title>
+    <script src="https://unpkg.com/htmx.org@2.0.4" integrity="sha384-HGfztofotfshcF7+8n44JQL2oJmowVChPTg48S+jvZoztPfvwD79OC/LTtG6dMp+" crossorigin="anonymous"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: system-ui, sans-serif; margin: 0; background: #f5f5f5; color: #333; }
+        nav { background: #1a56db; color: white; display: flex; align-items: center; padding: 0 1.5rem; height: 56px; }
+        nav a { color: white; text-decoration: none; margin-right: 1.5rem; font-weight: 500; }
+        nav a:hover { text-decoration: underline; }
+        nav .spacer { flex: 1; }
+        nav .user { font-size: 0.9rem; opacity: 0.9; }
+        main { max-width: 1100px; margin: 2rem auto; padding: 0 1rem; }
+        h1 { font-size: 1.6rem; margin-bottom: 1.5rem; }
+        .card { background: white; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.1); padding: 1.5rem; margin-bottom: 1rem; }
+        .btn { display: inline-block; padding: 0.5rem 1.2rem; border-radius: 5px; border: none; cursor: pointer; font-size: 0.9rem; text-decoration: none; }
+        .btn-primary { background: #1a56db; color: white; }
+        .btn-secondary { background: #e5e7eb; color: #333; }
+        .btn:hover { opacity: 0.85; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { text-align: left; padding: 0.65rem 0.75rem; border-bottom: 1px solid #e5e7eb; }
+        th { background: #f9fafb; font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: .04em; }
+        .badge { padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+        .badge-pending { background: #fef3c7; color: #92400e; }
+        .badge-accepted { background: #d1fae5; color: #065f46; }
+        .badge-rejected { background: #fee2e2; color: #991b1b; }
+        .badge-review { background: #dbeafe; color: #1e3a8a; }
+        #upload-status { margin-top: 1rem; }
+    </style>
+</head>
+<body>
+<nav th:fragment="nav">
+    <a th:href="@{/ui/projects}" th:text="#{app.name}">Docflow</a>
+    <a th:href="@{/ui/projects}" th:text="#{nav.projects}">Projets</a>
+    <a th:href="@{/ui/inbox}" th:text="#{nav.inbox}">Boîte de réception</a>
+    <span class="spacer"></span>
+    <span class="user" sec:authentication="name">utilisateur</span>
+    &nbsp;|&nbsp;
+    <a th:href="@{/ui/logout}">Déconnexion</a>
+</nav>
+</body>
+</html>

@@ -1,0 +1,37 @@
+{
+  "vendor": "NORD AFRIQUE SERVICES",
+  "vendor_ice": "556677889000004",
+  "invoice_number": "F20240007",
+  "date": "09/04/2024",
+  "bill_to": "GRAND SUD DISTRIBUTION",
+  "client_ice": "666777888000055",
+  "subtotal": 33598.48,
+  "tax": 6686.75,
+  "total": 40285.23,
+  "lines": [
+    {
+      "description": "Matériaux de construction",
+      "qty": 7,
+      "unit_price": 330.48,
+      "amount": 2313.36
+    },
+    {
+      "description": "Produits alimentaires",
+      "qty": 4,
+      "unit_price": 137.26,
+      "amount": 549.04
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 11,
+      "unit_price": 657.48,
+      "amount": 7232.28
+    },
+    {
+      "description": "Services informatiques",
+      "qty": 20,
+      "unit_price": 1175.19,
+      "amount": 23503.8
+    }
+  ]
+}

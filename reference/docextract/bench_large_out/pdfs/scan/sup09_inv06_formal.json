@@ -1,0 +1,31 @@
+{
+  "vendor": "GRAND ATLAS COMMERCE SA",
+  "vendor_ice": "667788990000009",
+  "invoice_number": "F20240006",
+  "date": "07/09/2024",
+  "bill_to": "ATLANTIQUE COMMERCE SA",
+  "client_ice": "777888999000033",
+  "subtotal": 11693.34,
+  "tax": 1869.36,
+  "total": 13562.7,
+  "lines": [
+    {
+      "description": "Fournitures de bureau",
+      "qty": 11,
+      "unit_price": 174.04,
+      "amount": 1914.44
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 19,
+      "unit_price": 411.67,
+      "amount": 7821.73
+    },
+    {
+      "description": "Services informatiques",
+      "qty": 3,
+      "unit_price": 652.39,
+      "amount": 1957.17
+    }
+  ]
+}

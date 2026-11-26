@@ -1,0 +1,31 @@
+{
+  "vendor": "SAHARA DISTRIBUTION SARL",
+  "vendor_ice": "778899001000010",
+  "invoice_number": "FAC/00001",
+  "date": "11/01/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 6375.24,
+  "tax": 1187.13,
+  "total": 7562.37,
+  "lines": [
+    {
+      "description": "Transport et logistique",
+      "qty": 9,
+      "unit_price": 162.82,
+      "amount": 1465.38
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 7,
+      "unit_price": 393.06,
+      "amount": 2751.42
+    },
+    {
+      "description": "Services informatiques",
+      "qty": 2,
+      "unit_price": 1079.22,
+      "amount": 2158.44
+    }
+  ]
+}

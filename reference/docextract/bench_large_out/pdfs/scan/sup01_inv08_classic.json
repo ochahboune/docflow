@@ -1,0 +1,31 @@
+{
+  "vendor": "ACME MAROC SARL",
+  "vendor_ice": "123456789000001",
+  "invoice_number": "FC-2024-0008",
+  "date": "19/11/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 6721.42,
+  "tax": 940.35,
+  "total": 7661.77,
+  "lines": [
+    {
+      "description": "Produits alimentaires",
+      "qty": 13,
+      "unit_price": 71.64,
+      "amount": 931.32
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 6,
+      "unit_price": 518.79,
+      "amount": 3112.74
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 7,
+      "unit_price": 382.48,
+      "amount": 2677.36
+    }
+  ]
+}

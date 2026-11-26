@@ -1,0 +1,25 @@
+{
+  "vendor": "GRAND ATLAS COMMERCE SA",
+  "vendor_ice": "667788990000009",
+  "invoice_number": "F20240013",
+  "date": "12/09/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 10661.55,
+  "tax": 1698.57,
+  "total": 12360.12,
+  "lines": [
+    {
+      "description": "Transport et logistique",
+      "qty": 17,
+      "unit_price": 425.24,
+      "amount": 7229.08
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 17,
+      "unit_price": 201.91,
+      "amount": 3432.47
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "vendor": "SAHARA DISTRIBUTION SARL",
+  "vendor_ice": "778899001000010",
+  "invoice_number": "FAC/00001",
+  "date": "24/02/2024",
+  "bill_to": "ATLANTIQUE COMMERCE SA",
+  "client_ice": "777888999000033",
+  "subtotal": 4109.05,
+  "tax": 821.81,
+  "total": 4930.86,
+  "lines": [
+    {
+      "description": "Services informatiques",
+      "qty": 1,
+      "unit_price": 343.29,
+      "amount": 343.29
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 1,
+      "unit_price": 606.52,
+      "amount": 606.52
+    },
+    {
+      "description": "Équipement informatique",
+      "qty": 4,
+      "unit_price": 789.81,
+      "amount": 3159.24
+    }
+  ]
+}

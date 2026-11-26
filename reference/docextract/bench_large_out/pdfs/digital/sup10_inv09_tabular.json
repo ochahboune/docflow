@@ -1,0 +1,25 @@
+{
+  "vendor": "SAHARA DISTRIBUTION SARL",
+  "vendor_ice": "778899001000010",
+  "invoice_number": "FAC/00009",
+  "date": "15/12/2024",
+  "bill_to": "ATLANTIQUE COMMERCE SA",
+  "client_ice": "777888999000033",
+  "subtotal": 2646.34,
+  "tax": 489.57,
+  "total": 3135.91,
+  "lines": [
+    {
+      "description": "Matériel électrique",
+      "qty": 16,
+      "unit_price": 124.04,
+      "amount": 1984.64
+    },
+    {
+      "description": "Produits alimentaires",
+      "qty": 5,
+      "unit_price": 132.34,
+      "amount": 661.7
+    }
+  ]
+}

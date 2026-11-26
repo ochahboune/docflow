@@ -1,0 +1,31 @@
+{
+  "vendor": "RIAD IMPORT EXPORT SARL",
+  "vendor_ice": "445566778000007",
+  "invoice_number": "FACT/2024/0011",
+  "date": "05/02/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 14006.12,
+  "tax": 1786.75,
+  "total": 15792.87,
+  "lines": [
+    {
+      "description": "Matériel électrique",
+      "qty": 13,
+      "unit_price": 298.82,
+      "amount": 3884.66
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 17,
+      "unit_price": 253.21,
+      "amount": 4304.57
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 17,
+      "unit_price": 342.17,
+      "amount": 5816.89
+    }
+  ]
+}

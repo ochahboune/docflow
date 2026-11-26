@@ -1,0 +1,122 @@
+[
+  {
+    "supplier": "ACME MAROC SARL",
+    "invoice": 1,
+    "path": "LLM",
+    "status": "ACCEPTED",
+    "time_s": 44.57,
+    "wrong": 0
+  },
+  {
+    "supplier": "ACME MAROC SARL",
+    "invoice": 2,
+    "path": "LLM",
+    "status": "REVIEW",
+    "time_s": 47.8,
+    "wrong": 0
+  },
+  {
+    "supplier": "ACME MAROC SARL",
+    "invoice": 3,
+    "path": "template",
+    "status": "ACCEPTED",
+    "time_s": 0.01,
+    "wrong": 0
+  },
+  {
+    "supplier": "ACME MAROC SARL",
+    "invoice": 4,
+    "path": "template",
+    "status": "ACCEPTED",
+    "time_s": 0.01,
+    "wrong": 0
+  },
+  {
+    "supplier": "ACME MAROC SARL",
+    "invoice": 5,
+    "path": "template",
+    "status": "ACCEPTED",
+    "time_s": 0.01,
+    "wrong": 0
+  },
+  {
+    "supplier": "MAGHREB TECH SARL",
+    "invoice": 1,
+    "path": "LLM",
+    "status": "REVIEW",
+    "time_s": 48.51,
+    "wrong": 0
+  },
+  {
+    "supplier": "MAGHREB TECH SARL",
+    "invoice": 2,
+    "path": "LLM",
+    "status": "REVIEW",
+    "time_s": 46.45,
+    "wrong": 0
+  },
+  {
+    "supplier": "MAGHREB TECH SARL",
+    "invoice": 3,
+    "path": "template",
+    "status": "ACCEPTED",
+    "time_s": 0.01,
+    "wrong": 0
+  },
+  {
+    "supplier": "MAGHREB TECH SARL",
+    "invoice": 4,
+    "path": "template",
+    "status": "ACCEPTED",
+    "time_s": 0.01,
+    "wrong": 0
+  },
+  {
+    "supplier": "MAGHREB TECH SARL",
+    "invoice": 5,
+    "path": "template",
+    "status": "ACCEPTED",
+    "time_s": 0.01,
+    "wrong": 0
+  },
+  {
+    "supplier": "ATLAS SERVICES SARL",
+    "invoice": 1,
+    "path": "LLM",
+    "status": "REVIEW",
+    "time_s": 47.83,
+    "wrong": 0
+  },
+  {
+    "supplier": "ATLAS SERVICES SARL",
+    "invoice": 2,
+    "path": "LLM",
+    "status": "REVIEW",
+    "time_s": 51.16,
+    "wrong": 0
+  },
+  {
+    "supplier": "ATLAS SERVICES SARL",
+    "invoice": 3,
+    "path": "template",
+    "status": "ACCEPTED",
+    "time_s": 0.01,
+    "wrong": 0
+  },
+  {
+    "supplier": "ATLAS SERVICES SARL",
+    "invoice": 4,
+    "path": "template",
+    "status": "ACCEPTED",
+    "time_s": 0.01,
+    "wrong": 0
+  },
+  {
+    "supplier": "ATLAS SERVICES SARL",
+    "invoice": 5,
+    "path": "template",
+    "status": "ACCEPTED",
+    "time_s": 0.01,
+    "wrong": 0
+  }
+]

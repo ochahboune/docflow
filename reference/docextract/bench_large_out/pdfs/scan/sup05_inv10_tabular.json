@@ -1,0 +1,25 @@
+{
+  "vendor": "MERIDIEN DISTRIBUTION SA",
+  "vendor_ice": "223344556000005",
+  "invoice_number": "FAC/00010",
+  "date": "19/08/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 6375.54,
+  "tax": 1024.4,
+  "total": 7399.94,
+  "lines": [
+    {
+      "description": "Transport et logistique",
+      "qty": 15,
+      "unit_price": 278.56,
+      "amount": 4178.4
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 11,
+      "unit_price": 199.74,
+      "amount": 2197.14
+    }
+  ]
+}

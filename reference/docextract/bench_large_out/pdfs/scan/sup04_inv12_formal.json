@@ -1,0 +1,31 @@
+{
+  "vendor": "NORD AFRIQUE SERVICES",
+  "vendor_ice": "556677889000004",
+  "invoice_number": "F20240012",
+  "date": "04/05/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 6585.83,
+  "tax": 1273.83,
+  "total": 7859.66,
+  "lines": [
+    {
+      "description": "Matériaux de construction",
+      "qty": 13,
+      "unit_price": 305.11,
+      "amount": 3966.43
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 8,
+      "unit_price": 237.15,
+      "amount": 1897.2
+    },
+    {
+      "description": "Produits alimentaires",
+      "qty": 5,
+      "unit_price": 144.44,
+      "amount": 722.2
+    }
+  ]
+}

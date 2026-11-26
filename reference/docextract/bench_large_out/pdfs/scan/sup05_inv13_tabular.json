@@ -1,0 +1,25 @@
+{
+  "vendor": "MERIDIEN DISTRIBUTION SA",
+  "vendor_ice": "223344556000005",
+  "invoice_number": "FAC/00013",
+  "date": "15/03/2024",
+  "bill_to": "GRAND SUD DISTRIBUTION",
+  "client_ice": "666777888000055",
+  "subtotal": 14910.56,
+  "tax": 2982.11,
+  "total": 17892.67,
+  "lines": [
+    {
+      "description": "Services informatiques",
+      "qty": 7,
+      "unit_price": 320.52,
+      "amount": 2243.64
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 19,
+      "unit_price": 666.68,
+      "amount": 12666.92
+    }
+  ]
+}

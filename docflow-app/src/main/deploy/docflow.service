@@ -1,0 +1,32 @@
+[Unit]
+Description=Docflow Document Transformation Server
+Documentation=https://github.com/docflow/docflow
+After=network.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=docflow
+Group=docflow
+WorkingDirectory=/opt/docflow
+
+ExecStart=/opt/docflow/bin/docflow server \
+    --port 8080 \
+    --data-dir /var/lib/docflow
+
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/var/lib/docflow
+
+# Environment
+Environment=JAVA_TOOL_OPTIONS=-Xmx512m
+Environment=DOCFLOW_DATA_DIR=/var/lib/docflow
+
+[Install]
+WantedBy=multi-user.target

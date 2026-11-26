@@ -1,0 +1,31 @@
+{
+  "vendor": "ACME MAROC SARL",
+  "vendor_ice": "123456789000001",
+  "invoice_number": "FC-2024-0013",
+  "date": "12/02/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 16369.85,
+  "tax": 3273.97,
+  "total": 19643.82,
+  "lines": [
+    {
+      "description": "Pièces détachées auto",
+      "qty": 19,
+      "unit_price": 768.17,
+      "amount": 14595.23
+    },
+    {
+      "description": "Matériaux de construction",
+      "qty": 3,
+      "unit_price": 296.38,
+      "amount": 889.14
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 3,
+      "unit_price": 295.16,
+      "amount": 885.48
+    }
+  ]
+}

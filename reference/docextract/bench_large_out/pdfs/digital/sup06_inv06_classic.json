@@ -1,0 +1,25 @@
+{
+  "vendor": "CASABLANCA SUPPLY CO",
+  "vendor_ice": "334455667000006",
+  "invoice_number": "FC-2024-0006",
+  "date": "26/06/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 3479.92,
+  "tax": 312.21,
+  "total": 3792.13,
+  "lines": [
+    {
+      "description": "Produits alimentaires",
+      "qty": 12,
+      "unit_price": 81.68,
+      "amount": 980.16
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 8,
+      "unit_price": 312.47,
+      "amount": 2499.76
+    }
+  ]
+}

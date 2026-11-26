@@ -1,0 +1,37 @@
+{
+  "vendor": "SAHARA DISTRIBUTION SARL",
+  "vendor_ice": "778899001000010",
+  "invoice_number": "FAC/00013",
+  "date": "11/03/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 36927.24,
+  "tax": 7057.23,
+  "total": 43984.47,
+  "lines": [
+    {
+      "description": "Équipement informatique",
+      "qty": 17,
+      "unit_price": 1016.77,
+      "amount": 17285.09
+    },
+    {
+      "description": "Services informatiques",
+      "qty": 18,
+      "unit_price": 875.81,
+      "amount": 15764.58
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 6,
+      "unit_price": 418.72,
+      "amount": 2512.32
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 5,
+      "unit_price": 273.05,
+      "amount": 1365.25
+    }
+  ]
+}

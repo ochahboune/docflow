@@ -1,0 +1,37 @@
+{
+  "vendor": "ATLAS INDUSTRIES SA",
+  "vendor_ice": "987654321000002",
+  "invoice_number": "FACT/2024/0014",
+  "date": "03/10/2024",
+  "bill_to": "GRAND SUD DISTRIBUTION",
+  "client_ice": "666777888000055",
+  "subtotal": 9138.68,
+  "tax": 1796.16,
+  "total": 10934.84,
+  "lines": [
+    {
+      "description": "Équipement informatique",
+      "qty": 3,
+      "unit_price": 803.62,
+      "amount": 2410.86
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 4,
+      "unit_price": 529.02,
+      "amount": 2116.08
+    },
+    {
+      "description": "Matériaux de construction",
+      "qty": 14,
+      "unit_price": 312.06,
+      "amount": 4368.84
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 1,
+      "unit_price": 242.9,
+      "amount": 242.9
+    }
+  ]
+}

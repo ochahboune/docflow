@@ -1,0 +1,25 @@
+{
+  "vendor": "ATLAS INDUSTRIES SA",
+  "vendor_ice": "987654321000002",
+  "invoice_number": "FACT/2024/0007",
+  "date": "11/12/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 13184.69,
+  "tax": 2636.94,
+  "total": 15821.63,
+  "lines": [
+    {
+      "description": "Matériaux de construction",
+      "qty": 17,
+      "unit_price": 333.88,
+      "amount": 5675.96
+    },
+    {
+      "description": "Services informatiques",
+      "qty": 17,
+      "unit_price": 441.69,
+      "amount": 7508.73
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "vendor": "MERIDIEN DISTRIBUTION SA",
+  "vendor_ice": "223344556000005",
+  "invoice_number": "FAC/00008",
+  "date": "18/09/2024",
+  "bill_to": "ATLANTIQUE COMMERCE SA",
+  "client_ice": "777888999000033",
+  "subtotal": 31553.46,
+  "tax": 6310.69,
+  "total": 37864.15,
+  "lines": [
+    {
+      "description": "Services informatiques",
+      "qty": 14,
+      "unit_price": 961.08,
+      "amount": 13455.12
+    },
+    {
+      "description": "Équipement informatique",
+      "qty": 20,
+      "unit_price": 875.55,
+      "amount": 17511.0
+    },
+    {
+      "description": "Matériaux de construction",
+      "qty": 3,
+      "unit_price": 195.78,
+      "amount": 587.34
+    }
+  ]
+}

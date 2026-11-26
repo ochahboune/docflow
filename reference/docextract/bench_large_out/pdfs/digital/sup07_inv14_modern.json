@@ -1,0 +1,37 @@
+{
+  "vendor": "RIAD IMPORT EXPORT SARL",
+  "vendor_ice": "445566778000007",
+  "invoice_number": "FACT/2024/0014",
+  "date": "11/09/2024",
+  "bill_to": "GRAND SUD DISTRIBUTION",
+  "client_ice": "666777888000055",
+  "subtotal": 32607.04,
+  "tax": 5851.92,
+  "total": 38458.96,
+  "lines": [
+    {
+      "description": "Équipement informatique",
+      "qty": 14,
+      "unit_price": 1802.14,
+      "amount": 25229.96
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 2,
+      "unit_price": 734.2,
+      "amount": 1468.4
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 20,
+      "unit_price": 224.98,
+      "amount": 4499.6
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 4,
+      "unit_price": 352.27,
+      "amount": 1409.08
+    }
+  ]
+}

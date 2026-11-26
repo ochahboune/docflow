@@ -112,7 +112,7 @@ jobs:
         run: mvn -B package -DskipTests --no-transfer-progress
 
       - name: Build container image (jib:buildTar)
-        run: mvn -B -pl docflow-app jib:buildTar -DskipTests --no-transfer-progress
+        run: mvn -B -pl docflow-app --also-make jib:buildTar -DskipTests --no-transfer-progress
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4

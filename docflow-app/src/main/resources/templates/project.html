@@ -17,8 +17,11 @@
         <div style="display:flex; align-items:center; gap:1rem; margin-bottom:1.5rem;">
             <a th:href="@{/ui/projects}" style="color:#6b7280; text-decoration:none;">&#8592; Projets</a>
             <h1 style="margin:0" th:text="${project.name}">Projet</h1>
-            <span style="font-size:0.85rem; color:#6b7280;"
-                  th:text="${project.cloudPolicy}">local</span>
+            <span th:with="policyLabel=${project.cloudPolicy == 'claude' ? #messages.msg('cloud.policy.claude') : #messages.msg('cloud.policy.local')},
+                           policyTooltip=${project.cloudPolicy == 'claude' ? #messages.msg('cloud.policy.claude.tooltip') : #messages.msg('cloud.policy.local.tooltip')}"
+                  th:title="${policyTooltip}"
+                  th:text="'Politique cloud : ' + ${policyLabel}"
+                  style="font-size:0.8rem;padding:.15rem .6rem;background:#f3f4f6;border-radius:999px;cursor:default;"></span>
         </div>
 
         <!-- Tabs -->
@@ -39,30 +42,49 @@
 
         <!-- Transformations tab -->
         <div id="pane-transformations" class="tab-pane">
-            <div class="card">
-                <p style="color:#6b7280;">Aucune transformation configurée pour ce projet.</p>
-                <a href="#" class="btn btn-primary">+ Nouvelle transformation</a>
+            <div style="display:flex; justify-content:flex-end; margin-bottom:1rem;">
+                <button class="btn btn-primary" onclick="openNewTransformationModal()">+ Nouvelle transformation</button>
+            </div>
+            <div id="transformations-list">
+                <p style="color:#6b7280; text-align:center; padding:1rem 0;">Chargement…</p>
             </div>
         </div>
 
         <!-- Documents tab -->
         <div id="pane-documents" class="tab-pane" style="display:none;">
-            <div class="card">
-                <p style="color:#6b7280;">Aucun document importé.</p>
+            <div style="display:flex; justify-content:flex-end; margin-bottom:1rem;">
                 <a th:href="@{/ui/inbox}" class="btn btn-primary">Importer des documents</a>
+            </div>
+            <div id="documents-list">
+                <p style="color:#6b7280; text-align:center; padding:1rem 0;">Chargement…</p>
             </div>
         </div>
 
         <!-- Review tab -->
         <div id="pane-review" class="tab-pane" style="display:none;">
+            <div id="review-list">
+                <p style="color:#6b7280; text-align:center; padding:1rem 0;">Chargement…</p>
+            </div>
+        </div>
+
+        <!-- Outputs tab -->
+        <div id="pane-outputs" class="tab-pane" style="display:none;">
             <div class="card">
-                <div id="review-panel"
-                     th:attr="hx-get=@{'/api/v1/projects/' + ${project.id} + '/documents'}"
-                     hx-trigger="click[#tab-review:matches(.active)] from:body"
-                     hx-target="#review-panel"
-                     hx-swap="innerHTML">
-                    <p style="color:#6b7280;">Aucun document en attente de revue.</p>
+                <p style="color:#374151; margin:0 0 1rem; font-weight:600;">
+                    Télécharger les enregistrements validés
+                </p>
+                <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+                    <a th:href="@{/api/v1/projects/{id}/export(id=${project.id},format=csv)}"
+                       class="btn btn-secondary">&#11015; CSV</a>
+                    <a th:href="@{/api/v1/projects/{id}/export(id=${project.id},format=xlsx)}"
+                       class="btn btn-secondary">&#11015; Excel</a>
+                    <a th:href="@{/api/v1/projects/{id}/export(id=${project.id},format=json)}"
+                       class="btn btn-secondary">&#11015; JSON</a>
                 </div>
+                <p style="color:#6b7280; font-size:0.85rem; margin:1rem 0 0;">
+                    Seuls les enregistrements avec statut <strong th:text="#{status.ACCEPTED}">Accepté</strong>
+                    ou <strong th:text="#{status.APPROVED_OVERRIDE}">Accepté (dérogation)</strong> sont inclus.
+                </p>
             </div>
         </div>
 
@@ -87,10 +109,119 @@
             </div>
         </dialog>
 
-        <!-- Outputs tab -->
-        <div id="pane-outputs" class="tab-pane" style="display:none;">
-            <div class="card">
-                <p style="color:#6b7280;">Aucune sortie générée.</p>
+        <dialog id="alert-dialog" style="border-radius:8px;border:1px solid #d1d5db;padding:1.5rem;min-width:320px;max-width:480px;">
+            <p id="alert-dialog-msg" style="margin:0 0 1rem;font-size:.95rem;color:#374151;"></p>
+            <div style="text-align:right;">
+                <button onclick="document.getElementById('alert-dialog').close()"
+                        class="btn btn-secondary">OK</button>
+            </div>
+        </dialog>
+
+        <dialog id="confirm-dialog" style="border-radius:8px;border:1px solid #d1d5db;padding:1.5rem;min-width:320px;max-width:480px;">
+            <p id="confirm-dialog-msg" style="margin:0 0 1rem;font-size:.95rem;color:#374151;"></p>
+            <div style="display:flex;gap:.75rem;justify-content:flex-end;">
+                <button onclick="document.getElementById('confirm-dialog').close()"
+                        class="btn btn-secondary">Annuler</button>
+                <button id="confirm-dialog-ok" class="btn btn-primary">Confirmer</button>
+            </div>
+        </dialog>
+
+        <!-- New transformation modal -->
+        <div id="modal-new-transformation"
+             onclick="closeNewTransformationModal()"
+             style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;align-items:center;justify-content:center;">
+            <div onclick="event.stopPropagation()"
+                 style="background:white;border-radius:10px;padding:2rem;min-width:380px;max-width:480px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,.2);">
+                <h2 style="margin:0 0 1.5rem;font-size:1.2rem;">Nouvelle transformation</h2>
+                <form onsubmit="createTransformation(event)">
+                    <div style="margin-bottom:1rem;">
+                        <label style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.4rem;">Nom</label>
+                        <input id="input-transformation-name" type="text" required
+                               placeholder="ex. Factures fournisseurs"
+                               style="width:100%;padding:.55rem .75rem;border:1px solid #d1d5db;border-radius:5px;font-size:1rem;"/>
+                    </div>
+                    <div style="margin-bottom:1.5rem;">
+                        <label style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.4rem;">Description (optionnel)</label>
+                        <input id="input-transformation-desc" type="text"
+                               placeholder="ex. Extraction des champs fournisseur et montant"
+                               style="width:100%;padding:.55rem .75rem;border:1px solid #d1d5db;border-radius:5px;font-size:1rem;"/>
+                    </div>
+                    <div id="new-transformation-error" style="display:none;color:#991b1b;font-size:.85rem;margin-bottom:1rem;"></div>
+                    <div style="display:flex;gap:.75rem;justify-content:flex-end;">
+                        <button type="button" class="btn btn-secondary" onclick="closeNewTransformationModal()">Annuler</button>
+                        <button type="submit" id="btn-create-transformation" class="btn btn-primary">Créer</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Edit transformation modal -->
+        <div id="modal-edit-transformation"
+             onclick="closeEditTransformationModal()"
+             style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;align-items:center;justify-content:center;">
+            <div onclick="event.stopPropagation()"
+                 style="background:white;border-radius:10px;padding:2rem;min-width:420px;max-width:580px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,.2);">
+                <h2 style="margin:0 0 1.5rem;font-size:1.2rem;">Éditer la transformation</h2>
+                <form onsubmit="saveTransformation(event)">
+                    <div style="margin-bottom:1rem;">
+                        <label style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.4rem;">Nom</label>
+                        <input id="edit-transformation-name" type="text" required
+                               style="width:100%;padding:.55rem .75rem;border:1px solid #d1d5db;border-radius:5px;font-size:1rem;box-sizing:border-box;"/>
+                    </div>
+                    <div style="margin-bottom:1rem;">
+                        <label style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.4rem;">Description (optionnel)</label>
+                        <input id="edit-transformation-desc" type="text"
+                               style="width:100%;padding:.55rem .75rem;border:1px solid #d1d5db;border-radius:5px;font-size:1rem;box-sizing:border-box;"/>
+                    </div>
+                    <div style="margin-bottom:1.5rem;">
+                        <label style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.4rem;">Définition (JSON)</label>
+                        <textarea id="edit-transformation-definition" rows="6"
+                                  style="width:100%;padding:.55rem .75rem;border:1px solid #d1d5db;border-radius:5px;font-size:.9rem;font-family:monospace;box-sizing:border-box;"
+                                  placeholder='{"fields": [...]}' ></textarea>
+                    </div>
+                    <div id="edit-transformation-error" style="display:none;color:#991b1b;font-size:.85rem;margin-bottom:1rem;"></div>
+                    <div style="display:flex;gap:.75rem;justify-content:flex-end;">
+                        <button type="button" class="btn btn-secondary" onclick="closeEditTransformationModal()">Annuler</button>
+                        <button type="submit" id="btn-save-transformation" class="btn btn-primary">Enregistrer</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- View record modal -->
+        <div id="modal-view-record"
+             onclick="closeViewRecordModal()"
+             style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;align-items:center;justify-content:center;">
+            <div onclick="event.stopPropagation()"
+                 style="background:white;border-radius:10px;padding:2rem;min-width:420px;max-width:620px;width:90%;max-height:80vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.2);">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;">
+                    <h2 style="margin:0;font-size:1.2rem;" id="view-record-title">Résultat de l'extraction</h2>
+                    <button onclick="closeViewRecordModal()" class="btn btn-secondary" style="font-size:.8rem;padding:.25rem .6rem;">✕ Fermer</button>
+                </div>
+                <div id="view-record-content">
+                    <p style="color:#6b7280;text-align:center;">Chargement…</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Process document modal -->
+        <div id="modal-process-doc"
+             onclick="closeProcessModal()"
+             style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;align-items:center;justify-content:center;">
+            <div onclick="event.stopPropagation()"
+                 style="background:white;border-radius:10px;padding:2rem;min-width:380px;max-width:480px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,.2);">
+                <h2 style="margin:0 0 1.5rem;font-size:1.2rem;">Traiter le document</h2>
+                <div style="margin-bottom:1.5rem;">
+                    <label style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.4rem;">Transformation</label>
+                    <select id="select-transformation"
+                            style="width:100%;padding:.55rem .75rem;border:1px solid #d1d5db;border-radius:5px;font-size:1rem;"></select>
+                </div>
+                <div id="process-error" style="display:none;color:#991b1b;font-size:.85rem;margin-bottom:1rem;"></div>
+                <div id="process-result" style="display:none;padding:.75rem;background:#f0fdf4;border-radius:5px;margin-bottom:1rem;font-size:.9rem;"></div>
+                <div style="display:flex;gap:.75rem;justify-content:flex-end;">
+                    <button type="button" class="btn btn-secondary" onclick="closeProcessModal()">Fermer</button>
+                    <button type="button" id="btn-process" class="btn btn-primary" onclick="runProcess()">Traiter</button>
+                </div>
             </div>
         </div>
     </div>
@@ -104,17 +235,362 @@
     }
     .tab-btn.active { border-bottom-color: #1a56db; color: #1a56db; font-weight: 600; }
     .tab-btn:hover { color: #1a56db; }
+    .status-badge {
+        display:inline-block;padding:.15rem .6rem;border-radius:999px;font-size:.8rem;font-weight:600;
+    }
+    .status-PENDING    { background:#fef9c3;color:#854d0e; }
+    .status-PROCESSING { background:#fef9c3;color:#854d0e; }
+    .status-PROCESSED  { background:#f3f4f6;color:#374151; }
+    .status-REVIEW     { background:#fee2e2;color:#991b1b; }
+    .status-ACCEPTED   { background:#dcfce7;color:#166534; }
+    .status-APPROVED_OVERRIDE { background:#e0f2fe;color:#0369a1; }
+    .status-REJECTED   { background:#f3f4f6;color:#6b7280; }
 </style>
 
-<script>
+<script th:inline="javascript">
+    const PROJECT_ID = /*[[${project != null ? project.id : 0}]]*/ 0;
+    let _processDocId = null;
+    let _overrideRecordId = null;
+
+    function showAlert(msg) {
+        document.getElementById('alert-dialog-msg').textContent = msg;
+        document.getElementById('alert-dialog').showModal();
+    }
+    function showConfirm(msg, onConfirm) {
+        document.getElementById('confirm-dialog-msg').textContent = msg;
+        const ok = document.getElementById('confirm-dialog-ok');
+        const dlg = document.getElementById('confirm-dialog');
+        ok.onclick = () => { dlg.close(); onConfirm(); };
+        dlg.showModal();
+    }
+
+    const STATUS_LABELS = {
+        'PENDING':           /*[[#{status.PENDING}]]*/ 'En attente',
+        'PROCESSING':        /*[[#{status.PROCESSING}]]*/ 'En cours',
+        'PROCESSED':         /*[[#{status.PROCESSED}]]*/ 'Traité',
+        'ACCEPTED':          /*[[#{status.ACCEPTED}]]*/ 'Accepté',
+        'REVIEW':            /*[[#{status.REVIEW}]]*/ 'À revoir',
+        'REJECTED':          /*[[#{status.REJECTED}]]*/ 'Rejeté',
+        'APPROVED_OVERRIDE': /*[[#{status.APPROVED_OVERRIDE}]]*/ 'Accepté (dérogation)'
+    };
+
     function showTab(name) {
         document.querySelectorAll('.tab-pane').forEach(p => p.style.display = 'none');
         document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
         document.getElementById('pane-' + name).style.display = '';
         document.getElementById('tab-' + name).classList.add('active');
+        if (name === 'transformations') loadTransformations();
+        if (name === 'documents') loadDocuments();
+        if (name === 'review') loadReview();
     }
 
-    let _overrideRecordId = null;
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g,
+            c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function fmtDate(s) {
+        if (!s) return '';
+        const d = String(s).substring(0, 10); // YYYY-MM-DD
+        const p = d.split('-');
+        return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : d;
+    }
+
+    function statusBadge(s) {
+        const label = STATUS_LABELS[s] || esc(s);
+        return `<span class="status-badge status-${esc(s)}">${label}</span>`;
+    }
+
+    function mappingStateBadge(state) {
+        if (!state || state === 'NONE') return '<span style="font-size:.8rem;color:#9ca3af;">non configuré</span>';
+        const map = {
+            VALIDATED:            ['#dcfce7','#166534','✓ Prêt'],
+            DRAFT:                ['#fef9c3','#854d0e','Brouillon'],
+            READY_FOR_VALIDATION: ['#fef9c3','#854d0e','À valider'],
+            NEEDS_AI:             ['#fee2e2','#991b1b','⚠ Correction'],
+        };
+        const [bg, color, label] = map[state] || ['#f3f4f6','#374151', state];
+        return `<span style="display:inline-block;padding:.15rem .6rem;border-radius:999px;font-size:.8rem;font-weight:600;background:${bg};color:${color};">${label}</span>`;
+    }
+
+    function setContent(id, html) {
+        document.getElementById(id).innerHTML = html;
+    }
+
+    // ── Transformations ───────────────────────────────────────────────────────
+
+    function loadTransformations() {
+        fetch(`/api/v1/projects/${PROJECT_ID}/transformations`)
+            .then(r => r.json())
+            .then(renderTransformations)
+            .catch(() => setContent('transformations-list', '<p style="color:#991b1b;">Erreur de chargement.</p>'));
+    }
+
+    function renderTransformations(list) {
+        if (!list.length) {
+            setContent('transformations-list', '<p style="color:#6b7280;text-align:center;padding:1rem 0;">Aucune transformation configurée.</p>');
+            return;
+        }
+        const rows = list.map(t => `<tr>
+            <td style="font-weight:600">${esc(t.name)}</td>
+            <td style="color:#6b7280">${esc(t.description || '—')}</td>
+            <td>${mappingStateBadge(t.mappingState)}</td>
+            <td style="color:#6b7280;font-size:.9rem">${fmtDate(t.createdAt)}</td>
+            <td><a href="/ui/transformations/${t.id}" class="btn btn-primary" style="font-size:.8rem;padding:.25rem .75rem;text-decoration:none;">Ouvrir →</a></td>
+        </tr>`).join('');
+        setContent('transformations-list', `<table>
+            <thead><tr><th>Nom</th><th>Description</th><th>Statut</th><th>Créé le</th><th></th></tr></thead>
+            <tbody>${rows}</tbody>
+        </table>`);
+    }
+
+    function openNewTransformationModal() {
+        document.getElementById('input-transformation-name').value = '';
+        document.getElementById('input-transformation-desc').value = '';
+        document.getElementById('new-transformation-error').style.display = 'none';
+        document.getElementById('modal-new-transformation').style.display = 'flex';
+        setTimeout(() => document.getElementById('input-transformation-name').focus(), 50);
+    }
+
+    function closeNewTransformationModal() {
+        document.getElementById('modal-new-transformation').style.display = 'none';
+    }
+
+    async function createTransformation(e) {
+        e.preventDefault();
+        const btn = document.getElementById('btn-create-transformation');
+        const errorEl = document.getElementById('new-transformation-error');
+        btn.disabled = true;
+        btn.textContent = 'Création…';
+        errorEl.style.display = 'none';
+        try {
+            const desc = document.getElementById('input-transformation-desc').value.trim();
+            const resp = await fetch(`/api/v1/projects/${PROJECT_ID}/transformations`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    name: document.getElementById('input-transformation-name').value.trim(),
+                    description: desc || null
+                })
+            });
+            const text = await resp.text();
+            let data = {};
+            try { if (text) data = JSON.parse(text); } catch {}
+            if (resp.ok) {
+                closeNewTransformationModal();
+                loadTransformations();
+            } else {
+                errorEl.textContent = data.error || 'Erreur lors de la création.';
+                errorEl.style.display = 'block';
+            }
+        } catch (err) {
+            errorEl.textContent = 'Erreur réseau : ' + err.message;
+            errorEl.style.display = 'block';
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Créer';
+        }
+    }
+
+    // ── Documents ─────────────────────────────────────────────────────────────
+
+    function loadDocuments() {
+        fetch(`/api/v1/projects/${PROJECT_ID}/documents`)
+            .then(r => r.json())
+            .then(renderDocuments)
+            .catch(() => setContent('documents-list', '<p style="color:#991b1b;">Erreur de chargement.</p>'));
+    }
+
+    function renderDocuments(list) {
+        if (!list.length) {
+            setContent('documents-list', '<p style="color:#6b7280;text-align:center;padding:1rem 0;">Aucun document importé.</p>');
+            return;
+        }
+        const rows = list.map(d => {
+            let action = '';
+            if (d.status === 'PENDING') {
+                action = `<button class="btn btn-secondary" style="font-size:.8rem;padding:.25rem .6rem" onclick="openProcessModal(${d.id})">Traiter</button>`;
+            } else {
+                action = `<button class="btn btn-secondary" style="font-size:.8rem;padding:.25rem .6rem" onclick="openViewRecordModal(${d.id})">Voir résultat</button>`;
+            }
+            return `<tr>
+                <td>${esc(d.fileName || '—')}</td>
+                <td>${statusBadge(d.status)}</td>
+                <td style="color:#6b7280;font-size:.9rem">${fmtDate(d.createdAt)}</td>
+                <td>${action}</td>
+            </tr>`;
+        }).join('');
+        setContent('documents-list', `<table>
+            <thead><tr><th>Fichier</th><th>Statut</th><th>Importé le</th><th></th></tr></thead>
+            <tbody>${rows}</tbody>
+        </table>`);
+    }
+
+    async function openProcessModal(docId) {
+        _processDocId = docId;
+        document.getElementById('process-error').style.display = 'none';
+        document.getElementById('process-result').style.display = 'none';
+        const btn = document.getElementById('btn-process');
+        btn.style.display = '';
+        btn.disabled = false;
+        btn.textContent = 'Traiter';
+        const sel = document.getElementById('select-transformation');
+        sel.innerHTML = '<option disabled selected>Chargement…</option>';
+        document.getElementById('modal-process-doc').style.display = 'flex';
+        try {
+            const list = await fetch(`/api/v1/projects/${PROJECT_ID}/transformations`).then(r => r.json());
+            if (!list.length) {
+                sel.innerHTML = '<option disabled selected>Aucune transformation disponible</option>';
+            } else {
+                sel.innerHTML = list.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('');
+            }
+        } catch {
+            sel.innerHTML = '<option disabled selected>Erreur de chargement</option>';
+        }
+    }
+
+    function closeProcessModal() {
+        document.getElementById('modal-process-doc').style.display = 'none';
+        _processDocId = null;
+    }
+
+    async function runProcess() {
+        const tid = document.getElementById('select-transformation').value;
+        if (!tid) return;
+        const btn = document.getElementById('btn-process');
+        const errorEl = document.getElementById('process-error');
+        const resultEl = document.getElementById('process-result');
+        btn.disabled = true;
+        btn.textContent = 'Traitement…';
+        errorEl.style.display = 'none';
+        resultEl.style.display = 'none';
+        try {
+            const resp = await fetch(`/api/v1/documents/${_processDocId}/process?transformationId=${tid}`, {method: 'POST'});
+            const text = await resp.text();
+            let data = {};
+            try { if (text) data = JSON.parse(text); } catch {}
+            if (resp.ok) {
+                let checks = [];
+                try { checks = JSON.parse(data.checksJson || '[]'); } catch {}
+                const checkRows = checks.map(c =>
+                    `<li style="padding:.1rem 0;font-size:.82rem;">
+                        <span style="font-weight:700;color:${c.passed?'#166534':'#991b1b'};">${c.passed?'✓':'✗'}</span>
+                        <span style="margin-left:.35rem;">${esc(c.id)}</span>
+                        ${c.message ? `<span style="margin-left:.35rem;color:#6b7280;">${esc(c.message)}</span>` : ''}
+                    </li>`).join('');
+                const passCount = checks.filter(c => c.passed).length;
+                resultEl.innerHTML = `
+                    <span>Statut : <strong>${esc(STATUS_LABELS[data.status] || data.status)}</strong></span>
+                    ${checks.length ? `<div style="margin-top:.4rem;font-size:.85rem;color:#374151;">Vérifications (${passCount}/${checks.length} OK) :<ul style="margin:.25rem 0 0 1rem;list-style:none;padding:0;">${checkRows}</ul></div>` : ''}`;
+                resultEl.style.display = 'block';
+                btn.style.display = 'none';
+                loadDocuments();
+            } else {
+                errorEl.textContent = data.error || `Erreur ${resp.status}`;
+                errorEl.style.display = 'block';
+                btn.disabled = false;
+                btn.textContent = 'Traiter';
+            }
+        } catch (err) {
+            errorEl.textContent = 'Erreur réseau : ' + err.message;
+            errorEl.style.display = 'block';
+            btn.disabled = false;
+            btn.textContent = 'Traiter';
+        }
+    }
+
+    // ── Review ────────────────────────────────────────────────────────────────
+
+    async function loadReview() {
+        try {
+            // Query records directly by status=REVIEW — document status is PROCESSED after pipeline,
+            // not REVIEW; only the record entity carries REVIEW status.
+            const records = await fetch(
+                `/api/v1/projects/${PROJECT_ID}/records?status=REVIEW`).then(r => r.json());
+            if (!records.length) {
+                setContent('review-list', '<p style="color:#6b7280;text-align:center;padding:1rem 0;">Aucun document en attente de revue.</p>');
+                return;
+            }
+            renderReview(records);
+        } catch {
+            setContent('review-list', '<p style="color:#991b1b;">Erreur de chargement.</p>');
+        }
+    }
+
+    function renderReview(records) {
+        const cards = records.map(rec => {
+            if (!rec) return '';
+            let data = {};
+            let checks = [];
+            try { data = JSON.parse(rec.dataJson || '{}'); } catch {}
+            try { checks = JSON.parse(rec.checksJson || '[]'); } catch {}
+            const failingChecks = checks.filter(c => !c.passed);
+            const dataRows = Object.entries(data)
+                .map(([k, v]) => `<tr><td style="color:#6b7280;font-size:.85rem;padding:.2rem .5rem">${esc(k)}</td><td style="padding:.2rem .5rem">${esc(String(v))}</td></tr>`)
+                .join('');
+            // Show ALL checks with ✓/✗, name, and message
+            const checkSection = checks.length
+                ? `<div style="margin-top:.75rem;padding:.5rem .75rem;background:#f9fafb;border-radius:5px;font-size:.85rem;border:1px solid #e5e7eb;">
+                    <strong style="color:#374151;">Vérifications (${checks.filter(c=>c.passed).length}/${checks.length} OK) :</strong>
+                    <ul style="margin:.4rem 0 0 1rem;list-style:none;padding:0;">${checks.map(c =>
+                        `<li style="padding:.15rem 0;">
+                            <span style="font-weight:700;color:${c.passed?'#166534':'#991b1b'};">${c.passed?'✓':'✗'}</span>
+                            <span style="margin-left:.4rem;color:#374151;">${esc(c.id)}</span>
+                            ${c.message ? `<span style="margin-left:.4rem;color:#6b7280;font-size:.8rem;">${esc(c.message)}</span>` : ''}
+                        </li>`).join('')}</ul>
+                   </div>`
+                : '';
+            const failsJson = JSON.stringify(failingChecks).replace(/'/g, "&#39;");
+            return `<div class="card" style="margin-bottom:1rem;">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.75rem;">
+                    <strong>${esc(rec.fileName || 'Document ' + rec.documentId)}</strong>
+                    ${statusBadge(rec.status)}
+                </div>
+                ${dataRows ? `<table style="font-size:.9rem;width:auto;"><tbody>${dataRows}</tbody></table>` : ''}
+                ${checkSection}
+                <div style="display:flex;gap:.5rem;margin-top:1rem;">
+                    <button class="btn btn-primary" style="font-size:.85rem"
+                            onclick="approveRecord(${rec.id})">Approuver</button>
+                    <button class="btn" style="font-size:.85rem;background:#fef3c7;color:#92400e;border:1px solid #fcd34d"
+                            onclick="openOverrideDialog(${rec.id}, ${failsJson})">Dérogation</button>
+                    <button class="btn btn-secondary" style="font-size:.85rem"
+                            onclick="rejectRecord(${rec.id})">Rejeter</button>
+                </div>
+            </div>`;
+        }).join('');
+        setContent('review-list', cards || '<p style="color:#6b7280;text-align:center;padding:1rem 0;">Aucun enregistrement à réviser.</p>');
+    }
+
+    async function approveRecord(recordId) {
+        try {
+            const resp = await fetch(`/api/v1/records/${recordId}/approve`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: '{}'
+            });
+            if (resp.ok) {
+                loadReview();
+                loadDocuments();
+            } else if (resp.status === 409) {
+                const data = await resp.json();
+                openOverrideDialog(recordId, data.failingChecks || []);
+            } else {
+                showAlert("Erreur lors de l'approbation.");
+            }
+        } catch { showAlert('Erreur réseau.'); }
+    }
+
+    async function rejectRecord(recordId) {
+        showConfirm('Rejeter cet enregistrement ?', async () => {
+            try {
+                await fetch(`/api/v1/records/${recordId}/reject`, {method: 'POST'});
+                loadReview();
+                loadDocuments();
+            } catch { showAlert('Erreur réseau.'); }
+        });
+    }
+
+    // ── Override dialog ───────────────────────────────────────────────────────
 
     function openOverrideDialog(recordId, failingChecks) {
         _overrideRecordId = recordId;
@@ -122,7 +598,7 @@
         const checks = Array.isArray(failingChecks) ? failingChecks : [];
         summary.innerHTML = checks.length > 0
             ? '<strong>Vérifications échouées :</strong><ul style="margin:0.5rem 0 0 1rem;">'
-              + checks.map(c => `<li>${c.id}: ${c.message}</li>`).join('')
+              + checks.map(c => `<li>${esc(c.id)}: ${esc(c.message || '')}</li>`).join('')
               + '</ul>'
             : '<em>Des vérifications ont échoué.</em>';
         document.getElementById('override-reason').value = '';
@@ -146,8 +622,167 @@
             body: JSON.stringify({override: true, reason})
         })
         .then(r => r.json())
-        .then(() => { closeOverrideDialog(); location.reload(); })
-        .catch(() => alert('Erreur lors de la dérogation.'));
+        .then(() => {
+            closeOverrideDialog();
+            loadReview();
+            loadDocuments();
+        })
+        .catch(() => showAlert('Erreur lors de la dérogation.'));
+    }
+
+    // ── Edit transformation ───────────────────────────────────────────────────
+
+    let _editTransformationId = null;
+
+    async function openEditTransformationModal(id) {
+        _editTransformationId = id;
+        document.getElementById('edit-transformation-error').style.display = 'none';
+        document.getElementById('edit-transformation-name').value = '';
+        document.getElementById('edit-transformation-desc').value = '';
+        document.getElementById('edit-transformation-definition').value = '';
+        document.getElementById('modal-edit-transformation').style.display = 'flex';
+        try {
+            const t = await fetch(`/api/v1/transformations/${id}`).then(r => r.json());
+            document.getElementById('edit-transformation-name').value = t.name || '';
+            document.getElementById('edit-transformation-desc').value = t.description || '';
+            document.getElementById('edit-transformation-definition').value =
+                t.definition ? JSON.stringify(JSON.parse(t.definition), null, 2) : '';
+        } catch {
+            document.getElementById('edit-transformation-error').textContent = 'Impossible de charger la transformation.';
+            document.getElementById('edit-transformation-error').style.display = 'block';
+        }
+    }
+
+    function closeEditTransformationModal() {
+        document.getElementById('modal-edit-transformation').style.display = 'none';
+        _editTransformationId = null;
+    }
+
+    async function saveTransformation(e) {
+        e.preventDefault();
+        const btn = document.getElementById('btn-save-transformation');
+        const errorEl = document.getElementById('edit-transformation-error');
+        btn.disabled = true;
+        btn.textContent = 'Enregistrement…';
+        errorEl.style.display = 'none';
+        const defRaw = document.getElementById('edit-transformation-definition').value.trim();
+        if (defRaw) {
+            try { JSON.parse(defRaw); } catch {
+                errorEl.textContent = 'La définition n\'est pas un JSON valide.';
+                errorEl.style.display = 'block';
+                btn.disabled = false;
+                btn.textContent = 'Enregistrer';
+                return;
+            }
+        }
+        try {
+            const resp = await fetch(`/api/v1/transformations/${_editTransformationId}`, {
+                method: 'PATCH',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    name: document.getElementById('edit-transformation-name').value.trim(),
+                    description: document.getElementById('edit-transformation-desc').value.trim() || null,
+                    definition: defRaw || null
+                })
+            });
+            const text = await resp.text();
+            let data = {};
+            try { if (text) data = JSON.parse(text); } catch {}
+            if (resp.ok) {
+                closeEditTransformationModal();
+                loadTransformations();
+            } else {
+                errorEl.textContent = data.error || 'Erreur lors de l\'enregistrement.';
+                errorEl.style.display = 'block';
+            }
+        } catch (err) {
+            errorEl.textContent = 'Erreur réseau : ' + err.message;
+            errorEl.style.display = 'block';
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Enregistrer';
+        }
+    }
+
+    // ── View record ───────────────────────────────────────────────────────────
+
+    async function openViewRecordModal(docId) {
+        document.getElementById('view-record-content').innerHTML =
+            '<p style="color:#6b7280;text-align:center;">Chargement…</p>';
+        document.getElementById('modal-view-record').style.display = 'flex';
+        try {
+            const rec = await fetch(`/api/v1/documents/${docId}/record`).then(r => {
+                if (!r.ok) throw new Error(r.status);
+                return r.json();
+            });
+            let data = {};
+            let checks = [];
+            try { data = JSON.parse(rec.dataJson || '{}'); } catch {}
+            try { checks = JSON.parse(rec.checksJson || '[]'); } catch {}
+
+            const dataRows = Object.entries(data)
+                .map(([k, v]) => `<tr>
+                    <td style="color:#6b7280;font-size:.85rem;padding:.3rem .6rem;white-space:nowrap">${esc(k)}</td>
+                    <td style="padding:.3rem .6rem;font-weight:500">${esc(String(v))}</td>
+                </tr>`).join('');
+
+            const passing = checks.filter(c => c.passed === true);
+            const failing = checks.filter(c => c.passed !== true);
+
+            const checksHtml = checks.length === 0 ? '' : `
+                <div style="margin-top:1.25rem;">
+                    <p style="font-size:.85rem;font-weight:600;margin:0 0 .5rem;color:#374151;">Vérifications (${passing.length}/${checks.length} OK)</p>
+                    <ul style="margin:.25rem 0 0 1rem;list-style:none;padding:0;">${checks.map(c =>
+                        `<li style="padding:.15rem 0;font-size:.85rem;">
+                            <span style="font-weight:700;color:${c.passed?'#166534':'#991b1b'};">${c.passed?'✓':'✗'}</span>
+                            <span style="margin-left:.4rem;color:#374151;">${esc(c.id)}</span>
+                            ${c.message ? `<span style="margin-left:.4rem;color:#6b7280;font-size:.8rem;">${esc(c.message)}</span>` : ''}
+                        </li>`).join('')}
+                    </ul>
+                </div>`;
+
+            document.getElementById('view-record-content').innerHTML = `
+                <div style="display:flex;gap:.75rem;align-items:center;margin-bottom:1rem;">
+                    ${statusBadge(rec.status)}
+                    ${rec.path ? `<span style="font-size:.85rem;color:#6b7280;">${esc(rec.path)}</span>` : ''}
+                </div>
+                ${dataRows ? `<table style="width:100%;border-collapse:collapse;border:1px solid #e5e7eb;border-radius:5px;overflow:hidden;">
+                    <thead><tr style="background:#f9fafb;">
+                        <th style="text-align:left;padding:.4rem .6rem;font-size:.8rem;color:#6b7280;">Champ</th>
+                        <th style="text-align:left;padding:.4rem .6rem;font-size:.8rem;color:#6b7280;">Valeur</th>
+                    </tr></thead>
+                    <tbody>${dataRows}</tbody>
+                </table>` : '<p style="color:#6b7280;font-size:.9rem;">Aucune donnée extraite.</p>'}
+                ${checksHtml}
+                ${rec.overrideReason ? `<div style="margin-top:1rem;padding:.5rem .75rem;background:#eff6ff;border-radius:5px;font-size:.85rem;"><strong>Motif de dérogation :</strong> ${esc(rec.overrideReason)}</div>` : ''}`;
+        } catch (err) {
+            document.getElementById('view-record-content').innerHTML =
+                `<p style="color:#991b1b;">Résultat non disponible (${esc(err.message)}).</p>`;
+        }
+    }
+
+    function closeViewRecordModal() {
+        document.getElementById('modal-view-record').style.display = 'none';
+    }
+
+    // ── Init ──────────────────────────────────────────────────────────────────
+
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+            closeNewTransformationModal();
+            closeProcessModal();
+            closeEditTransformationModal();
+            closeViewRecordModal();
+        }
+    });
+
+    if (PROJECT_ID) {
+        const tab = new URLSearchParams(window.location.search).get('tab');
+        if (tab && document.getElementById('tab-' + tab)) {
+            showTab(tab);
+        } else {
+            loadTransformations();
+        }
     }
 </script>
 </body>

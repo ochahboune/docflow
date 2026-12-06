@@ -35,20 +35,20 @@ public class DistinctFieldsCheck implements Check {
                 // A4: either field absent or null → cannot evaluate the distinctness → FAIL (Rule 2)
                 if (a == null || a.value() == null) {
                     return CheckResult.fail(id,
-                        String.format("confusable field '%s' is missing or null — cannot evaluate pair with '%s'",
+                        String.format("champ '%s' absent ou nul — impossible de vérifier la distinction avec '%s'",
                             nameA, nameB));
                 }
                 if (b == null || b.value() == null) {
                     return CheckResult.fail(id,
-                        String.format("confusable field '%s' is missing or null — cannot evaluate pair with '%s'",
+                        String.format("champ '%s' absent ou nul — impossible de vérifier la distinction avec '%s'",
                             nameB, nameA));
                 }
                 String sa = a.asString();
                 String sb = b.asString();
                 if (sa != null && sa.equalsIgnoreCase(sb)) {
                     return CheckResult.fail(id,
-                        String.format("confusable fields '%s' and '%s' have the same value '%s'",
-                            nameA, nameB, sa));
+                        String.format("les champs '%s' et '%s' ont la même valeur",
+                            nameA, nameB));
                 }
             }
         }

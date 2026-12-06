@@ -27,6 +27,9 @@ public final class ValueParser {
     private static final Pattern CURRENCY_SUFFIX =
             Pattern.compile("[\\s]*(DH|MAD|EUR|USD|GBP|TND|XOF)\\s*$", Pattern.CASE_INSENSITIVE);
 
+    private static final Pattern CURRENCY_PREFIX =
+            Pattern.compile("^[\\s]*[€$£¥₹₩₪₫]\\s*");
+
     private static final Pattern NEGATIVE_PREFIX = Pattern.compile("^\\s*-");
 
     /**
@@ -51,6 +54,9 @@ public final class ValueParser {
 
         String s = raw.toString().trim();
         if (s.isEmpty()) return null;
+
+        // strip currency prefix (€, $, £, etc.) before sign detection
+        s = CURRENCY_PREFIX.matcher(s).replaceFirst("").trim();
 
         boolean negative = NEGATIVE_PREFIX.matcher(s).find();
         if (negative) s = s.replaceFirst("^\\s*-\\s*", "");
@@ -158,6 +164,19 @@ public final class ValueParser {
         m.put("octobre", 10);
         m.put("novembre", 11);
         m.put("décembre", 12); m.put("decembre", 12);
+        // Dutch
+        m.put("januari", 1);
+        m.put("februari", 2);
+        m.put("maart", 3);
+        m.put("april", 4);
+        m.put("mei", 5);
+        m.put("juni", 6);
+        m.put("juli", 7);
+        m.put("augustus", 8);
+        m.put("september", 9);
+        m.put("oktober", 10);
+        m.put("november", 11);
+        m.put("december", 12);
         // Arabic transliterations
         m.put("يناير", 1); m.put("فبراير", 2); m.put("مارس", 3);
         m.put("أبريل", 4); m.put("ابريل", 4); m.put("مايو", 5);

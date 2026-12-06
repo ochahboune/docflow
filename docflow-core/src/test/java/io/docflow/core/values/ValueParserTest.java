@@ -31,6 +31,20 @@ class ValueParserTest {
         assertThat(result).isEqualByComparingTo(new BigDecimal(expected));
     }
 
+    // Q-5: currency prefix symbols (€, $, £) must be stripped before parsing
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvSource(quoteCharacter = '`', value = {
+        "`€ 593,36`,   593.36",
+        "`€593,36`,    593.36",
+        "`$ 1,234.56`, 1234.56",
+        "`£ 100.00`,   100.00",
+    })
+    void currencyPrefixStripped(String input, String expected) {
+        BigDecimal result = ValueParser.parseNumber(input);
+        assertThat(result).isNotNull();
+        assertThat(result).isEqualByComparingTo(new BigDecimal(expected));
+    }
+
     @Test
     void integerInput() {
         assertThat(ValueParser.parseNumber(12300)).isEqualByComparingTo(new BigDecimal("12300"));
@@ -95,6 +109,9 @@ class ValueParserTest {
         "15 mai 2024,      15/05/2024",
         "15 janvier 2024,  15/01/2024",
         "1 January 2024,   01/01/2024",
+        "19 april 2014,    19/04/2014",
+        "5 januari 2025,   05/01/2025",
+        "3 maart 2023,     03/03/2023",
     })
     void dateFormats(String input, String expected) {
         assertThat(ValueParser.normalizeDate(input)).isEqualTo(expected);

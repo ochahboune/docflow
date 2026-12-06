@@ -32,7 +32,7 @@ public class EvidenceCheck implements Check {
     //   lookahead:  not followed by alnum, '/', '-', or another digit
     private static final Pattern AMOUNT_TOKEN = Pattern.compile(
         "(?<![\\p{L}\\p{N}/\\-])" +
-        "-?\\d[\\d ]*(?:[.,]\\d+)?" +
+        "-?\\d[\\d ]*(?:[.,]\\d+(?:[.,]\\d+)*)?" +
         "(?:\\s*(?:DH|MAD|EUR|USD))?" +
         "(?![\\p{L}\\p{N}/\\-])",
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS
@@ -53,7 +53,7 @@ public class EvidenceCheck implements Check {
             if (value == null) {
                 if (lineNo > 0) {
                     return CheckResult.fail(id(),
-                        String.format("field '%s' cites line %d but extracted value is null — cannot verify evidence",
+                        String.format("champ '%s' cite la ligne %d mais la valeur extraite est nulle — preuve non vérifiable",
                             fv.name(), lineNo));
                 }
                 continue;
@@ -62,13 +62,13 @@ public class EvidenceCheck implements Check {
             // B1: lineNo=0 means no citation — cannot verify → FAIL (Rule 2)
             if (lineNo == 0) {
                 return CheckResult.fail(id(),
-                    String.format("field '%s' has value '%s' but no line citation — cannot verify evidence",
-                        fv.name(), fv.asString()));
+                    String.format("champ '%s' a une valeur mais aucune citation de ligne — preuve non vérifiable",
+                        fv.name()));
             }
 
             if (!document.lineExists(lineNo)) {
                 return CheckResult.fail(id(),
-                    String.format("field '%s' cites line %d but document has only %d lines",
+                    String.format("champ '%s' cite la ligne %d mais le document n'a que %d lignes",
                         fv.name(), lineNo, document.lineCount()));
             }
 
@@ -77,13 +77,13 @@ public class EvidenceCheck implements Check {
             if (value instanceof BigDecimal bd) {
                 if (!lineContainsAmount(line, bd)) {
                     return CheckResult.fail(id(),
-                        String.format("field '%s' value %s not found on line %d: %s",
+                        String.format("champ '%s' : valeur %s absente de la ligne %d : %s",
                             fv.name(), bd.toPlainString(), lineNo, line));
                 }
             } else if (value instanceof String str && !str.isBlank()) {
                 if (!lineContainsText(line, str)) {
                     return CheckResult.fail(id(),
-                        String.format("field '%s' value '%s' not found on line %d: %s",
+                        String.format("champ '%s' : valeur '%s' absente de la ligne %d : %s",
                             fv.name(), str, lineNo, line));
                 }
             } else if (value instanceof List<?> items) {
@@ -106,32 +106,32 @@ public class EvidenceCheck implements Check {
         if (value == null) {
             if (lineNo > 0) {
                 return CheckResult.fail(id(),
-                    String.format("field '%s' cites line %d but extracted value is null — cannot verify evidence",
+                    String.format("champ '%s' cite la ligne %d mais la valeur extraite est nulle — preuve non vérifiable",
                         fv.name(), lineNo));
             }
             return CheckResult.pass(id());
         }
         if (lineNo == 0) {
             return CheckResult.fail(id(),
-                String.format("field '%s' has value '%s' but no line citation — cannot verify evidence",
-                    fv.name(), fv.asString()));
+                String.format("champ '%s' a une valeur mais aucune citation de ligne — preuve non vérifiable",
+                    fv.name()));
         }
         if (!document.lineExists(lineNo)) {
             return CheckResult.fail(id(),
-                String.format("field '%s' cites line %d but document has only %d lines",
+                String.format("champ '%s' cite la ligne %d mais le document n'a que %d lignes",
                     fv.name(), lineNo, document.lineCount()));
         }
         String line = document.line(lineNo);
         if (value instanceof BigDecimal bd) {
             if (!lineContainsAmount(line, bd)) {
                 return CheckResult.fail(id(),
-                    String.format("field '%s' value %s not found on line %d: %s",
+                    String.format("champ '%s' : valeur %s absente de la ligne %d : %s",
                         fv.name(), bd.toPlainString(), lineNo, line));
             }
         } else if (value instanceof String str && !str.isBlank()) {
             if (!lineContainsText(line, str)) {
                 return CheckResult.fail(id(),
-                    String.format("field '%s' value '%s' not found on line %d: %s",
+                    String.format("champ '%s' : valeur '%s' absente de la ligne %d : %s",
                         fv.name(), str, lineNo, line));
             }
         } else if (value instanceof List<?> subItems) {

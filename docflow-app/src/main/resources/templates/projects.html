@@ -10,7 +10,7 @@
 <main>
     <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:1.5rem;">
         <h1 style="margin:0" th:text="#{nav.projects}">Projets</h1>
-        <a href="#" class="btn btn-primary">+ Nouveau projet</a>
+        <button class="btn btn-primary" onclick="openModal()">+ Nouveau projet</button>
     </div>
 
     <div class="card" th:if="${#lists.isEmpty(projects)}">
@@ -21,7 +21,6 @@
         <thead>
             <tr>
                 <th>Nom</th>
-                <th>Politique cloud</th>
                 <th>Créé le</th>
                 <th></th>
             </tr>
@@ -32,7 +31,6 @@
                     <a th:href="@{/ui/projects/{id}(id=${project.id})}"
                        th:text="${project.name}">Projet</a>
                 </td>
-                <td th:text="${project.cloudPolicy}">local</td>
                 <td th:text="${#temporals.format(project.createdAt, 'dd/MM/yyyy')}">01/01/2025</td>
                 <td>
                     <a th:href="@{/ui/projects/{id}(id=${project.id})}"
@@ -42,5 +40,75 @@
         </tbody>
     </table>
 </main>
+
+<!-- Modal nouveau projet -->
+<div id="modal-overlay" onclick="closeModal()"
+     style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:1000; align-items:center; justify-content:center;">
+    <div onclick="event.stopPropagation()"
+         style="background:white; border-radius:10px; padding:2rem; min-width:380px; max-width:480px; width:90%; box-shadow:0 8px 32px rgba(0,0,0,.2);">
+        <h2 style="margin:0 0 1.5rem; font-size:1.2rem;">Nouveau projet</h2>
+        <form id="form-new-project" onsubmit="createProject(event)">
+            <div style="margin-bottom:1rem;">
+                <label style="display:block; font-size:.85rem; font-weight:600; margin-bottom:.4rem;">Nom</label>
+                <input id="input-name" type="text" required autofocus
+                       placeholder="ex. Factures fournisseurs"
+                       style="width:100%; padding:.55rem .75rem; border:1px solid #d1d5db; border-radius:5px; font-size:1rem;"/>
+            </div>
+            <div id="modal-error" style="display:none; color:#991b1b; font-size:.85rem; margin-bottom:1rem;"></div>
+            <div style="display:flex; gap:.75rem; justify-content:flex-end;">
+                <button type="button" class="btn btn-secondary" onclick="closeModal()">Annuler</button>
+                <button type="submit" id="btn-create" class="btn btn-primary">Créer</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    function openModal() {
+        document.getElementById('input-name').value = '';
+        document.getElementById('modal-error').style.display = 'none';
+        document.getElementById('modal-overlay').style.display = 'flex';
+        setTimeout(() => document.getElementById('input-name').focus(), 50);
+    }
+
+    function closeModal() {
+        document.getElementById('modal-overlay').style.display = 'none';
+    }
+
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+    async function createProject(e) {
+        e.preventDefault();
+        const btn = document.getElementById('btn-create');
+        const errorEl = document.getElementById('modal-error');
+        btn.disabled = true;
+        btn.textContent = 'Création…';
+        errorEl.style.display = 'none';
+
+        try {
+            const resp = await fetch('/api/v1/projects', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    name: document.getElementById('input-name').value.trim(),
+                    cloudPolicy: 'claude'
+                })
+            });
+            const data = await resp.json();
+            if (resp.ok) {
+                window.location.href = '/ui/projects/' + data.id;
+            } else {
+                errorEl.textContent = data.error || 'Erreur lors de la création.';
+                errorEl.style.display = 'block';
+            }
+        } catch (err) {
+            errorEl.textContent = 'Erreur réseau : ' + err.message;
+            errorEl.style.display = 'block';
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Créer';
+        }
+    }
+</script>
 </body>
 </html>

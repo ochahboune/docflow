@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      lang="fr">
+<head th:replace="~{layout :: head(${transformation != null ? transformation.name : 'Transformation'})}">
+    <title>Transformation</title>
+</head>
+<body>
+<nav th:replace="~{layout :: nav}"></nav>
+<main>
+    <div th:if="${transformation == null}">
+        <p style="color:#991b1b;">Transformation introuvable.</p>
+        <a th:href="@{/ui/projects}" class="btn btn-secondary">Retour aux projets</a>
+    </div>
+
+    <div th:if="${transformation != null}">
+
+        <!-- Breadcrumb -->
+        <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:1.5rem;font-size:.9rem;color:#6b7280;">
+            <a th:href="@{/ui/projects}" style="color:#6b7280;text-decoration:none;">Projets</a>
+            <span>›</span>
+            <a th:href="@{/ui/projects/{id}(id=${project.id})}"
+               style="color:#6b7280;text-decoration:none;" th:text="${project.name}">Projet</a>
+            <span>›</span>
+            <span style="color:#374151;font-weight:600;" th:text="${transformation.name}">Transformation</span>
+        </div>
+
+        <!-- Header -->
+        <div style="display:flex;align-items:center;gap:1rem;margin-bottom:2rem;flex-wrap:wrap;">
+            <h1 style="margin:0;" th:text="${transformation.name}">Transformation</h1>
+            <span id="mapping-status-badge"
+                  style="font-size:.85rem;padding:.3rem .9rem;border-radius:999px;
+                         background:#f3f4f6;color:#6b7280;">Chargement…</span>
+        </div>
+
+        <!-- Step pills -->
+        <div style="display:flex;border-bottom:2px solid #e5e7eb;margin-bottom:2rem;">
+            <div class="step-pill active" id="pill1">① Exemples</div>
+            <div class="step-pill"        id="pill2">② Générer</div>
+            <div class="step-pill"        id="pill3">③ Choisir &amp; Valider</div>
+        </div>
+
+        <!-- ══════════════════════════════════════
+             STEP 1 — EXEMPLES
+        ══════════════════════════════════════ -->
+        <div class="card" style="margin-bottom:1.5rem;">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;
+                        margin-bottom:1rem;gap:1rem;flex-wrap:wrap;">
+                <div>
+                    <h2 style="margin:0 0 .3rem;font-size:1.05rem;font-weight:700;color:#1a56db;">
+                        ① Exemples
+                    </h2>
+                    <p style="margin:0;color:#6b7280;font-size:.88rem;">
+                        Uploadez des paires <strong>Source(s) → Résultat</strong>.
+                        Chaque paire peut avoir <strong>plusieurs sources</strong> qui contribuent au même résultat.
+                        <strong>Traitement&nbsp;: 100&nbsp;% local, sans IA.</strong>
+                        Mise en place&nbsp;: la structure <strong>anonymisée</strong> de 2–3 exemples est envoyée à Claude,
+                        une fois par modèle de document, puis validée par un humain.
+                    </p>
+                </div>
+                <button class="btn btn-secondary" onclick="addExample()"
+                        style="white-space:nowrap;flex-shrink:0;">+ Paire</button>
+            </div>
+            <div id="examples-container"></div>
+            <div id="examples-empty"
+                 style="text-align:center;padding:2.5rem 1rem;color:#9ca3af;
+                        border:2px dashed #e5e7eb;border-radius:8px;">
+                Aucune paire — cliquez sur <strong>+ Paire</strong>.
+            </div>
+        </div>
+
+        <!-- ══════════════════════════════════════
+             STEP 2 — GENERATE
+        ══════════════════════════════════════ -->
+        <div class="card" style="margin-bottom:1.5rem;">
+            <h2 style="margin:0 0 .4rem;font-size:1.05rem;font-weight:700;color:#1a56db;">
+                ② Générer un mapping
+            </h2>
+            <p style="margin:0 0 1.25rem;color:#6b7280;font-size:.88rem;">
+                Chaque clic génère un <strong>nouveau candidat</strong>.
+                Variez les exemples pour obtenir différentes versions et choisir la plus propre.
+            </p>
+            <button id="btn-generate" class="btn btn-primary"
+                    onclick="generateMapping()" style="font-size:1rem;" disabled>
+                ✦ Générer un candidat
+            </button>
+            <p id="generate-hint" style="font-size:.8rem;color:#9ca3af;margin:.4rem 0 0;">
+                Ajoutez au moins une paire d'exemples
+            </p>
+            <div id="generate-status" style="margin-top:.75rem;"></div>
+            <div style="margin-top:1rem;padding-top:.75rem;border-top:1px solid #f3f4f6;">
+                <a href="#" onclick="openCallLog(event)"
+                   style="font-size:.82rem;color:#6b7280;text-decoration:none;">
+                    📋 Voir ce qui a été envoyé à l'IA
+                </a>
+            </div>
+        </div>
+
+        <!-- Call-log dialog -->
+        <dialog id="call-log-dialog" style="width:min(680px,96vw);border-radius:10px;padding:1.5rem;border:1px solid #e5e7eb;box-shadow:0 8px 32px rgba(0,0,0,.18);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+                <strong>Derniers envois à l'IA (anonymisés)</strong>
+                <button onclick="document.getElementById('call-log-dialog').close()"
+                        style="background:none;border:none;font-size:1.3rem;cursor:pointer;color:#6b7280;">✕</button>
+            </div>
+            <div id="call-log-content" style="max-height:60vh;overflow-y:auto;font-size:.85rem;"></div>
+        </dialog>
+
+        <!-- ══════════════════════════════════════
+             STEP 3 — CANDIDATES + VALIDATE
+        ══════════════════════════════════════ -->
+        <div class="card" id="step3-card" style="margin-bottom:1.5rem;">
+            <div style="display:flex;align-items:center;justify-content:space-between;
+                        margin-bottom:1rem;flex-wrap:wrap;gap:.75rem;">
+                <div>
+                    <h2 style="margin:0 0 .3rem;font-size:1.05rem;font-weight:700;color:#1a56db;">
+                        ③ Choisir et valider
+                    </h2>
+                    <p style="margin:0;color:#6b7280;font-size:.88rem;" id="candidates-hint">
+                        Générez au moins un candidat à l'étape ②.
+                    </p>
+                </div>
+                <button id="btn-validate" class="btn btn-primary"
+                        onclick="validateSelected()"
+                        style="font-size:1rem;background:#166534;opacity:.4;pointer-events:none;">
+                    ✓ Valider le candidat sélectionné
+                </button>
+            </div>
+            <div id="candidates-list"></div>
+        </div>
+
+    </div>
+</main>
+
+<style>
+    .step-pill {
+        padding:.55rem 1.4rem; font-size:.9rem; color:#9ca3af;
+        border-bottom:3px solid transparent; margin-bottom:-2px;
+    }
+    .step-pill.active { color:#1a56db; border-bottom-color:#1a56db; font-weight:600; }
+    .step-pill.done   { color:#166534; border-bottom-color:#166534; }
+
+    /* ── Example pair card ── */
+    .ex-card {
+        border:1px solid #e5e7eb; border-radius:10px;
+        margin-bottom:1rem; overflow:hidden;
+    }
+    .ex-header {
+        display:flex; justify-content:space-between; align-items:center;
+        padding:.55rem 1rem; background:#f9fafb; border-bottom:1px solid #e5e7eb;
+    }
+    .ex-body { display:grid; grid-template-columns:1fr 1fr; }
+    .ex-panel { padding:.9rem 1rem; }
+    .ex-panel.src-panel { border-right:1px solid #e5e7eb; }
+    .ex-panel h3 {
+        margin:0 0 .6rem; font-size:.78rem; font-weight:700;
+        text-transform:uppercase; letter-spacing:.05em; color:#9ca3af;
+    }
+    .src-slot { margin-bottom:.5rem; }
+    .src-slot:last-child { margin-bottom:0; }
+    .btn-add-src {
+        display:inline-block; margin-top:.6rem;
+        font-size:.77rem; padding:.22rem .6rem;
+        background:#f3f4f6; color:#374151; border:1px solid #d1d5db;
+        border-radius:5px; cursor:pointer;
+    }
+    .btn-add-src:hover { background:#e5e7eb; }
+
+    /* ── Drop zone ── */
+    .drop-zone {
+        border:2px dashed #d1d5db; border-radius:8px;
+        padding:1.2rem .75rem; text-align:center; cursor:pointer;
+        transition:border-color .15s, background .15s;
+        display:flex; flex-direction:column; align-items:center; justify-content:center;
+        min-height:88px;
+    }
+    .drop-zone:hover, .drop-zone.drag-over { border-color:#1a56db; background:#eff6ff; }
+    .drop-zone input[type=file] { display:none; }
+    .drop-zone .dz-icon { font-size:1.6rem; margin-bottom:.25rem; }
+    .drop-zone p { margin:0; font-size:.8rem; color:#6b7280; line-height:1.4; }
+    .file-done {
+        display:flex; align-items:center; gap:.4rem; margin-top:.5rem;
+        padding:.35rem .6rem; background:#f0fdf4; border:1px solid #86efac;
+        border-radius:5px; font-size:.8rem;
+    }
+    .text-preview {
+        margin-top:.4rem; padding:.4rem .55rem;
+        background:#f9fafb; border:1px solid #e5e7eb; border-radius:5px;
+        font-size:.73rem; font-family:monospace; color:#6b7280;
+        max-height:56px; overflow:hidden; white-space:pre-wrap;
+        word-break:break-all; line-height:1.3;
+    }
+
+    /* ── Candidate card ── */
+    .cand-card {
+        border:2px solid #e5e7eb; border-radius:8px; padding:1rem 1.25rem;
+        margin-bottom:.75rem; cursor:pointer;
+        transition:border-color .15s, background .15s;
+        display:grid; grid-template-columns:auto 1fr auto; gap:.75rem; align-items:start;
+    }
+    .cand-card:hover { border-color:#93c5fd; background:#f8faff; }
+    .cand-card.selected { border-color:#1a56db; background:#eff6ff; }
+    .cand-card.validated { border-color:#166534; background:#f0fdf4; cursor:default; }
+    .cand-radio {
+        width:1.1rem; height:1.1rem; border-radius:50%;
+        border:2px solid #d1d5db; background:#fff; flex-shrink:0; margin-top:.15rem;
+        transition:all .15s;
+    }
+    .cand-card.selected  .cand-radio { border-color:#1a56db; background:#1a56db; }
+    .cand-card.validated .cand-radio { border-color:#166534; background:#166534; }
+    .cand-fields { display:flex; flex-wrap:wrap; gap:.2rem .3rem; margin-top:.4rem; }
+    .field-chip {
+        display:inline-block; padding:.1rem .5rem; border-radius:999px;
+        font-size:.77rem; font-weight:600;
+    }
+    .chip-ok  { background:#dcfce7; color:#166534; }
+    .chip-bad { background:#fee2e2; color:#991b1b; }
+    .quality-bar {
+        height:5px; border-radius:3px; background:#e5e7eb; overflow:hidden; margin-top:.5rem;
+    }
+    .quality-fill { height:100%; border-radius:3px; background:#1a56db; }
+
+    @media(max-width:580px) {
+        .ex-body { grid-template-columns:1fr; }
+        .ex-panel.src-panel { border-right:none; border-bottom:1px solid #e5e7eb; }
+    }
+</style>
+
+<script th:inline="javascript">
+    const T_ID = /*[[${transformation != null ? transformation.id : 0}]]*/ 0;
+    const P_ID = /*[[${project != null ? project.id : 0}]]*/ 0;
+
+    let _exSeq = 0;
+    // {seq: {sources:[text|null,...], result:text|null, dbId:number|null,
+    //        sourceFileNames:[str,...], resultFileName:str|null}}
+    const _texts = {};
+    let _candidates = [];      // [{id, fields, failingFields, rounds, state, ts}]
+    let _selectedId  = null;
+
+    // ── Init ─────────────────────────────────────────────────────────────────
+    document.addEventListener('DOMContentLoaded', () => { if (T_ID) loadExisting(); });
+
+    async function loadExisting() {
+        try {
+            const [mappings, examples] = await Promise.all([
+                fetch(`/api/v1/transformations/${T_ID}/mappings`).then(r => r.json()),
+                fetch(`/api/v1/transformations/${T_ID}/examples`).then(r => r.json())
+            ]);
+
+            // Render stored example pairs
+            examples.forEach(ex => addStoredExample(ex));
+
+            // Render mappings as candidates (populate debugByField from stored debug)
+            mappings.forEach(m => {
+                const fields = extractFieldNames(m.definition || '');
+                let debugByField = {};
+                try {
+                    const debugPairs = JSON.parse(m.extractionDebug || '[]');
+                    if (debugPairs.length) {
+                        for (const pair of debugPairs[0].fields || []) {
+                            debugByField[pair.name] = pair;
+                        }
+                    }
+                } catch {}
+                addCandidate({
+                    id: m.id, fields,
+                    rules: extractFieldRules(m.definition || ''),
+                    failingFields: m.failingFields || [],
+                    rounds: m.correctionRounds || 0,
+                    state: m.state,
+                    generator: m.generator || null,
+                    debugByField,
+                    ts: m.createdAt
+                });
+            });
+
+            if (_candidates.length) {
+                const validated = _candidates.find(c => c.state === 'VALIDATED');
+                selectCandidate(validated ? validated.id : _candidates[_candidates.length - 1].id);
+            } else {
+                setBadge('Non configuré', '#f3f4f6', '#6b7280');
+            }
+        } catch { setBadge('Erreur', '#fee2e2', '#991b1b'); }
+    }
+
+    function tryParseJson(s, def) {
+        try { return s ? JSON.parse(s) : def; } catch { return def; }
+    }
+
+    // Render an example pair that was loaded from the DB
+    function addStoredExample(ex) {
+        const sourceTexts = tryParseJson(ex.sourceTextsJson, []);
+        const sourceNames = tryParseJson(ex.sourceFileNamesJson, []);
+        const resultText  = ex.resultText  || '';
+        const resultName  = ex.resultFileName || '';
+        if (!sourceTexts.length && !resultText) return;
+
+        _exSeq++;
+        const seq = _exSeq;
+        const storedExpected = (ex.expectedJson && ex.expectedJson !== '{}')
+            ? tryParseJson(ex.expectedJson, null) : null;
+        _texts[seq] = {
+            sources: [...sourceTexts],
+            result:  resultText || null,
+            dbId:    ex.id,
+            sourceFileNames: [...sourceNames],
+            resultFileName:  resultName || null,
+            expectedJson:    storedExpected
+        };
+
+        document.getElementById('examples-empty').style.display = 'none';
+        const card = document.createElement('div');
+        card.className = 'ex-card'; card.id = `ex-${seq}`;
+        card.innerHTML = buildExCardHtml(seq, true);
+        document.getElementById('examples-container').appendChild(card);
+
+        if (!sourceTexts.length) {
+            addSource(seq);
+        } else {
+            sourceTexts.forEach((txt, idx) => {
+                const slotDiv = document.createElement('div');
+                slotDiv.className = 'src-slot'; slotDiv.id = `src-slot-${seq}-${idx}`;
+                slotDiv.innerHTML = makeDZSrc(seq, idx);
+                document.getElementById(`src-slots-${seq}`).appendChild(slotDiv);
+                populateSlotDone(`${seq}-s${idx}`, sourceNames[idx] || `source-${idx+1}`, txt.length, txt);
+            });
+        }
+        if (resultText) populateSlotDone(`${seq}-result`, resultName || 'résultat', resultText.length, resultText);
+        updateGenerateBtn();
+    }
+
+    function populateSlotDone(id, fileName, charCount, text) {
+        const iconEl = document.getElementById(`icon-${id}`);
+        const doneEl = document.getElementById(`done-${id}`);
+        const prevEl = document.getElementById(`prev-${id}`);
+        if (!iconEl) return;
+        iconEl.textContent = '✅';
+        doneEl.innerHTML = `<span style="color:#166534;">✓</span>
+            <span style="font-weight:600;color:#374151;">${esc(fileName)}</span>
+            <span style="color:#9ca3af;">(${charCount} car.)</span>`;
+        doneEl.style.display = 'flex';
+        const preview = typeof text === 'string' && text.length > 400
+            ? text.substring(0, 400) + '…' : (text || '');
+        prevEl.textContent = preview;
+        prevEl.style.display = '';
+    }
+
+    function showPairSaved(seq) {
+        const header = document.querySelector(`#ex-${seq} .ex-header`);
+        if (!header) return;
+        let badge = document.getElementById(`saved-badge-${seq}`);
+        if (!badge) {
+            badge = document.createElement('span');
+            badge.id = `saved-badge-${seq}`;
+            badge.style.cssText = 'font-size:.77rem;color:#166534;font-weight:600;margin-right:.25rem;';
+            header.insertBefore(badge, header.querySelector('button'));
+        }
+        badge.textContent = '✓ Sauvegardée';
+    }
+
+    async function persistPair(seq) {
+        const t = _texts[seq];
+        if (!t) return;
+        const validSrcs = (t.sources || []).filter(Boolean);
+        if (!validSrcs.length || !t.result) return;
+
+        const validNames = validSrcs.map((_, i) => (t.sourceFileNames || [])[i] || '');
+        const payload = {
+            sourceTexts:     validSrcs,
+            resultText:      t.result,
+            sourceFileNames: validNames,
+            resultFileName:  t.resultFileName || '',
+            expectedJson:    t.expectedJson ? JSON.stringify(t.expectedJson) : undefined
+        };
+        try {
+            const isUpdate = !!t.dbId;
+            const url    = isUpdate ? `/api/v1/examples/${t.dbId}` : `/api/v1/transformations/${T_ID}/examples`;
+            const method = isUpdate ? 'PATCH' : 'POST';
+            const resp = await fetch(url, {
+                method, headers: {'Content-Type':'application/json'},
+                body: JSON.stringify(payload)
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (resp.ok && data.id) {
+                _texts[seq].dbId = data.id;
+                showPairSaved(seq);
+                updateGenerateBtn();
+                // Re-score candidates so their scores reflect the new pair
+                rescoreAndReload();
+            }
+        } catch {}
+    }
+
+    async function rescoreAndReload() {
+        try {
+            const resp = await fetch(`/api/v1/transformations/${T_ID}/rescore-mappings`,
+                { method: 'POST' });
+            if (resp.ok) {
+                const updated = await resp.json();
+                updated.forEach(m => {
+                    const idx = _candidates.findIndex(c => c.id === m.id);
+                    if (idx >= 0) _candidates[idx] = m;
+                });
+                renderCandidates();
+            }
+        } catch {}
+    }
+
+    // ── Badge & pills ─────────────────────────────────────────────────────────
+    function setBadge(label, bg, color) {
+        const el = document.getElementById('mapping-status-badge');
+        el.textContent = label; el.style.background = bg; el.style.color = color;
+    }
+    function setPill(n, state) {
+        const el = document.getElementById(`pill${n}`);
+        el.classList.remove('active','done');
+        if (state) el.classList.add(state);
+    }
+
+    // ── Examples ──────────────────────────────────────────────────────────────
+    function buildExCardHtml(seq, saved) {
+        const savedBadge = saved
+            ? `<span id="saved-badge-${seq}" style="font-size:.77rem;color:#166534;font-weight:600;margin-right:.25rem;">✓ Sauvegardée</span>`
+            : `<span id="saved-badge-${seq}" style="display:none;font-size:.77rem;color:#166534;font-weight:600;margin-right:.25rem;"></span>`;
+        return `
+            <div class="ex-header">
+                <strong style="color:#374151;font-size:.9rem;">Paire ${seq}</strong>
+                ${savedBadge}
+                <button class="btn btn-secondary" style="font-size:.78rem;padding:.18rem .5rem;"
+                        onclick="removeExample(${seq})">✕</button>
+            </div>
+            <div class="ex-body">
+                <div class="ex-panel src-panel">
+                    <h3>Sources</h3>
+                    <div id="src-slots-${seq}"></div>
+                    <button class="btn-add-src" onclick="addSource(${seq})">+ Source</button>
+                </div>
+                <div class="ex-panel">
+                    <h3>Résultat</h3>
+                    ${makeDZResult(seq)}
+                </div>
+            </div>`;
+    }
+
+    function addExample() {
+        _exSeq++;
+        const seq = _exSeq;
+        _texts[seq] = { sources: [], result: null, dbId: null, sourceFileNames: [], resultFileName: null, expectedJson: null };
+        document.getElementById('examples-empty').style.display = 'none';
+
+        const card = document.createElement('div');
+        card.className = 'ex-card'; card.id = `ex-${seq}`;
+        card.innerHTML = buildExCardHtml(seq, false);
+        document.getElementById('examples-container').appendChild(card);
+        addSource(seq);  // add first source slot after card is in DOM
+    }
+
+    function addSource(seq) {
+        const srcIdx = _texts[seq].sources.length;
+        _texts[seq].sources.push(null);
+
+        const slotDiv = document.createElement('div');
+        slotDiv.className = 'src-slot';
+        slotDiv.id = `src-slot-${seq}-${srcIdx}`;
+        slotDiv.innerHTML = makeDZSrc(seq, srcIdx);
+        document.getElementById(`src-slots-${seq}`).appendChild(slotDiv);
+    }
+
+    function makeDZSrc(seq, srcIdx) {
+        const hint = srcIdx === 0 ? "Document source" : `Source supplémentaire ${srcIdx + 1}`;
+        const id = `${seq}-s${srcIdx}`;
+        return `
+            <div class="drop-zone" id="dz-${id}"
+                 onclick="document.getElementById('fi-${id}').click()"
+                 ondragover="event.preventDefault();document.getElementById('dz-${id}').classList.add('drag-over')"
+                 ondragleave="document.getElementById('dz-${id}').classList.remove('drag-over')"
+                 ondrop="dzDropSrc(event,${seq},${srcIdx})">
+                <input type="file" id="fi-${id}"
+                       accept=".pdf,.txt,.docx,.csv,.json"
+                       onchange="onFileChosenSrc(${seq},${srcIdx})"/>
+                <div class="dz-icon" id="icon-${id}">📄</div>
+                <p>${hint}<br><span style="font-size:.73rem;color:#9ca3af;">PDF · DOCX · TXT · CSV</span></p>
+            </div>
+            <div id="done-${id}" class="file-done" style="display:none;"></div>
+            <div id="prev-${id}" class="text-preview" style="display:none;"></div>`;
+    }
+
+    function makeDZResult(seq) {
+        const id = `${seq}-result`;
+        return `
+            <div class="drop-zone" id="dz-${id}"
+                 onclick="document.getElementById('fi-${id}').click()"
+                 ondragover="event.preventDefault();document.getElementById('dz-${id}').classList.add('drag-over')"
+                 ondragleave="document.getElementById('dz-${id}').classList.remove('drag-over')"
+                 ondrop="dzDropResult(event,${seq})">
+                <input type="file" id="fi-${id}"
+                       accept=".pdf,.txt,.docx,.csv,.json"
+                       onchange="onFileChosenResult(${seq})"/>
+                <div class="dz-icon" id="icon-${id}">📄</div>
+                <p>Document de sortie rempli<br><span style="font-size:.73rem;color:#9ca3af;">PDF · DOCX · TXT · CSV</span></p>
+            </div>
+            <div id="done-${id}" class="file-done" style="display:none;"></div>
+            <div id="prev-${id}" class="text-preview" style="display:none;"></div>`;
+    }
+
+    function removeExample(seq) {
+        const dbId = _texts[seq]?.dbId;
+        if (dbId) fetch(`/api/v1/examples/${dbId}`, { method: 'DELETE' }).catch(() => {});
+        const el = document.getElementById(`ex-${seq}`);
+        if (el) el.remove();
+        delete _texts[seq];
+        if (!document.querySelector('.ex-card'))
+            document.getElementById('examples-empty').style.display = '';
+        updateGenerateBtn();
+    }
+
+    // ── File upload ───────────────────────────────────────────────────────────
+    function dzDropSrc(e, seq, srcIdx) {
+        e.preventDefault();
+        document.getElementById(`dz-${seq}-s${srcIdx}`).classList.remove('drag-over');
+        if (e.dataTransfer.files.length) uploadFileSrc(seq, srcIdx, e.dataTransfer.files[0]);
+    }
+    function onFileChosenSrc(seq, srcIdx) {
+        const fi = document.getElementById(`fi-${seq}-s${srcIdx}`);
+        if (fi.files.length) uploadFileSrc(seq, srcIdx, fi.files[0]);
+    }
+    function dzDropResult(e, seq) {
+        e.preventDefault();
+        document.getElementById(`dz-${seq}-result`).classList.remove('drag-over');
+        if (e.dataTransfer.files.length) uploadFileResult(seq, e.dataTransfer.files[0]);
+    }
+    function onFileChosenResult(seq) {
+        const fi = document.getElementById(`fi-${seq}-result`);
+        if (fi.files.length) uploadFileResult(seq, fi.files[0]);
+    }
+
+    async function uploadFileSrc(seq, srcIdx, file) {
+        const id = `${seq}-s${srcIdx}`;
+        _texts[seq].sources[srcIdx] = null;
+        await _uploadFile(id, file, text => {
+            _texts[seq].sources[srcIdx] = text;
+            if (!_texts[seq].sourceFileNames) _texts[seq].sourceFileNames = [];
+            _texts[seq].sourceFileNames[srcIdx] = file.name;
+        });
+        persistPair(seq);
+    }
+    async function uploadFileResult(seq, file) {
+        const id = `${seq}-result`;
+        _texts[seq].result = null;
+        await _uploadFile(id, file, text => {
+            _texts[seq].result = text;
+            _texts[seq].resultFileName = file.name;
+            _texts[seq].expectedJson = parseExpectedFromResultText(text, file.name);
+        });
+        persistPair(seq);
+    }
+
+    function parseExpectedFromResultText(text, fileName) {
+        if (!text) return null;
+        const name = (fileName || '').toLowerCase();
+        // JSON file
+        if (name.endsWith('.json')) {
+            try { const o = JSON.parse(text); if (o && typeof o === 'object') return o; } catch {}
+        }
+        // CSV: first row = headers, second row = values
+        if (name.endsWith('.csv') || text.includes(',')) {
+            const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+            if (lines.length >= 2) {
+                const headers = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, ''));
+                const values  = lines[1].split(',').map(v => v.trim().replace(/^"|"$/g, ''));
+                if (headers.length === values.length) {
+                    const o = {};
+                    headers.forEach((h, i) => { if (h) o[h] = values[i]; });
+                    return o;
+                }
+            }
+        }
+        // key: value  format (one per line)
+        const o = {};
+        for (const line of text.split('\n')) {
+            const m = line.match(/^([^\s:][^:]*?)\s*:\s*(.+)$/);
+            if (m) o[m[1].trim()] = m[2].trim();
+        }
+        return Object.keys(o).length ? o : null;
+    }
+
+    async function _uploadFile(id, file, onSuccess) {
+        const doneEl = document.getElementById(`done-${id}`);
+        const prevEl = document.getElementById(`prev-${id}`);
+        const iconEl = document.getElementById(`icon-${id}`);
+        iconEl.textContent = '⏳';
+        doneEl.style.display = 'none';
+        prevEl.style.display = 'none';
+
+        const fd = new FormData();
+        fd.append('file', file);
+        try {
+            const resp = await fetch('/api/v1/extract-text', { method:'POST', body:fd });
+            const data = await resp.json().catch(() => ({}));
+            if (resp.ok) {
+                onSuccess(data.text);
+                iconEl.textContent = '✅';
+                doneEl.innerHTML = `<span style="color:#166534;">✓</span>
+                    <span style="font-weight:600;color:#374151;">${esc(file.name)}</span>
+                    <span style="color:#9ca3af;">(${data.charCount} car.)</span>`;
+                doneEl.style.display = 'flex';
+                prevEl.textContent = data.preview;
+                prevEl.style.display = '';
+            } else {
+                iconEl.textContent = '❌';
+                doneEl.innerHTML = `<span style="color:#991b1b;">✗ ${esc(data.error||'Erreur')}</span>`;
+                doneEl.style.display = 'flex';
+            }
+        } catch (err) {
+            iconEl.textContent = '❌';
+            doneEl.innerHTML = `<span style="color:#991b1b;">Erreur réseau</span>`;
+            doneEl.style.display = 'flex';
+        }
+        updateGenerateBtn();
+    }
+
+    // ── Generate button state ─────────────────────────────────────────────────
+    function updateGenerateBtn() {
+        // Enable only when at least one pair has been persisted to DB
+        const hasPersistedPair = Object.values(_texts).some(t => t.dbId);
+        const btn  = document.getElementById('btn-generate');
+        const hint = document.getElementById('generate-hint');
+        btn.disabled = !hasPersistedPair;
+        if (hint) hint.style.display = hasPersistedPair ? 'none' : 'block';
+    }
+
+    // ── Generate ──────────────────────────────────────────────────────────────
+    async function generateMapping() {
+        const persistedCount = Object.values(_texts).filter(t => t.dbId).length;
+        if (!persistedCount) {
+            document.getElementById('generate-status').innerHTML =
+                `<p style="color:#991b1b;font-size:.88rem;">
+                    Ajoutez au moins une paire avec les deux fichiers uploadés.</p>`;
+            return;
+        }
+        const btn      = document.getElementById('btn-generate');
+        const statusEl = document.getElementById('generate-status');
+        btn.disabled = true;
+        btn.textContent = `⏳ Génération en cours… (${persistedCount} paire${persistedCount>1?'s':''})`;
+        statusEl.innerHTML =
+            `<p style="color:#374151;font-size:.88rem;">
+                Déduction des correspondances et génération des règles en cours…</p>`;
+
+        try {
+            const resp = await fetch(
+                `/api/v1/transformations/${T_ID}/generate-mapping-from-docs`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({})
+            });
+            const text = await resp.text();
+            let data = {};
+            try { if (text) data = JSON.parse(text); } catch {}
+
+            if (resp.ok) {
+                const fields  = extractFieldNames(data.definition || '');
+                const failing = data.failingFields || [];
+                let debugByField = {};
+                try {
+                    const debugPairs = JSON.parse(data.extractionDebug || '[]');
+                    if (debugPairs.length) {
+                        for (const pair of debugPairs[0].fields || []) {
+                            debugByField[pair.name] = pair;
+                        }
+                    }
+                } catch {}
+                const cand = {
+                    id: data.id, fields,
+                    rules: extractFieldRules(data.definition || ''),
+                    failingFields: failing,
+                    rounds: data.correctionRounds || 0,
+                    state: data.state,
+                    generator: data.generator || null,
+                    debugByField,
+                    ts: new Date().toISOString()
+                };
+                addCandidate(cand);
+                selectCandidate(cand.id);
+                statusEl.innerHTML =
+                    `<p style="color:#166534;font-size:.88rem;">
+                        ✓ Candidat #${_candidates.length} généré — ${fields.length} champ(s) déduits.</p>`;
+                setPill(1,'done'); setPill(2,'done'); setPill(3,'active');
+            } else {
+                statusEl.innerHTML =
+                    `<p style="color:#991b1b;">Erreur : ${esc(data.error||resp.status)}</p>`;
+            }
+        } catch (err) {
+            statusEl.innerHTML =
+                `<p style="color:#991b1b;">Erreur réseau : ${esc(err.message)}</p>`;
+        } finally {
+            btn.disabled = false;
+            btn.textContent = '✦ Générer un candidat';
+        }
+    }
+
+    // ── Candidates ────────────────────────────────────────────────────────────
+    function addCandidate(cand) {
+        // Assign a stable sequence number at insertion time so sorting doesn't renumber cards
+        if (cand.seqNo == null) cand.seqNo = _candidates.length + 1;
+        _candidates.push(cand);
+        renderCandidates();
+        document.getElementById('candidates-hint').textContent =
+            `${_candidates.length} candidat${_candidates.length>1?'s':''} — sélectionnez le plus propre.`;
+    }
+
+    function selectCandidate(id) {
+        const cand = _candidates.find(c => c.id === id);
+        if (!cand) return;
+        _selectedId = id;
+        renderCandidates();
+
+        // Update badge and validate button
+        const btn = document.getElementById('btn-validate');
+        if (cand.state === 'VALIDATED') {
+            setBadge('✓ Prêt', '#dcfce7', '#166534');
+            btn.disabled = true;
+            btn.textContent = '✓ Déjà validé';
+            btn.style.opacity = '1';
+            btn.style.pointerEvents = '';
+        } else {
+            const good = cand.failingFields.length === 0 && cand.fields.length > 0;
+            setBadge(good ? 'Prêt à valider' : '⚠ Champs manquants',
+                     good ? '#fef9c3' : '#fee2e2',
+                     good ? '#854d0e' : '#991b1b');
+            // D-6: gate Valider — only enabled when no failing fields and at least 1 field
+            btn.disabled = !good;
+            btn.textContent = good ? '✓ Valider le candidat sélectionné' : '⚠ Corrigez les champs avant de valider';
+            btn.style.opacity = good ? '1' : '0.5';
+            btn.style.cursor = good ? '' : 'not-allowed';
+        }
+    }
+
+    function renderCandidates() {
+        const container = document.getElementById('candidates-list');
+        if (!_candidates.length) {
+            container.innerHTML = '';
+            return;
+        }
+
+        // Sort: validated first, then by quality desc
+        const sorted = [..._candidates].sort((a, b) => {
+            if (a.state === 'VALIDATED' && b.state !== 'VALIDATED') return -1;
+            if (b.state === 'VALIDATED' && a.state !== 'VALIDATED') return  1;
+            return qualityScore(b) - qualityScore(a);
+        });
+
+        container.innerHTML = sorted.map((c, idx) => {
+            const isSelected  = c.id === _selectedId;
+            const isValidated = c.state === 'VALIDATED';
+            const score       = qualityScore(c);
+            const maxScore    = Math.max(..._candidates.map(qualityScore), 1);
+            const pct         = Math.max(0, Math.round((score / maxScore) * 100));
+
+            const chips = [
+                ...c.fields.filter(f => !c.failingFields.includes(f))
+                    .map(f => `<span class="field-chip chip-ok">${esc(f)}</span>`),
+                ...c.failingFields
+                    .map(f => `<span class="field-chip chip-bad">✗ ${esc(f)}</span>`)
+            ].join('');
+
+            const isStale = c.state === 'STALE';
+            const stateBadge = isValidated
+                ? `<span style="background:#dcfce7;color:#166534;font-size:.78rem;
+                    padding:.15rem .6rem;border-radius:999px;font-weight:600;">✓ Validé</span>`
+                : isStale
+                    ? `<span style="background:#fef3c7;color:#92400e;font-size:.78rem;
+                        padding:.15rem .6rem;border-radius:999px;font-weight:600;">
+                        ⚠ Obsolète${c.failingFields.length ? ' — '+c.failingFields.length+' champ(s) ✗' : ''}</span>`
+                : c.failingFields.length
+                    ? `<span style="background:#fee2e2;color:#991b1b;font-size:.78rem;
+                        padding:.15rem .6rem;border-radius:999px;font-weight:600;">
+                        ⚠ ${c.failingFields.length} champ(s) manquant(s)</span>`
+                    : `<span style="background:#fef9c3;color:#854d0e;font-size:.78rem;
+                        padding:.15rem .6rem;border-radius:999px;font-weight:600;">Brouillon</span>`;
+
+            const roundsLabel = c.rounds > 0
+                ? `<span style="color:#9ca3af;font-size:.8rem;">${c.rounds} correction${c.rounds>1?'s':''}</span>`
+                : '';
+            const genText = c.generator === 'claude' ? 'Claude (API)'
+                           : c.generator === 'inconnu' || !c.generator ? 'manuel'
+                           : c.generator;
+            const generatorLabel = `<span style="color:#9ca3af;font-size:.78rem;">Généré par : ${esc(genText)}</span>`;
+
+            return `<div class="cand-card ${isSelected?'selected':''} ${isValidated?'validated':''}"
+                         onclick="${isValidated?'':('selectCandidate('+c.id+')')}">
+                <div class="cand-radio"></div>
+                <div>
+                    <div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin-bottom:.3rem;">
+                        <strong style="color:#374151;font-size:.92rem;">
+                            Candidat ${c.seqNo}
+                        </strong>
+                        ${stateBadge}
+                        ${roundsLabel}
+                        ${generatorLabel}
+                        <span style="color:#9ca3af;font-size:.8rem;">${c.fields.length} champ(s)</span>
+                    </div>
+                    <div class="cand-fields">${chips||'<span style="color:#9ca3af;font-size:.8rem;">aucun champ détecté</span>'}</div>
+                    ${c.fields.length ? `<details style="margin-top:.5rem;">
+                        <summary style="font-size:.78rem;color:#6b7280;cursor:pointer;user-select:none;">
+                            Détails des champs
+                        </summary>
+                        <table style="font-size:.8rem;margin-top:.4rem;border-collapse:collapse;width:100%;">
+                            <thead><tr>
+                                <th style="text-align:left;padding:.2rem .5rem;color:#6b7280;font-weight:600;border-bottom:1px solid #e5e7eb;">Champ</th>
+                                <th style="text-align:left;padding:.2rem .5rem;color:#6b7280;font-weight:600;border-bottom:1px solid #e5e7eb;">Ancre</th>
+                                <th style="text-align:left;padding:.2rem .5rem;color:#6b7280;font-weight:600;border-bottom:1px solid #e5e7eb;">Extrait</th>
+                                <th style="text-align:left;padding:.2rem .5rem;color:#6b7280;font-weight:600;border-bottom:1px solid #e5e7eb;">Attendu</th>
+                                <th style="text-align:center;padding:.2rem .5rem;color:#6b7280;font-weight:600;border-bottom:1px solid #e5e7eb;">✓/✗</th>
+                            </tr></thead>
+                            <tbody>${(c.rules && c.rules.length ? c.rules : c.fields.map(f => ({name:f,anchor:'',position:'SAME_LINE'}))).map(r => {
+                                const dbg = c.debugByField && c.debugByField[r.name];
+                                const passed = !c.failingFields.includes(r.name);
+                                const extracted = dbg ? (dbg.extracted != null ? dbg.extracted : '—') : '—';
+                                const expected  = dbg ? (dbg.expected  != null ? String(dbg.expected) : '—') : '—';
+                                const reason    = dbg && dbg.reason ? dbg.reason : '';
+                                return `<tr>
+                                <td style="padding:.2rem .5rem;border-bottom:1px solid #f3f4f6;font-weight:500;">${esc(r.name)}</td>
+                                <td style="padding:.2rem .5rem;border-bottom:1px solid #f3f4f6;font-family:monospace;font-size:.75rem;color:#6b7280;">${esc(r.anchor || '—')}</td>
+                                <td style="padding:.2rem .5rem;border-bottom:1px solid #f3f4f6;font-family:monospace;font-size:.75rem;${passed?'color:#166534':'color:#991b1b'};">${esc(extracted)}</td>
+                                <td style="padding:.2rem .5rem;border-bottom:1px solid #f3f4f6;font-family:monospace;font-size:.75rem;color:#374151;">${esc(expected)}</td>
+                                <td style="text-align:center;padding:.2rem .5rem;border-bottom:1px solid #f3f4f6;" title="${esc(reason)}">
+                                    ${passed
+                                        ? '<span style="color:#166534;font-weight:700;">✓</span>'
+                                        : `<span style="color:#991b1b;font-weight:700;" title="${esc(reason)}">✗</span>`}
+                                </td>
+                            </tr>`;}).join('')}</tbody>
+                        </table>
+                    </details>` : ''}
+                    <div class="quality-bar" style="margin-top:.5rem;width:140px;">
+                        <div class="quality-fill" style="width:${pct}%;
+                            background:${pct>66?'#166534':pct>33?'#854d0e':'#991b1b'};"></div>
+                    </div>
+                </div>
+                <div style="text-align:right;font-size:.78rem;color:#9ca3af;white-space:nowrap;">
+                    Score : ${score}/${c.fields.length}
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    function qualityScore(c) {
+        return Math.max(0, c.fields.length - c.failingFields.length);
+    }
+
+    // ── Validate selected ─────────────────────────────────────────────────────
+    async function validateSelected() {
+        if (!_selectedId) return;
+        const cand = _candidates.find(c => c.id === _selectedId);
+        if (!cand) return;
+
+        const btn      = document.getElementById('btn-validate');
+        const statusEl = document.getElementById('validate-status');
+        // find or create a status area
+        btn.disabled = true;
+        btn.textContent = '⏳ Validation…';
+
+        try {
+            if (cand.state === 'DRAFT') {
+                const r = await fetch(`/api/v1/mappings/${_selectedId}/submit`, { method:'POST' });
+                if (!r.ok) { const d=await r.json().catch(()=>({})); throw new Error(d.error||'Erreur soumission'); }
+                cand.state = 'READY_FOR_VALIDATION';
+            }
+            const r2   = await fetch(`/api/v1/mappings/${_selectedId}/validate`, { method:'POST' });
+            const data = await r2.json().catch(() => ({}));
+            if (r2.ok) {
+                cand.state = 'VALIDATED';
+                renderCandidates();
+                setBadge('✓ Prêt', '#dcfce7', '#166534');
+                setPill(1,'done'); setPill(2,'done'); setPill(3,'done');
+                btn.textContent = '✓ Validé';
+                // show inline success
+                let statusDiv = document.getElementById('validate-inline-status');
+                if (!statusDiv) {
+                    statusDiv = document.createElement('div');
+                    statusDiv.id = 'validate-inline-status';
+                    document.getElementById('step3-card').appendChild(statusDiv);
+                }
+                statusDiv.innerHTML =
+                    `<p style="color:#166534;font-weight:600;margin-top:.75rem;">
+                        ✓ Transformation activée — ce candidat est maintenant le mapping de référence.
+                        <a href="/ui/projects/${P_ID}?tab=documents"
+                           style="color:#1a56db;margin-left:.5rem;">
+                            Traiter des documents →</a></p>`;
+            } else {
+                throw new Error(data.error || 'Erreur validation');
+            }
+        } catch (err) {
+            btn.disabled = false;
+            btn.textContent = '✓ Valider le candidat sélectionné';
+            let statusDiv = document.getElementById('validate-inline-status');
+            if (!statusDiv) {
+                statusDiv = document.createElement('div');
+                statusDiv.id = 'validate-inline-status';
+                document.getElementById('step3-card').appendChild(statusDiv);
+            }
+            statusDiv.innerHTML = `<p style="color:#991b1b;margin-top:.5rem;">Erreur : ${esc(err.message)}</p>`;
+        }
+    }
+
+    // ── Utilities ─────────────────────────────────────────────────────────────
+    function extractFieldNames(yamlDef) {
+        const names = []; const re = /^\s*-?\s*name:\s*(.+)$/gm; let m;
+        while ((m = re.exec(yamlDef)) !== null) names.push(m[1].trim().replace(/^["']|["']$/g, ''));
+        return names;
+    }
+
+    // Returns [{name, anchor, position}] by parsing the YAML mapping definition
+    function extractFieldRules(yamlDef) {
+        const rules = [];
+        const lines = (yamlDef || '').split('\n');
+        let cur = null;
+        for (const line of lines) {
+            const nameM = line.match(/^\s*-?\s*name:\s*(.+)$/);
+            const anchorM = line.match(/^\s+anchor:\s*"?([^"\n]+?)"?\s*$/);
+            const posM = line.match(/^\s+position:\s*(.+)\s*$/);
+            if (nameM) {
+                if (cur) rules.push(cur);
+                cur = { name: nameM[1].trim().replace(/^['"]|['"]$/g, ''), anchor: '', position: 'SAME_LINE' };
+            } else if (anchorM && cur) {
+                cur.anchor = anchorM[1].trim();
+            } else if (posM && cur) {
+                cur.position = posM[1].trim();
+            }
+        }
+        if (cur) rules.push(cur);
+        return rules;
+    }
+
+    function esc(s) {
+        return String(s==null?'':s).replace(/[&<>"']/g,
+            c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    // ── AI call log ───────────────────────────────────────────────────────────
+    async function openCallLog(e) {
+        e.preventDefault();
+        const dlg = document.getElementById('call-log-dialog');
+        const content = document.getElementById('call-log-content');
+        content.innerHTML = '<p style="color:#6b7280;">Chargement…</p>';
+        dlg.showModal();
+        try {
+            const resp = await fetch('/api/v1/ai-calls?limit=10');
+            const calls = await resp.json();
+            if (!calls.length) {
+                content.innerHTML = '<p style="color:#6b7280;">Aucun appel enregistré.</p>';
+                return;
+            }
+            content.innerHTML = calls.map(c => `
+                <details style="margin-bottom:.75rem;border:1px solid #e5e7eb;border-radius:6px;overflow:hidden;">
+                    <summary style="padding:.5rem .75rem;cursor:pointer;background:#f9fafb;font-weight:600;">
+                        ${esc(c.purpose||'—')} · ${esc(c.model||'—')} ·
+                        <span style="color:#6b7280;font-weight:400;">${esc(c.calledAt||'')}</span>
+                        <span style="float:right;color:#9ca3af;font-weight:400;font-size:.8em;">
+                            ${c.promptTokens||0} in / ${c.outputTokens||0} out
+                        </span>
+                    </summary>
+                    <pre style="margin:0;padding:.75rem;overflow-x:auto;font-size:.8rem;background:#fff;white-space:pre-wrap;word-break:break-word;">${esc(c.payloadJson||'(aucun contenu)')}</pre>
+                </details>`).join('');
+        } catch {
+            content.innerHTML = '<p style="color:#991b1b;">Erreur lors du chargement.</p>';
+        }
+    }
+</script>
+</body>
+</html>

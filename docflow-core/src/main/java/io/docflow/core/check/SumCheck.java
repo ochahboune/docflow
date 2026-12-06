@@ -34,14 +34,13 @@ public class SumCheck implements Check {
         for (String field : addendFields) {
             FieldValue fv = extraction.get(field);
             if (fv == null || fv.value() == null) {
-                // Missing addend field — cannot evaluate — FAIL
                 return CheckResult.fail(id,
-                    String.format("field '%s' is missing, cannot evaluate sum", field));
+                    String.format("champ '%s' absent — impossible d'évaluer la somme", field));
             }
             BigDecimal v = ValueParser.parseNumber(fv.value());
             if (v == null) {
                 return CheckResult.fail(id,
-                    String.format("field '%s' value '%s' is not numeric", field, fv.value()));
+                    String.format("champ '%s' : valeur non numérique", field));
             }
             sum = sum.add(v);
         }
@@ -49,17 +48,17 @@ public class SumCheck implements Check {
         FieldValue totalFv = extraction.get(totalField);
         if (totalFv == null || totalFv.value() == null) {
             return CheckResult.fail(id,
-                String.format("field '%s' is missing, cannot evaluate sum", totalField));
+                String.format("champ '%s' absent — impossible d'évaluer la somme", totalField));
         }
         BigDecimal total = ValueParser.parseNumber(totalFv.value());
         if (total == null) {
             return CheckResult.fail(id,
-                String.format("field '%s' value '%s' is not numeric", totalField, totalFv.value()));
+                String.format("champ '%s' : valeur non numérique", totalField));
         }
 
         if (!ValueParser.approxEqual(sum, total)) {
             return CheckResult.fail(id,
-                String.format("%s=%s != %s=%s",
+                String.format("%s=%s ≠ %s=%s",
                     String.join("+", addendFields), sum.toPlainString(),
                     totalField, total.toPlainString()));
         }

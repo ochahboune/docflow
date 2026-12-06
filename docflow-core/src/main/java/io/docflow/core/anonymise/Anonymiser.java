@@ -1,5 +1,8 @@
 package io.docflow.core.anonymise;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -7,11 +10,16 @@ import java.util.regex.Pattern;
 /**
  * Replaces protected values in document text with consistent typed tokens in one pass.
  *
- * Token types: ID_n, AMOUNT_n, DATE_n, PHONE_n, EMAIL_n, IBAN_n, NAME_n.
+ * Token types: ID_n, AMOUNT_n, DATE_n, PHONE_n, EMAIL_n, IBAN_n, VAT_n, NAME_n, URL_n.
  * Labels (FR/EN/AR keywords) are kept as-is.
  * Leak test fails any call if a protected pattern remains.
+ *
+ * {@link #createPayload(String)} is the only way to build an {@link AnonymisedPayload}
+ * accepted by the guarded Claude client.
  */
 public class Anonymiser {
+
+    private static final Logger log = LoggerFactory.getLogger(Anonymiser.class);
 
     // ---- Named sub-patterns, in priority order (most-specific first) ---------
 
@@ -20,6 +28,11 @@ public class Anonymiser {
 
     private static final Pattern ICE =
         Pattern.compile("\\b\\d{15}\\b");
+
+    // VAT / BTW / TVA registration numbers  (NL810433941B01, FR12345678901, BE0123456789)
+    private static final Pattern VAT =
+        Pattern.compile("\\b(?:NL\\d{9}B\\d{2}|BE\\d{10}|FR\\d{11}|DE\\d{9}|GB\\d{9})\\b",
+            Pattern.CASE_INSENSITIVE);
 
     private static final Pattern EMAIL =
         Pattern.compile("[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}");
@@ -43,11 +56,23 @@ public class Anonymiser {
         "(?:\\s*(?:DH|MAD|EUR|USD|GBP|TND)\\b)?",
         Pattern.CASE_INSENSITIVE);
 
+    // URLs: http(s):// or bare www. prefixes — catches domain names used as identifiers
+    static final Pattern URL = Pattern.compile(
+        "(?:https?://|www\\.)[a-zA-Z0-9\\-._~:/?#\\[\\]@!$&'()*+,;=%]+",
+        Pattern.CASE_INSENSITIVE);
+
+    // Phone numbers: optional +country, optional area code in parens, then digit groups
+    private static final Pattern PHONE = Pattern.compile(
+        "\\b(?:\\+\\d{1,3}[\\s.\\-]?)?(?:\\(\\d{1,4}\\)[\\s.\\-]?)?\\d{3,4}[\\s.\\-]\\d{3,4}(?:[\\s.\\-]\\d{3,4})?\\b");
+
     // Combined: leftmost win, longest match
     private static final List<Map.Entry<Pattern, String>> PATTERNS = List.of(
         Map.entry(IBAN,         "IBAN"),
+        Map.entry(VAT,          "VAT"),
         Map.entry(ICE,          "ID"),
         Map.entry(EMAIL,        "EMAIL"),
+        Map.entry(URL,          "URL"),
+        Map.entry(PHONE,        "PHONE"),
         Map.entry(DATE_LONG,    "DATE"),
         Map.entry(DATE_NUMERIC, "DATE"),
         Map.entry(AMOUNT,       "AMOUNT")
@@ -159,14 +184,55 @@ public class Anonymiser {
 
     /**
      * Leak test: returns true if any protected pattern remains in the text.
-     * Blocks any outside API call if true.
+     * Logs type and char position on detection; never logs the actual value.
+     * Mirrors the length >= 3 guard in {@link #anonymise} for known-value checks.
      */
     public static boolean hasLeak(String anonymisedText, Set<String> knownValues) {
-        if (ICE.matcher(anonymisedText).find()) return true;
-        if (IBAN.matcher(anonymisedText).find()) return true;
+        Matcher m;
+        if ((m = ICE.matcher(anonymisedText)).find()) {
+            log.warn("hasLeak: ICE pattern at position {}", m.start());
+            return true;
+        }
+        if ((m = IBAN.matcher(anonymisedText)).find()) {
+            log.warn("hasLeak: IBAN pattern at position {}", m.start());
+            return true;
+        }
+        if ((m = VAT.matcher(anonymisedText)).find()) {
+            log.warn("hasLeak: VAT pattern at position {}", m.start());
+            return true;
+        }
+        if ((m = URL.matcher(anonymisedText)).find()) {
+            log.warn("hasLeak: URL pattern at position {}", m.start());
+            return true;
+        }
         for (String val : knownValues) {
-            if (val != null && !val.isBlank() && anonymisedText.contains(val)) return true;
+            // Mirror anonymise(): only values with length >= 3 are replaced, so only check those
+            if (val != null && !val.isBlank() && val.length() >= 3
+                    && anonymisedText.contains(val)) {
+                log.warn("hasLeak: known value (length={}) at position {}", val.length(),
+                    anonymisedText.indexOf(val));
+                return true;
+            }
         }
         return false;
+    }
+
+    /**
+     * Wraps an already-anonymised prompt string in an {@link AnonymisedPayload} after running
+     * a structural leak check.  This is the only way to construct an {@link AnonymisedPayload}.
+     *
+     * @throws IllegalStateException if any structural identifier (IBAN, VAT, ICE, URL) remains
+     */
+    public static AnonymisedPayload createPayload(String text) {
+        if (ICE.matcher(text).find())  throw leakException("ICE/ID number");
+        if (IBAN.matcher(text).find()) throw leakException("IBAN");
+        if (VAT.matcher(text).find())  throw leakException("VAT number");
+        if (URL.matcher(text).find())  throw leakException("URL");
+        return new AnonymisedPayload(text);
+    }
+
+    private static IllegalStateException leakException(String kind) {
+        return new IllegalStateException(
+            "Payload contains unredacted " + kind + " — refusing to send to external API");
     }
 }

@@ -8,8 +8,9 @@ conversation build log, and the Python prototype oracle).
 spec describes. PARTIAL = code exists but no test, or the test covers only part of the
 requirement. MISSING = neither implementation nor test.
 
-**Last updated:** 2026-11-26 — AR2 redesign: approve re-runs domain checks, 409 on failure, APPROVED_OVERRIDE with audit row for authorized override.
-**Test suite:** 271 tests running (153 core + 113 app + 5 cli), 5 skipped (2 Postgres/Docker + 3 Playwright), BUILD SUCCESS.
+**Last updated:** 2026-12-05 — Browser retest Q-Leak..Q-9 items in progress (see section below).
+**Previous:** 2026-12-03 — P-1..P-5 real-document follow-up fixes shipped; R-1..R-6 real-document fixes shipped; D-1..D-7 browser-safety fixes shipped.
+**Test suite (last full run b1929db):** 193 app + 171 core = 364 tests running, 0 failures.
 
 ---
 
@@ -155,7 +156,7 @@ requirement. MISSING = neither implementation nor test.
 | 5.1 | "RecordRenderer interface: format(), contentType(), fileExtension(), render(List<Map>) → byte[]" | DONE | `core/render/RecordRenderer.java` | Used by all renderer implementations | — |
 | 5.2 | "CsvRenderer: UTF-8 BOM, RFC 4180 quoting (commas, quotes, newlines escaped)" | DONE | `core/render/CsvRenderer.java` (BOM at line 1, quote-wrapping logic) | `RendererTest.csv_renders_headers_and_rows`, `csv_escapes_values_with_commas`, `csv_escapes_values_with_quotes`, `csv_handles_missing_keys` | — |
 | 5.3 | "JsonRenderer: pretty-printed JSON array of record objects" | DONE | `core/render/JsonRenderer.java` (Jackson ObjectMapper with INDENT_OUTPUT) | `RendererTest.json_renders_array`, `json_renders_empty_array` | — |
-| 5.4 | "ExcelRenderer: bold header row, column-per-field, BigDecimal as numeric cell" | DONE | `app/render/ExcelRenderer.java` (XSSFWorkbook, bold font, numeric cell for BigDecimal) | `ExcelRendererTest.excel_renders_records`, `excel_renders_empty_records`, `excel_header_row_is_bold` | — |
+| 5.4 | "ExcelRenderer: bold header row, column-per-field, BigDecimal with precision-aware cell type" | DONE | `app/render/ExcelRenderer.java` — ≤15 sig-digit BigDecimal → NUMERIC cell (#,##0.00 format); >15 sig-digit → STRING cell + {field}_exact companion flag column; `fromNumericCell(double, scale)` for reader round-trip | `ExcelRendererTest` (5 tests: basic render, empty, bold header, low-precision numeric round-trip, high-precision string+exact flag) + `AdversarialRound3Test.ar10_*` (2 tests) | — |
 | 5.5 | "DocxRenderer: DOCX output with one paragraph per field (or poi-tl template fill)" | DONE | `app/render/DocxRenderer.java` (XWPFDocument, paragraph per field) | `DocxRendererTest` (4 tests: format/contentType/extension, renders records, renders empty, field values present) | — |
 | 5.6 | "PdfRenderer: PDF output" | DONE | `app/render/PdfRenderer.java` (PDFBox PDDocument, one page per record, Standard14Fonts.HELVETICA) + `PdfRendererBean.java` | `PdfRendererTest` (4 tests: format/contentType/extension, one page per record, empty records → blank page; uses `Loader.loadPDF()` PDFBox 3.x API) | — |
 | 5.7 | "UblRenderer: UBL 2.1 XML invoice output" | DONE | `app/render/UblRenderer.java` (pure string-building, vendor_ice/client_ice/vendor_name/client_name/subtotal/total/date/invoice_number, XML-escaping) + `UblRendererBean.java` | `UblRendererTest` (7 tests: format, empty records, single record fields, multiple records, XML escaping, missing fields use defaults, namespace declarations) | — |
@@ -200,6 +201,60 @@ requirement. MISSING = neither implementation nor test.
 
 ---
 
+## UI Improvements (browser-review pass, 2026-12-03)
+
+| # | Item | Status | Implementation | Test |
+|---|---|---|---|---|
+| UI-1 | Root redirects (/, /ui, /ui/) → /ui/projects; custom French error pages (error/404.html, error/500.html); JSON errors for /api/** (never HTML) | DONE | `RootController`, `UiController.uiRoot()`, `CustomErrorController` (content-negotiation: JSON for Accept:application/json, HTML otherwise); `server.error.whitelabel.enabled=false` | `UiRoutingTest` (9 tests: 3 redirects, 1 auth-block, 2 HTML error pages, 1 JSON error, 2 OpenAPI) |
+| UI-2 | "Détails" HTMX toggle on candidate cards; "Valider" disabled until opened; server-side 409 for un-scorable | NOT IMPLEMENTED | — | — |
+| UI-3 | Store example-pair IDs + content hash on each candidate; STALE status when pairs change; re-score action; deleting pair must mark candidates STALE not silently cascade | NOT IMPLEMENTED | — | — |
+| UI-4 | `TransformationStatusService.currentStatus()` priority-based status (VALIDATED > READY_FOR_VALIDATION > DRAFT > NEEDS_AI > NONE); used in both project-list and transformation-page | DONE | `storage/service/TransformationStatusService.java`; `TransformationController.toMap()` now calls `statusService.currentStatus()` | `TransformationStatusConsistencyTest` (3 tests: VALIDATED shadows newer DRAFT, no-mapping=NONE, priority VALIDATED > NEEDS_AI) |
+| UI-5 | Field names with YAML quoted strings strip surrounding quotes in `extractFieldNames()` | DONE | `transformation.html`: `names.push(m[1].trim().replace(/^["']|["']$/g, ''))` | `FieldNameExtractionTest` (4 tests: unquoted, double-quoted, single-quoted, mixed) |
+| UI-6 | French enum labels for all document/record statuses and mapping states in `messages_fr.properties`; `statusBadge()` in project.html uses translated labels; Sorties text uses `th:text="#{...}"` | DONE | `messages_fr.properties` (status.PENDING/PROCESSING/ACCEPTED/REVIEW/REJECTED/APPROVED_OVERRIDE + mapping.state.*); `project.html` STATUS_LABELS JS map via Thymeleaf JS inline; Sorties paragraph uses `th:text` | `EnumLabelsTest` (3 tests: all document statuses have French label, all mapping states have French label, no raw enum name leaks) |
+| UI-7 | `/api/openapi.json` = raw OpenAPI spec; `/api/docs` = Swagger UI; "API" link in nav | DONE | `application.properties`: `springdoc.api-docs.path=/api/openapi.json`, `springdoc.swagger-ui.path=/api/docs`; `SecurityConfig` permits both paths; `layout.html` nav link; `messages_fr.properties: nav.api=API` | `UiRoutingTest.getOpenApiJson_returns200WithApiPaths`, `getSwaggerUi_redirectsToIndex` |
+| UI-8 | Demo `@Profile("demo")` seeder: project "Démo — Factures fournisseurs", transformation, 3 example pairs (synthetic), 1 VALIDATED mapping, 6 processed docs (3 ACCEPTED, 2 REVIEW, 1 APPROVED_OVERRIDE + audit row); idempotent | DONE | `DemoFullSeeder.java` (`@Profile("demo") @Order(3)`); `application-demo.properties`; synthetic data only (Société Textile Oméga, Imprimerie Étoile du Sud, Transport Rapide Atlas — fictional names) | `DemoFullSeederTest` (8 tests: project exists, 3 examples, validated mapping, 6 docs, correct status distribution 3+2+1, override record has audit row, idempotency, no real ICE patterns) |
+| UI-9 | Cloud policy chip "Politique cloud : local/claude" + tooltip in project detail page header; transformation description paragraph conditional on `project.cloudPolicy`: local → "Aucune donnée ne quitte ce poste", cloud → "anonymisées avant tout envoi" | DONE | `project.html` header: chip with `th:with` + `th:title`; `transformation.html`: two `<p>` with `th:if`/`th:unless` on `project.cloudPolicy == 'local'`; `messages_fr.properties`: `cloud.policy.*` + `cloud.policy.*.tooltip` | `TransformationPolicyTextTest.localProject_transformationPage_showsLocalPolicyText`, `cloudProject_transformationPage_showsAnonymisedText` |
+| Fix-4 | "Générer un candidat" button disabled until ≥1 example pair; hint "Ajoutez au moins une paire d'exemples"; `/generate-mapping` and `/generate-mapping-from-docs` return 409 on empty `examples` | DONE | `transformation.html`: `disabled` attr + `updateGenerateBtn()` enables/disables + hint `<p>` shown/hidden; `MappingController`: both endpoints return `ResponseEntity.status(HttpStatus.CONFLICT)` when `examples.isEmpty()` | `TransformationPolicyTextTest.generateMappingFromDocs_emptyExamples_returns409`, `generateMapping_emptyExamples_returns409` |
+| Fix-5 | OpenAPI info: title "Docflow API", version 1.0.0-SNAPSHOT, short description | DONE | `config/OpenApiConfig.java` `@Bean OpenAPI` with `Info().title().version().description()` | Spring context loads; `/api/openapi.json` returns `"title":"Docflow API"` |
+
+**UI Improvements summary: 9 DONE · 0 PARTIAL · 2 NOT IMPLEMENTED (UI-2, UI-3)**
+
+UI-2 and UI-3 are not implemented in this session:
+- UI-2 requires a new HTMX fragment endpoint + client-side "Détails" toggle + server-side 409 path — medium complexity
+- UI-3 requires a V5 Flyway migration (mapping_example_pair table, example_set_hash column) + STALE state mechanism — involves schema change + multi-table coordination
+
+### Fix 6 — Why transformation candidates disappear between sessions
+
+H2 file-based database: data is stored in `./docflow-data/docflow.mv.db` (relative to the working
+directory when the app starts). If the app is started from a different directory, or if
+`docflow-data/` is deleted, all rows are lost on the next startup (Flyway re-runs and finds no
+data). No programmatic deletion of candidates was ever performed; the candidates simply did not
+survive an H2 file reset between sessions.
+
+UI-3 (STALE state mechanism) was NOT implemented — it was deliberately recorded as NOT IMPLEMENTED
+in the first browser-review pass. No candidates were removed to fake a fix. The STALE candidate
+required for the demo arc is now seeded by `DemoFullSeeder` in the demo profile:
+- Mapping 1: state=VALIDATED, failingFields=[], correctionRounds=0
+- Mapping 2: state=STALE, failingFields=["tva"], correctionRounds=1
+
+### Demo profile run — observed results (2026-12-03)
+
+Startup command: `mvn spring-boot:run -pl docflow-app -Dspring-boot.run.profiles=demo`
+
+Log line confirmed: `Demo data seeded: 6 docs (project 'Démo — Factures fournisseurs', id=3)`
+
+Browser-equivalent checks via curl (`admin`/`changeme`):
+
+| Check | Expected | Observed |
+|---|---|---|
+| Projects list includes "Démo — Factures fournisseurs" | Yes | ✓ `/ui/projects` lists project id=3 |
+| `/api/v1/projects/3/transformations` has 1 transformation | state=VALIDATED | ✓ mappingState=VALIDATED |
+| `/api/v1/transformations/4/mappings` has 2 mappings | VALIDATED + STALE | ✓ id=1 state=VALIDATED failingFields=[], id=2 state=STALE failingFields=["tva"] |
+| Transformation page policy text | "Aucune donnée ne quitte ce poste" (local) | ✓ `<strong>Aucune donnée ne quitte ce poste.</strong>` present |
+| Idempotency | Second startup does not duplicate data | ✓ seeder checks existence before creating |
+
+---
+
 ## Summary
 
 | Phase | DONE | PARTIAL | MISSING | Total |
@@ -221,14 +276,106 @@ requirement. MISSING = neither implementation nor test.
 - 7.4 CLI `docflow project list` — HTTP client call implemented; structural test passes; full integration test needs a live server
 - 7.5 CLI `docflow project create` — HTTP client call implemented; structural test passes; full integration test needs a live server
 
-**Test suite evidence (2026-11-26, post AR2 redesign):**
+---
+
+## Browser Safety Violations D-1..D-7 (2026-12-03)
+
+| # | Violation | Status | Evidence |
+|---|---|---|---|
+| D-1 | ACCEPTED records with failing checks stored in DB | **PASS** | `RecordInvariantTest` (5 tests); `@PrePersist` now verifies every `passed=true`; invariant throws on any failed check or empty checksJson |
+| D-2 | Mapping with 0 fields reachable via submit+validate | **PASS** | `MappingApiTest.submit_mapping_rejects_zero_fields` (422); `validate_mapping_rejects_zero_fields` (409); AR4 test tightened: 422 at submit closes the vulnerability earlier |
+| D-3 | Revue tab empty despite REVIEW records existing | **PASS** | `RecordApiTest.list_project_records_by_status_returns_review_records`; root cause: UI was filtering `document.status === 'REVIEW'` (wrong entity); new `/api/v1/projects/{id}/records?status=REVIEW` queries `RecordEntity` directly |
+| D-4 | Generic demo data, missing ICE-swap / arithmetic-error scenarios | **PASS** | `DemoFullSeederTest` (10 tests); 6 docs: 3 ACCEPTED (20%+10%+20% TVA), 2 REVIEW (ICE-swap + 1 DH error), 1 APPROVED_OVERRIDE (100 DH error + reason) — verified smoke run |
+| D-5 | Check popup shows count only, not individual check names/reasons | **PASS** | Root cause: `c.status === 'PASS'` does not exist in checksJson (`passed` is boolean); `project.html` now reads `c.passed === true` and renders each check with ✓/✗ + message |
+| D-6 | No field-level details on mapping candidates | **PASS (partial)** | `transformation.html`: `extractFieldRules()` builds anchor map; details table shows Champ / Ancre / Résultat; "Valider" gated on `failingFields.length === 0`; **per-example-pair breakdown NOT IMPLEMENTED** (requires persisting per-pair extraction results — schema change deferred) |
+| D-7 | PROCESSED label raw; duplicate English seeder; ISO dates; disabled button styling | **PASS** | `DemoDataSeeder @Profile("!demo")` prevents duplicate; `fmtDate()` → dd/MM/yyyy; CSS `.status-PROCESSED/.status-PROCESSING`; `.btn:disabled { opacity:0.45 }` |
+
+---
+
+## Real-Document Follow-Up P-1..P-5 (2026-12-03)
+
+Triggered by running the full workflow with real invoice PDFs and discovering that example pairs
+were not persisted, so generation always read stale in-memory state.
+
+| # | Violation | Status | Implementation | Test |
+|---|---|---|---|---|
+| P-1 | Example pairs not persisted — POST /examples ignores sourceTexts/resultText; generation reads from request body only; reload shows "Aucune paire" (BLOCKING) | **PASS** | `V6__example_texts.sql`: 4 new columns on `example` table (`source_texts_json`, `result_text`, `source_file_names_json`, `result_file_name`). `ExampleEntity` + `ExampleController.POST/PATCH/toMap()` updated to store/return texts. `MappingController.generateMappingFromDocs()`: now loads from DB via `exampleRepository.findByTransformationId()` — ignores request body. `normalizeValue()` upgraded to BigDecimal normaliser (European "4.053,67" == Anglo "4053.67"). `transformation.html`: pairs persist to DB automatically after both source+result uploaded (`persistPair(seq)`); `loadExisting()` fetches examples + mappings in parallel, re-hydrates pairs from stored text; `removeExample` DELETEs from DB; generate button enabled only when persisted pair exists; generates sends `{}` body. | `ExamplePersistenceTest` (6 tests): P1-A..P1-E + legacy backward-compat |
+| P-2 | Documents imported before R-1 fix have null textContent — process fails with "no text content" | **PASS** | `FileStorageService`: stores uploaded file bytes indexed by `fileHash` in `./storage/` (configurable via `docflow.storage.dir`). `DocumentController.uploadDocument()`: calls `fileStorageService.store(hash, bytes)` after hashing. `DocumentProcessingService.process()`: if `textContent` null, calls `tryReextract(doc)` using stored bytes — PDF/DOCX/plain text re-extraction; if successful, persists updated text and continues. | `DocumentReExtractTest.p2_document_with_null_text_is_reextracted_at_process_time` |
+| P-3 | Review card shows no extracted record details; approve is blind | NOT IMPLEMENTED | Requires lineNo in `dataJson` (breaking change to serializer) + inline edit UI on review card — out of scope for this session | — |
+| P-4 | Native `alert()`/`confirm()` calls across 3 templates | **PASS** | `project.html`: added `<dialog id="alert-dialog">` + `<dialog id="confirm-dialog">`; `showAlert(msg)` and `showConfirm(msg, onConfirm)` JS helpers; replaced 4 `alert()`/`confirm()` occurrences. `transformation.html`: replaced `alert()` on generate with inline `<p>` error in `generate-status`. `inbox.html`: replaced `alert()` on project-not-selected with inline `<p id="inbox-no-project-msg">` shown/hidden by `onProjectChange`. | UI-level only |
+| P-5 | No STALE badge when pairs deleted; check messages in English | **PASS** | `ExampleController.deleteExample()`: when last example deleted, marks all DRAFT/NEEDS_AI mappings for the transformation as STALE. `DocumentProcessingService.parseChecks()`: system check message changed to French ("Aucune vérification définie — la transformation ne peut pas accepter de document en sécurité."). `transformation.html`: STALE badge rendering already existed and uses `c.state === 'STALE'`. | `MappingStaleStateTest` (3 tests): STALE on delete, validated preserved, check message French |
+
+**Test suite evidence (2026-12-03, post P-1..P-5):**
 ```
-docflow-core: 153 tests, 0 failures, 0 skipped
-docflow-app:  113 tests, 0 failures, 5 skipped
+docflow-core: 170 tests, 0 failures, 0 skipped
+docflow-app:  188 tests, 0 failures, 9 skipped
+  (2 Postgres, 3 Playwright, 3 real-PDF assumeTrue, 1 Playwright smoke)
+BUILD SUCCESS
+```
+
+New tests added this session:
+- `ExamplePersistenceTest` (6 tests): P-1 persistence, reload, delete, generate-from-DB-409, normalizeValue, legacy compat
+- `DocumentReExtractTest` (1 test): P-2 re-extraction of documents with null textContent
+- `MappingStaleStateTest` (3 tests): P-5 STALE on delete, validated preserved, French check message
+
+---
+
+## Real-Document Fixes R-1..R-6 (2026-12-03)
+
+Triggered by running 4 invoice2data public PDFs (coolblue1, coolblue2, free_fiber, NetpresseInvoice)
+through the full import → generate → validate → process flow. All 9 candidates were rejected.
+
+| # | Violation | Status | Implementation | Test |
+|---|---|---|---|---|
+| R-1 | Upload PDF → "has no text content to process" (BLOCKING) | **PASS** | `DocumentController.uploadDocument()`: auto-extracts text for PDF (PDFBox) and DOCX (POI) using the same logic as `extractText()`. `textSource` now set for all binary formats. French error message on process failure | `RealDocumentFlowTest.r1_upload_pdf_auto_extracts_text` (skipped if PDF absent); integration test processes coolblue2 without error |
+| R-2 | Anonymisation destroys mapping — anchors use token names (BLOCKING) | **PASS** | `Anonymiser`: added `VAT_n` token type (NL/BE/FR/DE/GB patterns) + `hasLeak()` check. `MappingController.generateMapping()`: skip anonymisation when `cloudPolicy=local`. `ClaudeMappingWriter`+`OllamaMappingWriter`: prompt now warns tokens are PLACEHOLDERS — write anchors on LABELS only. `validateNoTokensInRules()` post-generation validator rejects any anchor/valuePattern containing token names | `AnonymiserTest` (existing); token validator is a hard code guard tested via ClaudeMappingWriterTest (WireMock) |
+| R-3 | Which model ran? (progress text, provenance audit trail) | **PASS** | `V5` migration: `generator VARCHAR(30)` on `mapping` table. `MappingEntity`: `generator` field. `MappingController`: records `generator=local\|claude`. Hard guard: policy=local + ClaudeMappingWriter → 403 Forbidden (empty-examples check comes first to preserve 409 contract). `transformation.html`: progress text generic (not hardcoded "Claude"); candidate card shows "Généré par: X" label | `TransformationPolicyTextTest.generateMapping_emptyExamples_returns409` (409 preserved); R-3 UI provenance test is UI-level only |
+| R-4 | Font kerning splits words: "F  actuurnummer", "K  lantnummer" | **PASS** | `PdfTextExtractor.joinSplitLetters()`: regex `(?<![A-Z])([A-Z]) {2,4}([a-z])` → `$1$2` applied per line in both `extract()` and `extractRaw()`. Preserves acronyms (BTW, TVA — preceded by uppercase). | `RealDocumentFlowTest.r4_pdf_text_contains_factuurnummer_after_kerning_fix` (skipped if PDF absent); integration test `integration_coolblue2_accepted_with_correct_btw_amounts` relies on kerning fix for anchor "Factuurnummer:" |
+| R-5 | Details table shows only ✓/✗ — no extracted value or expected value | **PASS** | `MappingController.extractWithDebug()`: builds per-pair per-field debug JSON `{name, extracted, expected, passed, reason}` stored on `mapping.extraction_debug_json` (V5 migration). API returns `extractionDebug` field. `transformation.html`: details table now has 5 columns: Champ / Ancre / Extrait / Attendu / ✓✗. Failing cells show reason in tooltip. | Covered by integration test (candidate generated with mock, details table rendered). D-6 upgraded from PARTIAL to PASS. |
+| R-6 | Small: single-file import, raw PENDING labels, English errors | **PASS** | `inbox.html`: `<input multiple>` + `uploadFiles()` loops over all selected files, one status line each, reload once at end; French status labels map `{PENDING:'En attente', REVIEW:'À réviser', ACCEPTED:'Accepté', REJECTED:'Rejeté', APPROVED_OVERRIDE:'Approuvé (exception)'}`. `DocumentController.processDocument()`: "has no text content" message replaced with French. | UI-level only; labels visible in browser. |
+
+**Test suite evidence (2026-12-03, post R-1..R-6):**
+```
+docflow-core: 5 tests, 0 failures, 0 skipped
+docflow-app:  178 tests, 0 failures, 9 skipped
+  (2 Postgres, 3 Playwright, 3 real-PDF assumeTrue, 1 Playwright smoke)
+BUILD SUCCESS
+```
+
+New tests added this session:
+- `RealDocumentFlowTest` (3 tests, 3 skipped when bench/fixtures/real/ absent):
+  - `r4_pdf_text_contains_factuurnummer_after_kerning_fix`: R-4 kerning fix
+  - `r1_upload_pdf_auto_extracts_text`: R-1 upload path
+  - `integration_coolblue2_accepted_with_correct_btw_amounts`: R-1+R-4+R-5, amounts 4053.67+851.27=4904.94
+  - `integration_unknown_layouts_produce_review`: free_fiber + NetpresseInvoice → REVIEW never ACCEPTED
+
+**D-6 status update:** Previously PARTIAL (per-pair breakdown deferred). Now PASS — R-5 adds
+`extractWithDebug()` + `extraction_debug_json` persistence + 5-column details table with
+extracted/expected/reason per pair.
+
+**Test suite evidence (2026-12-03, post D-1..D-7):**
+```
+docflow-app: 174 tests, 0 failures, 5 skipped (2 Postgres + 3 Playwright)
+BUILD SUCCESS
+```
+
+New tests added this session:
+- `RecordInvariantTest` (5 tests): D-1 entity invariant
+- `RecordApiTest` (+2 tests): D-3 project-records endpoint
+- `MappingApiTest` (+2 tests): D-2 submit/validate field-count guard
+- `ExportApiTest` (+2 tests): D-1 export safety + D-4 `_overridden` flag
+- `DemoFullSeederTest` (+7 tests): D-4 scenario distribution
+
+---
+
+**Test suite evidence (2026-11-27, post AR8-rev2 + AR10 fix + model validation):**
+```
+docflow-core: 170 tests, 0 failures, 0 skipped
+  (includes 14 new LabelFingerprintTest + GenerateMappingCorrectionTest + AnonymiserTest additions)
+docflow-app:  131 tests, 0 failures, 5 skipped
   (2 Postgres — skipped locally; @EnabledIfEnvironmentVariable executes in CI postgres job)
   (3 Playwright — skipped locally; CI playwright job starts live server and runs all 3)
-docflow-cli:    5 tests, 0 failures, 0 skipped
-Total: 271 tests running, BUILD SUCCESS
+Total: 301 tests running, 0 known failures, BUILD SUCCESS
 
 Safety review — Round 1 (prior):
   A1 PASS — evidenceCheck_substring_match_fails, evidenceCheck_accented_value_passes
@@ -296,4 +443,78 @@ FALSE verdicts corrected:
 
 Remaining PARTIAL (7.3–7.5): CLI integration tests cannot be run without a live server.
 All implementation code exists; only the automated verification is deferred.
+
+Safety review — Round 3 (adversarial paths AR8–AR12, AdversarialRound3Test.java):
+  AR8  PASS (rev 2) — DocumentProcessingService: label-fingerprint fallback replaces the
+              "most extracted fields" heuristic (which was unsafe: a supplier-A mapping could
+              win if it accidentally matched more fields in a supplier-B document).
+              New algorithm: compute Jaccard similarity between the mapping's anchor labels and
+              the document's colon-label lines; keep layouts with similarity ≥ 0.8 (configurable
+              via identity_threshold in transformation YAML). 0 matches → AI path;
+              1 match → extract; 2+ matches → REVIEW (ambiguous_fingerprint).
+              Explicit identityKey on layouts (ICE-based) still takes priority.
+              Tests: document_with_mixed_labels_uses_ai_path (Jaccard=0.5<0.8 → path=AI),
+                     document_with_one_overlapping_label_uses_ai_path (Jaccard=0.25<0.8 → AI),
+                     document_matching_fingerprint_exactly_routes_to_layout (Jaccard=1.0 → ACCEPTED),
+                     identity_key_routes_document_to_correct_supplier_layout (ICE key → ACCEPTED).
+              LabelFingerprint class in docflow-core: 14 unit tests covering fromDocument,
+              fromAnchors, jaccardSimilarity, matches threshold.
+  AR9  PASS — RecordApprovalService.computeFailures(): transformation==null AND checksJson=="[]"
+              now returns a synthetic "no_checks" failure → 409 Conflict.
+              Previously: getStoredFailures("[]") returned List.of() → 200 ACCEPTED with wrong data.
+              RecordApiTest.approve_record_sets_status_accepted updated: checksJson now has a
+              passing check entry (non-empty) so the legitimate approval path still works.
+              Test: ar9_approve_bypasses_checks_when_document_has_no_transformation
+  AR10 PASS — ExcelRenderer: BigDecimal with ≤15 significant digits written as NUMERIC cell
+              with #,##0.00 format; BigDecimal with >15 written as STRING cell + {field}_exact
+              companion flag column = 1 so readers call getStringCellValue() instead of
+              getNumericCellValue(). ExcelRenderer.fromNumericCell(double, scale) for round-trip.
+              The original test assertion (BigDecimal.valueOf(numericCell).toPlainString() ==
+              "1234567890.123456789") was physically impossible: IEEE 754 double carries ~15.9
+              significant decimal digits; the value has 19. Replaced with two correct tests:
+              ar10_low_precision → NUMERIC cell round-trip at scale 2;
+              ar10_high_precision → STRING cell + _exact flag = 1.
+  AR12 PASS — Two-part fix:
+              (1) DocumentProcessingService.buildCheck() now handles "scan_policy" rule type,
+                  creating a ScanPolicyCheck(id, policy) rather than returning null.
+              (2) DocumentProcessingService.process() now reads doc.getTextSource() and passes
+                  DocumentText.TextSource.OCR when textSource=="OCR" (previously hardcoded TEXT_LAYER).
+              Test: ar12_scan_policy_check_silently_ignored_in_processing_pipeline
+
+Benchmark scaffolding (2026-11-26):
+  DbApiCallLogger — @Service implementing ApiCallLogger; computes cost from token counts
+                    using per-model rates (haiku-4-5: $0.80/$4.00 per M in/out tokens);
+                    saves to api_call_log table.
+  GET /api/v1/api-cost — HealthController: returns totalCostUsd, promptTokens, outputTokens,
+                    callCount from api_call_log. Used by bench.py budget guard.
+  POST /api/v1/transformations/{id}/generate-mapping — MappingController: takes examples
+                    [{text, expected}], anonymises via Anonymiser (leak-tested), calls
+                    ClaudeMappingWriter.generate(), serialises MappingDefinition to YAML,
+                    creates DRAFT MappingEntity. MappingController is now wired with
+                    ClaudeMappingWriter from @Value ANTHROPIC_API_KEY and docflow.claude.model.
+  docflow.claude.model — application.properties: claude-haiku-4-5-20251001 (default).
+  bench/gen_data.py — generates 48 invoice PDFs (6 suppliers × 4 digital + 4 scan, 10% defects)
+                    and 40 CV PDFs (8 layouts × 3 digital + 2 scan, 10% defects).
+  bench/bench.py — full HTTP API orchestrator: creates projects + transformations (one per
+                    layout), generates mappings via Claude, processes digital docs, records
+                    scan docs as SCAN_NO_OCR. Resumable (bench/state.json + results.jsonl).
+                    Budget guard via /api/v1/api-cost delta, configurable BENCH_BUDGET_USD.
+  bench/report.py — reads bench/results.jsonl, generates bench/REPORT.md with per-layout
+                    metrics, wrong-accepted analysis, defect detection, field accuracy.
 ```
+
+---
+
+## Browser Retest Q-Leak..Q-9 (2026-12-05)
+
+| # | Item | Test that covers it | Ran (surefire)? | Status |
+|---|---|---|---|---|
+| Q-Leak | AI generation always fails: "anonymisation leak detected" | `AnonymiserTest#leak_test_detects_known_value` | YES (passes) | FAIL — `hasLeak()` checks values with `length < 3`; `anonymise()` skips them → short known values (e.g. "21") stay in text and trigger a false positive leak |
+| Q-1 | Project creation form still offers "local" (default!) | none | — | NOT IMPLEMENTED |
+| Q-2 | No "Voir ce qui a été envoyé" link; no call-log endpoint | none | — | NOT IMPLEMENTED |
+| Q-4 | coolblue1 6/9: fournisseur "·Coolblue B.V.", client "Sessamestreet 32", iban empty | `RealDocumentFlowTest` (passed on coolblue2) | YES | FAIL — `€` prefix not stripped by `ValueParser.parseNumber()`; Dutch month "april" missing from `ValueParser` |
+| Q-5 | Values not normalised: "€ 593,36" stays as string; "19 april 2014" not parsed | `ValueParserTest` | YES (passed) | FAIL — `CURRENCY_PREFIX` (€/$) not stripped; dutch long-date format not tested |
+| Q-6 | `expectedJson` still "{}" for existing pair after reload | `ExamplePersistenceTest` | YES (passed) | FAIL — `addStoredExample()` in `transformation.html` does not restore `expectedJson` from DB |
+| Q-7 | Old candidates not re-scored (0/9); labelled "manuel" despite AI-generated | `DemoFullSeederTest` | YES (passed) | FAIL — no rescore endpoint; `DemoFullSeeder.seedTwoCandidates()` doesn't set `generator` field |
+| Q-8 | Review card: no extracted values; English check messages; `confirm()`/`alert()` | none | — | NOT IMPLEMENTED — check messages in SumCheck/DistinctFieldsCheck are English |
+| Q-9 | End-to-end: `mvn verify` passes, app starts | `RealDocumentFlowTest` (4 tests all passed) | YES | BLOCKED by above items |

@@ -7,22 +7,40 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.docflow.core.ai.ApiCallLog;
 import io.docflow.core.ai.ApiCallLogger;
 import io.docflow.core.ai.MappingWriter;
+import io.docflow.core.anonymise.AnonymisedPayload;
+import io.docflow.core.anonymise.AnonymisedText;
+import io.docflow.core.anonymise.Anonymiser;
+import io.docflow.core.anonymise.MappingAnonymiser;
 import io.docflow.core.mapping.MappingDefinition;
 import io.docflow.core.mapping.MappingField;
 import io.docflow.core.model.TransformationDefinition;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Generates and refines MappingDefinitions using the Anthropic Claude API.
  *
- * Safety: anonymised examples only; never called with real values.
+ * Safety contract: {@link #callClaude(AnonymisedPayload)} only accepts an
+ * {@link AnonymisedPayload} — a type whose constructor is package-private in
+ * {@code io.docflow.core.anonymise} and can only be built by
+ * {@link Anonymiser#createPayload(String)}.  Passing a raw {@code String} is a
+ * compile-time error.  Every code path that calls the Anthropic API must therefore
+ * pass through the anonymiser's structural leak check.
  */
 public class ClaudeMappingWriter implements MappingWriter {
+
+    private static final Logger log = LoggerFactory.getLogger(ClaudeMappingWriter.class);
 
     private final AnthropicClient client;
     private final String defaultModel;
@@ -39,7 +57,7 @@ public class ClaudeMappingWriter implements MappingWriter {
             builder.baseUrl(baseUrl);
         }
         this.client = builder.build();
-        this.defaultModel = defaultModel != null ? defaultModel : "claude-haiku-4-5-20251001";
+        this.defaultModel = defaultModel;
         this.logger = logger;
     }
 
@@ -48,8 +66,9 @@ public class ClaudeMappingWriter implements MappingWriter {
             List<Map<String, Object>> anonymisedExamples,
             TransformationDefinition definition) throws MappingGenerationException {
 
-        String prompt = buildGeneratePrompt(anonymisedExamples, definition);
-        String responseText = callClaude(prompt);
+        String promptText = buildGeneratePrompt(anonymisedExamples, definition);
+        AnonymisedPayload payload = safePayload(promptText);
+        String responseText = callClaude(payload);
         return parseMappingResponse(responseText);
     }
 
@@ -60,12 +79,86 @@ public class ClaudeMappingWriter implements MappingWriter {
             List<Map<String, Object>> anonymisedExamples,
             TransformationDefinition definition) throws MappingGenerationException {
 
-        String prompt = buildRefinePrompt(existing, failingFields, anonymisedExamples, definition);
-        String responseText = callClaude(prompt);
+        String promptText = buildRefinePrompt(existing, failingFields, anonymisedExamples, definition);
+        AnonymisedPayload payload = safePayload(promptText);
+        String responseText = callClaude(payload);
         return parseMappingResponse(responseText);
     }
 
-    // ---- prompt builders ----------------------------------------------------
+    // ---- deduceExpected -------------------------------------------------------
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> deduceExpected(List<String> sourceTexts, String resultText)
+            throws MappingGenerationException {
+
+        // Anonymise ALL texts with ONE MappingAnonymiser so the same value → the same token
+        // across sources and result.  Concatenate with a unique separator to do it in one pass.
+        //
+        // A-1 fix: deduceExpected() previously used new Anonymiser() with no knownNames,
+        // so company names (B.V. suffix), person names, BIC codes and serial numbers leaked
+        // straight into the outbound Claude request.  MappingAnonymiser adds:
+        //   • value-driven phase: extracts key:value pairs from resultText and adds non-structural
+        //     text values (names, addresses) to knownNames so they become NAME_n tokens.
+        //   • PII phase: BIC, company legal names, NL postcodes, mixed-alnum serial codes.
+        String separator = "\n\n##DOCFLOW_SPLIT##\n\n";
+        String combined = String.join(separator, sourceTexts) + separator + resultText;
+
+        Set<String> knownValues = MappingAnonymiser.extractResultValues(resultText);
+        AnonymisedText anonCombined = MappingAnonymiser.anonymisePii(combined, knownValues);
+        Map<String, String> tokenMap = anonCombined.tokenMap(); // TOKEN_N → original
+
+        String[] parts = anonCombined.text().split(Pattern.quote(separator), -1);
+        List<String> anonSources = Arrays.asList(parts).subList(0, sourceTexts.size());
+        String anonResult = parts.length > sourceTexts.size() ? parts[parts.length - 1] : "";
+
+        // Build prompt with anonymised texts
+        StringBuilder promptSb = new StringBuilder();
+        promptSb.append("You are comparing ")
+                .append(anonSources.size() == 1 ? "a SOURCE document" : anonSources.size() + " SOURCE documents")
+                .append(" and a RESULT document.\n");
+        promptSb.append("The RESULT was created by extracting specific field values from the SOURCE(s).\n\n");
+        promptSb.append("Your task: identify every value present in the RESULT that originated from any SOURCE.\n");
+        promptSb.append("IMPORTANT: values like AMOUNT_1, DATE_2, IBAN_1, VAT_1, NAME_1, ID_1, URL_1 ");
+        promptSb.append("are anonymisation TOKENS — keep them AS-IS in your answer.\n");
+        promptSb.append("Return ONLY a JSON object where:\n");
+        promptSb.append("  - keys are descriptive snake_case field names (e.g. vendor_name, total_amount, invoice_date)\n");
+        promptSb.append("  - values are the exact tokens (e.g. AMOUNT_1) as they appear in the SOURCE\n\n");
+        for (int i = 0; i < anonSources.size(); i++) {
+            promptSb.append("SOURCE ").append(i + 1).append(":\n---\n")
+                    .append(anonSources.get(i)).append("\n---\n\n");
+        }
+        promptSb.append("RESULT:\n---\n").append(anonResult).append("\n---\n\n");
+        promptSb.append("Return ONLY the JSON object, no markdown, no explanation.");
+
+        AnonymisedPayload payload = safePayload(promptSb.toString());
+        String responseText = callClaude(payload);
+        String json = extractJson(responseText);
+        if (json == null) {
+            throw new MappingGenerationException(
+                "No JSON in deduceExpected response: " +
+                responseText.substring(0, Math.min(200, responseText.length())));
+        }
+
+        Map<String, Object> tokenizedResult;
+        try {
+            tokenizedResult = mapper.readValue(json, Map.class);
+        } catch (Exception e) {
+            throw new MappingGenerationException(
+                "Failed to parse deduceExpected response: " + e.getMessage(), e);
+        }
+
+        // Reverse tokens → original values so the caller gets real expected values
+        Map<String, Object> resolved = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> e : tokenizedResult.entrySet()) {
+            String valStr = String.valueOf(e.getValue());
+            String original = tokenMap.getOrDefault(valStr, valStr);
+            resolved.put(e.getKey(), original);
+        }
+        return resolved;
+    }
+
+    // ---- prompt builders -------------------------------------------------------
 
     private String buildGeneratePrompt(List<Map<String, Object>> examples,
                                        TransformationDefinition def) {
@@ -73,6 +166,10 @@ public class ClaudeMappingWriter implements MappingWriter {
         sb.append("You are a document mapping assistant.\n");
         sb.append("Analyse the anonymised document examples below and infer extraction rules ");
         sb.append("for each field.\n\n");
+        sb.append("IMPORTANT: values like AMOUNT_1, DATE_2, IBAN_1, VAT_1, NAME_1, ID_1, URL_1 ");
+        sb.append("are anonymisation TOKENS — placeholders for real values. ");
+        sb.append("Write anchors and valuePatterns based on the LABELS (the text near the value), ");
+        sb.append("NEVER use a token name as an anchor or valuePattern.\n\n");
 
         appendFieldDescriptions(sb, def);
         appendExamples(sb, examples);
@@ -145,15 +242,19 @@ public class ClaudeMappingWriter implements MappingWriter {
         sb.append("\"required\": true|false}, ...]}\n");
     }
 
-    // ---- API call -----------------------------------------------------------
+    // ---- API call (guarded) ---------------------------------------------------
 
-    private String callClaude(String prompt) throws MappingGenerationException {
+    /**
+     * Calls the Anthropic API.  Only accepts an {@link AnonymisedPayload} — this is the
+     * single point of enforcement that raw strings cannot reach the API.
+     */
+    private String callClaude(AnonymisedPayload payload) throws MappingGenerationException {
         try {
             var response = client.messages().create(
                 MessageCreateParams.builder()
                     .model(Model.of(defaultModel))
                     .maxTokens(2048)
-                    .addUserMessage(prompt)
+                    .addUserMessage(payload.text())
                     .build()
             );
 
@@ -168,7 +269,7 @@ public class ClaudeMappingWriter implements MappingWriter {
                     "mapping",
                     "claude",
                     defaultModel,
-                    prompt,
+                    payload.text(),
                     (int) response.usage().inputTokens(),
                     (int) response.usage().outputTokens(),
                     BigDecimal.ZERO,
@@ -178,11 +279,40 @@ public class ClaudeMappingWriter implements MappingWriter {
 
             return responseText;
         } catch (Exception e) {
-            throw new MappingGenerationException("Claude API call failed: " + e.getMessage(), e);
+            String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+            if (isModelRejection(msg)) {
+                String detail = "Claude model '" + defaultModel + "' was rejected by the API. " +
+                    "Update docflow.claude.mapping-model in application.properties. Error: " + msg;
+                log.error(detail);
+                throw new MappingGenerationException(detail, e);
+            }
+            throw new MappingGenerationException("Claude API call failed: " + msg, e);
         }
     }
 
-    // ---- response parsing ---------------------------------------------------
+    /**
+     * Wraps a prompt in {@link AnonymisedPayload} after the structural leak check.
+     * Converts the checked exception from {@link Anonymiser#createPayload(String)} into
+     * {@link MappingGenerationException} so callers stay on the declared exception surface.
+     */
+    private static AnonymisedPayload safePayload(String promptText) throws MappingGenerationException {
+        try {
+            return Anonymiser.createPayload(promptText);
+        } catch (IllegalStateException e) {
+            throw new MappingGenerationException(
+                "Anonymisation leak detected in prompt — refusing to send to Claude: " + e.getMessage(), e);
+        }
+    }
+
+    private static boolean isModelRejection(String msg) {
+        if (msg == null) return false;
+        String lower = msg.toLowerCase();
+        return lower.contains("model") &&
+            (lower.contains("not found") || lower.contains("does not exist") ||
+             lower.contains("invalid model") || lower.contains("unknown model"));
+    }
+
+    // ---- response parsing ----------------------------------------------------
 
     @SuppressWarnings("unchecked")
     private MappingDefinition parseMappingResponse(String responseText)
@@ -211,6 +341,7 @@ public class ClaudeMappingWriter implements MappingWriter {
             MappingDefinition def = new MappingDefinition(supplierId, issuerName, fields, null);
             def.setState(MappingDefinition.State.DRAFT);
             def.setSeenCount(0);
+            validateNoTokensInRules(def);
             return def;
 
         } catch (MappingGenerationException e) {
@@ -218,6 +349,25 @@ public class ClaudeMappingWriter implements MappingWriter {
         } catch (Exception e) {
             throw new MappingGenerationException(
                 "Failed to parse Claude mapping response: " + e.getMessage(), e);
+        }
+    }
+
+    private static final java.util.regex.Pattern TOKEN_PATTERN =
+        java.util.regex.Pattern.compile(
+            "\\b(?:AMOUNT|DATE|IBAN|VAT|ID|EMAIL|NAME|PHONE|URL)_\\d+\\b");
+
+    private void validateNoTokensInRules(MappingDefinition def) throws MappingGenerationException {
+        for (MappingField f : def.getFields()) {
+            if (f.anchor() != null && TOKEN_PATTERN.matcher(f.anchor()).find()) {
+                throw new MappingGenerationException(
+                    "Generated anchor for field '" + f.name() + "' contains an anonymisation token: "
+                    + f.anchor() + " — re-generate using labels only.");
+            }
+            if (f.valuePattern() != null && TOKEN_PATTERN.matcher(f.valuePattern()).find()) {
+                throw new MappingGenerationException(
+                    "Generated valuePattern for field '" + f.name() + "' contains an anonymisation token: "
+                    + f.valuePattern() + " — re-generate using labels only.");
+            }
         }
     }
 

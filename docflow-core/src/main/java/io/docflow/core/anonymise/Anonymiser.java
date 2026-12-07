@@ -50,9 +50,15 @@ public class Anonymiser {
         "\\b(?:\\d{1,2}[/\\-.]\\d{1,2}[/\\-.]\\d{2,4}" +
         "|\\d{4}[/\\-.]\\d{1,2}[/\\-.]\\d{1,2})\\b");
 
+    // Requires decimal separator OR thousands separator (or currency-only integer).
+    // Bare integers (21, 993, 548) are NOT amounts and must not be tokenised.
     private static final Pattern AMOUNT = Pattern.compile(
         "(?<![\\w])" +
-        "-?[1-9]\\d{0,2}(?:[.,\\s]\\d{3})*(?:[.,]\\d{1,4})?" +
+        "-?(?:" +
+            "[1-9]\\d{0,2}(?:[.,\\s]\\d{3})+(?:[.,]\\d{1,4})?" +          // thousands: 12 300 or 12 300,00
+            "|[1-9]\\d*[.,]\\d{1,4}" +                                       // decimal: 593,36 or 1.00
+            "|[1-9]\\d{0,9}(?=\\s*(?:DH|MAD|EUR|USD|GBP|TND)\\b)" +        // currency-suffixed int: 100 DH
+        ")" +
         "(?:\\s*(?:DH|MAD|EUR|USD|GBP|TND)\\b)?",
         Pattern.CASE_INSENSITIVE);
 

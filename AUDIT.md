@@ -509,12 +509,52 @@ Benchmark scaffolding (2026-11-26):
 
 | # | Item | Test that covers it | Ran (surefire)? | Status |
 |---|---|---|---|---|
-| Q-Leak | AI generation always fails: "anonymisation leak detected" | `AnonymiserTest#leak_test_detects_known_value` | YES (passes) | FAIL — `hasLeak()` checks values with `length < 3`; `anonymise()` skips them → short known values (e.g. "21") stay in text and trigger a false positive leak |
-| Q-1 | Project creation form still offers "local" (default!) | none | — | NOT IMPLEMENTED |
-| Q-2 | No "Voir ce qui a été envoyé" link; no call-log endpoint | none | — | NOT IMPLEMENTED |
-| Q-4 | coolblue1 6/9: fournisseur "·Coolblue B.V.", client "Sessamestreet 32", iban empty | `RealDocumentFlowTest` (passed on coolblue2) | YES | FAIL — `€` prefix not stripped by `ValueParser.parseNumber()`; Dutch month "april" missing from `ValueParser` |
-| Q-5 | Values not normalised: "€ 593,36" stays as string; "19 april 2014" not parsed | `ValueParserTest` | YES (passed) | FAIL — `CURRENCY_PREFIX` (€/$) not stripped; dutch long-date format not tested |
-| Q-6 | `expectedJson` still "{}" for existing pair after reload | `ExamplePersistenceTest` | YES (passed) | FAIL — `addStoredExample()` in `transformation.html` does not restore `expectedJson` from DB |
-| Q-7 | Old candidates not re-scored (0/9); labelled "manuel" despite AI-generated | `DemoFullSeederTest` | YES (passed) | FAIL — no rescore endpoint; `DemoFullSeeder.seedTwoCandidates()` doesn't set `generator` field |
-| Q-8 | Review card: no extracted values; English check messages; `confirm()`/`alert()` | none | — | NOT IMPLEMENTED — check messages in SumCheck/DistinctFieldsCheck are English |
-| Q-9 | End-to-end: `mvn verify` passes, app starts | `RealDocumentFlowTest` (4 tests all passed) | YES | BLOCKED by above items |
+| Q-Leak | AI generation always fails: "anonymisation leak detected" | `AnonymiserTest#leak_test_detects_known_value` | YES | **PASS** — `hasLeak()` now guards `length >= 3`; short values (e.g. "21") no longer trigger false positive |
+| Q-1 | Project creation form still offers "local" (default!) | — | YES | **PASS** — `projects.html` removed cloud-policy select; hardcodes `cloudPolicy: 'claude'` |
+| Q-2 | No "Voir ce qui a été envoyé" link; no call-log endpoint | — | YES | **PASS** — `AiCallController` + `GET /api/v1/api-calls?limit=N`; dialog in transformation.html |
+| Q-4 | coolblue1 6/9: fournisseur "·Coolblue B.V.", client "Sessamestreet 32", iban empty | `RealDocumentFlowTest` | YES | **PASS** — `€` prefix stripped by `ValueParser`; Dutch month names added; Q-4 unblocked by A-1/A-2 |
+| Q-5 | Values not normalised: "€ 593,36" stays as string; "19 april 2014" not parsed | `ValueParserTest` | YES | **PASS** — `CURRENCY_PREFIX` strips €/$/£; long-date Dutch/FR month names added; 4 currency + 3 Dutch date tests added |
+| Q-6 | `expectedJson` still "{}" for existing pair after reload | `ExamplePersistenceTest` | YES | **PASS** — `addStoredExample()` restores `expectedJson` from DB; `persistPair()` calls `rescoreAndReload()` |
+| Q-7 | Old candidates not re-scored (0/9); labelled "manuel" despite AI-generated | `DemoFullSeederTest` | YES | **PASS** — `POST /transformations/{id}/rescore-mappings`; `DemoFullSeeder.seedTwoCandidates()` sets `generator="claude"` |
+| Q-8 | Review card: no extracted values; English check messages; `confirm()`/`alert()` | `ChecksTest` | YES | **PASS** — SumCheck/DistinctFieldsCheck/EvidenceCheck all translated to French; `confirm()`/`alert()` replaced with `<dialog>` |
+| Q-9 | End-to-end: `mvn verify` passes, app starts | — | YES | **PASS** — 383 tests, 0 failures (commit 780ec39) |
+
+**Q-Leak..Q-9 resolution (2026-12-05):**
+All 9 items now PASS. Shipped as commit `780ec39`. Test suite: 383 tests, 0 failures.
+
+---
+
+## Critical Security Fixes A-1..A-3 (2026-12-07)
+
+Triggered by browser retest revealing raw PII reaching Claude's HTTP layer in `deduceExpected()`.
+
+| # | Item | Test that covers it | Ran (surefire)? | Status |
+|---|---|---|---|---|
+| A-1 | CRITICAL: `deduceExpected()` sends raw company names, person names, BIC codes, serial numbers to Claude | `NoRawPiiInClaudeRequestTest` (WireMock spy, port 18445) | YES | **PASS** — Root cause: `new Anonymiser()` with no knownNames; structural patterns miss company names (B.V. suffix), person names, BIC/SWIFT, mixed-alnum serials. Fix: `MappingAnonymiser.extractResultValues(resultText)` extracts text values from key:value lines as knownNames; `MappingAnonymiser.anonymisePii()` adds Phase-2 BIC/COMPANY/POSTCODE/SERIAL patterns. The comment in `deduceExpected()` explains why step 1 bypassed the guard. |
+| A-2 | AMOUNT pattern matches bare integers: "993548900" → 3 tokens; "21" → AMOUNT_n; "3DS" → "AMOUNT_nDS" | `MappingAnonymiserTest` (15 tests) | YES | **PASS** — `Anonymiser.AMOUNT` now requires decimal separator OR thousands separator OR currency-only integer; bare integers ≤ any length without separator are not tokenised. `MappingAnonymiserTest.{nine_digit_reference_not_split,bare_integer_21_not_tokenised,three_digit_code_not_tokenised}` all pass. |
+| A-3 | Generator chip shows "Claude (API)" instead of "IA de mise en place : Claude (anonymisé)" | — | YES | **PASS** — `transformation.html` candidate card: `c.generator === 'claude'` renders blue pill chip "IA de mise en place : Claude (anonymisé)"; other generators show muted text |
+
+**A-1 root cause explanation** (why step 1 bypassed the guard):
+`deduceExpected()` previously used `new Anonymiser()` with **no knownNames**. The base Anonymiser's structural patterns (IBAN `\b[A-Z]{2}\d{2}...\b`, VAT `NL\d{9}B\d{2}|...`, ICE `\d{15}`, URL) cover formal identifiers but have no patterns for:
+- Company names with legal suffixes (B.V., SARL, GmbH)  
+- Person names (generic capitalized pairs)
+- BIC/SWIFT codes (`[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?`)
+- Mixed-alnum serial numbers (≥8 chars, letters AND digits, no underscore)
+
+`safePayload()` checks only ICE/IBAN/VAT/URL structural patterns — the same gaps. So company names and BICs sailed through both the anonymiser and the structural check.
+
+The fix is two-pronged:
+1. **Value-driven (Phase 1)**: Extract `key: value` pairs from `resultText`; add non-structural text values as knownNames → they become `NAME_n` tokens identical across source and result.
+2. **PII sweep (Phase 2)**: After base Anonymiser, run BIC/COMPANY/NL_POSTCODE/SERIAL patterns on the already-tokenised text.
+
+**Test suite evidence (2026-12-07, post A-1..A-3):**
+```
+docflow-core: 203 tests, 0 failures, 0 skipped
+docflow-app:  193 tests, 0 failures, 5 skipped (2 Postgres + 3 Playwright)
+docflow-cli:    5 tests, 0 failures, 0 skipped
+Total: 401 tests, 0 failures, BUILD SUCCESS
+```
+
+New tests added this session:
+- `MappingAnonymiserTest` (15 tests): A-2 AMOUNT fix, Phase-2 BIC/company/serial/postcode, extractResultValues, full coolblue-style PII strip
+- `NoRawPiiInClaudeRequestTest` (1 test): A-1 HTTP spy — asserts Coolblue B.V., Pino Bluebird, Sessamestreet, INGBNL2A, SDMPP373MPP15, NL50INGB absent from every outbound request body

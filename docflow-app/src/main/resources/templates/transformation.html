@@ -781,10 +781,9 @@
             const roundsLabel = c.rounds > 0
                 ? `<span style="color:#9ca3af;font-size:.8rem;">${c.rounds} correction${c.rounds>1?'s':''}</span>`
                 : '';
-            const genText = c.generator === 'claude' ? 'Claude (API)'
-                           : c.generator === 'inconnu' || !c.generator ? 'manuel'
-                           : c.generator;
-            const generatorLabel = `<span style="color:#9ca3af;font-size:.78rem;">Généré par : ${esc(genText)}</span>`;
+            const generatorLabel = c.generator === 'claude'
+                ? `<span style="display:inline-flex;align-items:center;gap:.25rem;padding:.1rem .5rem;border-radius:999px;background:#eff6ff;color:#1d4ed8;font-size:.75rem;font-weight:500;">IA de mise en place : Claude (anonymisé)</span>`
+                : `<span style="color:#9ca3af;font-size:.78rem;">Généré par : ${esc(c.generator || 'manuel')}</span>`;
 
             return `<div class="cand-card ${isSelected?'selected':''} ${isValidated?'validated':''}"
                          onclick="${isValidated?'':('selectCandidate('+c.id+')')}">

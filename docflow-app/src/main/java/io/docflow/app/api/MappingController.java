@@ -12,8 +12,8 @@ import io.docflow.app.storage.repository.LayoutRepository;
 import io.docflow.app.storage.repository.MappingRepository;
 import io.docflow.app.storage.repository.TransformationRepository;
 import io.docflow.core.ai.MappingWriter;
-import io.docflow.core.anonymise.Anonymiser;
 import io.docflow.core.anonymise.AnonymisedText;
+import io.docflow.core.anonymise.WhitelistAnonymiser;
 import io.docflow.core.document.DocumentText;
 import io.docflow.core.mapping.MappingDefinition;
 import io.docflow.core.mapping.MappingExtractor;
@@ -21,6 +21,7 @@ import io.docflow.core.mapping.MappingField;
 import io.docflow.core.model.ExtractionResult;
 import io.docflow.core.model.FieldValue;
 import io.docflow.core.model.TransformationDefinition;
+import io.docflow.core.values.ValueParser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -125,24 +126,24 @@ public class MappingController {
             if (!"DRAFT".equals(m.getState())) {
                 return ResponseEntity.status(HttpStatus.CONFLICT)
                     .<Map<String, Object>>body(Map.of("error",
-                        "mapping must be in DRAFT state to submit; current state: " + m.getState()));
+                        "Le mapping doit être à l'état Brouillon pour être soumis ; état actuel : " + m.getState()));
             }
             String def = m.getDefinition();
             if (def == null || def.isBlank() || def.strip().equals("{}")) {
                 return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
                     .<Map<String, Object>>body(Map.of("error",
-                        "mapping definition is empty — add field definitions before submitting"));
+                        "La définition du mapping est vide — ajoutez des règles avant de soumettre"));
             }
             int fieldCount = countFieldsInDefinition(def);
             if (fieldCount == 0) {
                 return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
                     .<Map<String, Object>>body(Map.of("error",
-                        "mapping definition has 0 fields — add at least one field before submitting"));
+                        "Le mapping ne contient aucun champ — ajoutez au moins une règle avant de soumettre"));
             }
             if (m.getFailingFields() != null && !m.getFailingFields().isBlank()) {
                 return ResponseEntity.status(HttpStatus.CONFLICT)
                     .<Map<String, Object>>body(Map.of("error",
-                        "mapping has failing fields — all fields must pass example tests before submission",
+                        "Des champs sont en échec — tous les champs doivent passer les tests avant la soumission",
                         "failingFields", List.of(m.getFailingFields().split(","))));
             }
             m.setState("READY_FOR_VALIDATION");
@@ -171,13 +172,13 @@ public class MappingController {
             if (!"READY_FOR_VALIDATION".equals(m.getState())) {
                 return ResponseEntity.status(HttpStatus.CONFLICT)
                     .<Map<String, Object>>body(Map.of("error",
-                        "mapping must be in READY_FOR_VALIDATION state; current state: " + m.getState()
-                        + ". Call POST /mappings/{id}/submit first."));
+                        "Le mapping doit être à l'état À valider ; état actuel : " + m.getState()
+                        + ". Appelez d'abord POST /mappings/{id}/submit."));
             }
             if (countFieldsInDefinition(m.getDefinition()) == 0) {
                 return ResponseEntity.status(HttpStatus.CONFLICT)
                     .<Map<String, Object>>body(Map.of("error",
-                        "cannot validate a mapping with 0 fields"));
+                        "Impossible de valider un mapping sans champs"));
             }
             m.setState("VALIDATED");
             m.setUpdatedAt(LocalDateTime.now());
@@ -226,13 +227,10 @@ public class MappingController {
 
         TransformationDefinition transformDef = parseTransformDef(transformation.getDefinition(), extraDescs);
 
-        // Collect known values from expected maps for the anonymiser (protects PII)
-        Set<String> knownValues = new LinkedHashSet<>();
-        for (var ex : rawExamples) {
-            @SuppressWarnings("unchecked")
-            Map<String, Object> expected = (Map<String, Object>) ex.getOrDefault("expected", Map.of());
-            expected.values().forEach(v -> { if (v != null) knownValues.add(String.valueOf(v)); });
-        }
+        List<String> allTexts = rawExamples.stream()
+            .map(ex -> String.valueOf(ex.getOrDefault("text", "")))
+            .collect(java.util.stream.Collectors.toList());
+        WhitelistAnonymiser whitelistAnon = new WhitelistAnonymiser(allTexts);
 
         List<Map<String, Object>> anonExamples = new ArrayList<>();
         for (var ex : rawExamples) {
@@ -240,13 +238,7 @@ public class MappingController {
             @SuppressWarnings("unchecked")
             Map<String, Object> expected = (Map<String, Object>) ex.getOrDefault("expected", Map.of());
 
-            Anonymiser anon = new Anonymiser(knownValues);
-            AnonymisedText anonText = anon.anonymise(text);
-
-            if (Anonymiser.hasLeak(anonText.text(), knownValues)) {
-                return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
-                    .body(Map.of("error", "anonymisation leak detected — refusing to call external API"));
-            }
+            AnonymisedText anonText = whitelistAnon.anonymise(text);
 
             Map<String, Object> anonEx = new LinkedHashMap<>();
             anonEx.put("text", anonText.text());
@@ -265,13 +257,13 @@ public class MappingController {
         }
 
         // Compile and test on the real examples — up to MAX_CORRECTION_ROUNDS rounds
-        ExtractionDebugResult debugResult = extractWithDebug(current, rawExamples);
+        ExtractionDebugResult debugResult = extractWithDebug(current, rawExamples, transformDef);
         List<String> failingFields = debugResult.failing();
         int round = 0;
         while (!failingFields.isEmpty() && round < MAX_CORRECTION_ROUNDS) {
             try {
                 current = mappingWriter.refine(current, failingFields, anonExamples, transformDef);
-                debugResult = extractWithDebug(current, rawExamples);
+                debugResult = extractWithDebug(current, rawExamples, transformDef);
                 failingFields = debugResult.failing();
                 round++;
             } catch (MappingWriter.MappingGenerationException e) {
@@ -394,12 +386,10 @@ public class MappingController {
         TransformationDefinition transformDef =
             parseTransformDef(transformation.getDefinition(), Map.of());
 
-        Set<String> knownValues = new LinkedHashSet<>();
-        for (var ex : rawExamples) {
-            @SuppressWarnings("unchecked")
-            Map<String, Object> expected = (Map<String, Object>) ex.getOrDefault("expected", Map.of());
-            expected.values().forEach(v -> { if (v != null) knownValues.add(String.valueOf(v)); });
-        }
+        List<String> allTexts2 = rawExamples.stream()
+            .map(ex -> String.valueOf(ex.getOrDefault("text", "")))
+            .collect(java.util.stream.Collectors.toList());
+        WhitelistAnonymiser whitelistAnon2 = new WhitelistAnonymiser(allTexts2);
 
         List<Map<String, Object>> anonExamples = new ArrayList<>();
         for (var ex : rawExamples) {
@@ -407,13 +397,7 @@ public class MappingController {
             @SuppressWarnings("unchecked")
             Map<String, Object> expected = (Map<String, Object>) ex.getOrDefault("expected", Map.of());
 
-            Anonymiser anon = new Anonymiser(knownValues);
-            AnonymisedText anonText = anon.anonymise(text);
-
-            if (Anonymiser.hasLeak(anonText.text(), knownValues)) {
-                return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
-                    .body(Map.of("error", "anonymisation leak detected"));
-            }
+            AnonymisedText anonText = whitelistAnon2.anonymise(text);
 
             anonExamples.add(Map.of("text", anonText.text(),
                 "expected", anonymiseExpected(expected, anonText.tokenMap())));
@@ -427,13 +411,13 @@ public class MappingController {
                 .body(Map.of("error", "AI generation failed: " + e.getMessage()));
         }
 
-        ExtractionDebugResult debugResult = extractWithDebug(current, rawExamples);
+        ExtractionDebugResult debugResult = extractWithDebug(current, rawExamples, transformDef);
         List<String> failingFields = debugResult.failing();
         int round = 0;
         while (!failingFields.isEmpty() && round < MAX_CORRECTION_ROUNDS) {
             try {
                 current = mappingWriter.refine(current, failingFields, anonExamples, transformDef);
-                debugResult = extractWithDebug(current, rawExamples);
+                debugResult = extractWithDebug(current, rawExamples, transformDef);
                 failingFields = debugResult.failing();
                 round++;
             } catch (MappingWriter.MappingGenerationException e) {
@@ -489,9 +473,25 @@ public class MappingController {
 
     ExtractionDebugResult extractWithDebug(MappingDefinition mapping,
                                             List<Map<String, Object>> rawExamples) {
+        return extractWithDebug(mapping, rawExamples, null);
+    }
+
+    /**
+     * Score the mapping against rawExamples.
+     * When transformDef is provided, every field declared in its schema that was not
+     * included in any example's expected map is treated as "non mappé" (failing).
+     * This ensures the score denominator is the full set of target fields, not just
+     * the subset that Claude happened to deduce.
+     */
+    ExtractionDebugResult extractWithDebug(MappingDefinition mapping,
+                                            List<Map<String, Object>> rawExamples,
+                                            @Nullable TransformationDefinition transformDef) {
         Set<String> failing = new LinkedHashSet<>();
         List<Map<String, Object>> pairResults = new ArrayList<>();
         MappingExtractor extractor = new MappingExtractor();
+
+        // Collect all fields that appear in at least one example's expected map
+        Set<String> expectedFields = new LinkedHashSet<>();
 
         int pairIdx = 0;
         for (var ex : rawExamples) {
@@ -505,6 +505,7 @@ public class MappingController {
             List<Map<String, Object>> fieldResults = new ArrayList<>();
             for (Map.Entry<String, Object> entry : expected.entrySet()) {
                 String field = entry.getKey();
+                expectedFields.add(field);
                 String expectedVal = normalizeValue(String.valueOf(entry.getValue()));
                 FieldValue fv = extraction.fields().get(field);
                 String extractedRaw = (fv != null && fv.rawText() != null) ? fv.rawText() : null;
@@ -532,10 +533,35 @@ public class MappingController {
                 fieldResults.add(fr);
             }
 
+            // Unmapped target fields (in schema but not in this example's expected):
+            // add them as failing entries to this pair's debug output
+            if (transformDef != null) {
+                for (String targetField : transformDef.getSchemaProperties().keySet()) {
+                    if (!expected.containsKey(targetField)) {
+                        Map<String, Object> fr = new LinkedHashMap<>();
+                        fr.put("name", targetField);
+                        fr.put("extracted", null);
+                        fr.put("expected", null);
+                        fr.put("passed", false);
+                        fr.put("reason", "non mappé");
+                        fieldResults.add(fr);
+                    }
+                }
+            }
+
             Map<String, Object> pair = new LinkedHashMap<>();
             pair.put("pairIndex", pairIdx++);
             pair.put("fields", fieldResults);
             pairResults.add(pair);
+        }
+
+        // Any target field absent from every example's expected → failing
+        if (transformDef != null) {
+            for (String targetField : transformDef.getSchemaProperties().keySet()) {
+                if (!expectedFields.contains(targetField)) {
+                    failing.add(targetField);
+                }
+            }
         }
 
         String debugJson;
@@ -550,36 +576,22 @@ public class MappingController {
     }
 
     /**
-     * Normalize a string for field-value comparison.
-     * Numbers in both European (1.234,56) and Anglo-Saxon (1,234.56) formats are
-     * converted to a canonical BigDecimal string so that "4.053,67" == "4053.67".
+     * Normalize a field value for comparison.
+     * Uses ValueParser so that date and number representations that differ only in
+     * format compare equal (e.g. "19 april 2014" == "2014-04-19", "593,36" == "593.36").
+     * Plain text falls back to case-insensitive comparison without truncation.
      */
     String normalizeValue(String s) {
         if (s == null) return "";
         s = s.trim();
-        int lastComma  = s.lastIndexOf(',');
-        int lastPeriod = s.lastIndexOf('.');
-        try {
-            if (lastComma < 0 && lastPeriod < 0) {
-                // Plain integer
-                return new java.math.BigDecimal(s).stripTrailingZeros().toPlainString();
-            } else if (lastComma < 0) {
-                // Period only: Anglo-Saxon decimal or plain float
-                return new java.math.BigDecimal(s).stripTrailingZeros().toPlainString();
-            } else if (lastPeriod < 0) {
-                // Comma only: European decimal (851,27 → 851.27)
-                return new java.math.BigDecimal(s.replace(",", "."))
-                    .stripTrailingZeros().toPlainString();
-            } else if (lastComma > lastPeriod) {
-                // Comma after period: European thousands.decimal (4.053,67 → 4053.67)
-                return new java.math.BigDecimal(s.replace(".", "").replace(",", "."))
-                    .stripTrailingZeros().toPlainString();
-            } else {
-                // Period after comma: Anglo-Saxon (1,234.56 → 1234.56)
-                return new java.math.BigDecimal(s.replace(",", ""))
-                    .stripTrailingZeros().toPlainString();
-            }
-        } catch (Exception ignored) {}
+        if (s.isEmpty()) return "";
+
+        String asDate = ValueParser.normalizeDate(s);
+        if (asDate != null) return asDate;
+
+        java.math.BigDecimal asNum = ValueParser.parseNumber(s);
+        if (asNum != null) return asNum.stripTrailingZeros().toPlainString();
+
         return s.toLowerCase(Locale.ROOT);
     }
 
@@ -671,6 +683,8 @@ public class MappingController {
             rawExamples.add(Map.of("text", combinedSource, "expected", expected));
         }
 
+        TransformationDefinition transformDef = parseTransformDef(transformation.getDefinition(), Map.of());
+
         List<MappingEntity> mappings = new ArrayList<>();
         for (LayoutEntity layout : layoutRepository.findByTransformationId(id)) {
             mappings.addAll(mappingRepository.findByLayoutId(layout.getId()));
@@ -685,7 +699,7 @@ public class MappingController {
                 def = yamlMapper.readValue(mapping.getDefinition(), MappingDefinition.class);
             } catch (Exception e) { continue; }
 
-            ExtractionDebugResult result = extractWithDebug(def, rawExamples);
+            ExtractionDebugResult result = extractWithDebug(def, rawExamples, transformDef);
             String failingCsv = String.join(",", result.failing());
             mapping.setFailingFields(failingCsv.isEmpty() ? null : failingCsv);
             mapping.setExtractionDebugJson(result.debugJson());

@@ -11,6 +11,7 @@ import io.docflow.core.anonymise.AnonymisedPayload;
 import io.docflow.core.anonymise.AnonymisedText;
 import io.docflow.core.anonymise.Anonymiser;
 import io.docflow.core.anonymise.MappingAnonymiser;
+import io.docflow.core.anonymise.WhitelistAnonymiser;
 import io.docflow.core.mapping.MappingDefinition;
 import io.docflow.core.mapping.MappingField;
 import io.docflow.core.model.TransformationDefinition;
@@ -21,12 +22,9 @@ import org.slf4j.LoggerFactory;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.regex.Pattern;
 
 /**
  * Generates and refines MappingDefinitions using the Anthropic Claude API.
@@ -92,25 +90,23 @@ public class ClaudeMappingWriter implements MappingWriter {
     public Map<String, Object> deduceExpected(List<String> sourceTexts, String resultText)
             throws MappingGenerationException {
 
-        // Anonymise ALL texts with ONE MappingAnonymiser so the same value → the same token
-        // across sources and result.  Concatenate with a unique separator to do it in one pass.
-        //
-        // A-1 fix: deduceExpected() previously used new Anonymiser() with no knownNames,
-        // so company names (B.V. suffix), person names, BIC codes and serial numbers leaked
-        // straight into the outbound Claude request.  MappingAnonymiser adds:
-        //   • value-driven phase: extracts key:value pairs from resultText and adds non-structural
-        //     text values (names, addresses) to knownNames so they become NAME_n tokens.
-        //   • PII phase: BIC, company legal names, NL postcodes, mixed-alnum serial codes.
-        String separator = "\n\n##DOCFLOW_SPLIT##\n\n";
-        String combined = String.join(separator, sourceTexts) + separator + resultText;
+        // Extract target field names before anonymisation so they are never tokenised
+        List<String> targetFields = MappingAnonymiser.extractTargetFieldNames(resultText);
+        // Strip CSV header row if present
+        String dataResultText = MappingAnonymiser.stripCsvHeader(resultText);
 
-        Set<String> knownValues = MappingAnonymiser.extractResultValues(resultText);
-        AnonymisedText anonCombined = MappingAnonymiser.anonymisePii(combined, knownValues);
-        Map<String, String> tokenMap = anonCombined.tokenMap(); // TOKEN_N → original
+        // Whitelist anonymiser: collect label words from ALL texts up front for consistency,
+        // then anonymise each text with a shared session (same value → same token).
+        List<String> allTexts = new ArrayList<>(sourceTexts);
+        allTexts.add(dataResultText);
+        WhitelistAnonymiser anon = new WhitelistAnonymiser(allTexts);
 
-        String[] parts = anonCombined.text().split(Pattern.quote(separator), -1);
-        List<String> anonSources = Arrays.asList(parts).subList(0, sourceTexts.size());
-        String anonResult = parts.length > sourceTexts.size() ? parts[parts.length - 1] : "";
+        List<String> anonSources = new ArrayList<>();
+        for (String src : sourceTexts) {
+            anonSources.add(anon.anonymise(src).text());
+        }
+        String anonResult = anon.anonymise(dataResultText).text();
+        Map<String, String> tokenMap = anon.getTokenMap(); // TOKEN_N → original
 
         // Build prompt with anonymised texts
         StringBuilder promptSb = new StringBuilder();
@@ -119,11 +115,20 @@ public class ClaudeMappingWriter implements MappingWriter {
                 .append(" and a RESULT document.\n");
         promptSb.append("The RESULT was created by extracting specific field values from the SOURCE(s).\n\n");
         promptSb.append("Your task: identify every value present in the RESULT that originated from any SOURCE.\n");
-        promptSb.append("IMPORTANT: values like AMOUNT_1, DATE_2, IBAN_1, VAT_1, NAME_1, ID_1, URL_1 ");
-        promptSb.append("are anonymisation TOKENS — keep them AS-IS in your answer.\n");
+        promptSb.append("IMPORTANT: values like AMOUNT_1, DATE_2, IBAN_1, VAT_1, URL_1, TEXT_1, NUM_1 are ");
+        promptSb.append("anonymisation TOKENS — keep them AS-IS in your answer.\n\n");
+        if (!targetFields.isEmpty()) {
+            promptSb.append("Target fields — use EXACTLY these as JSON keys (do NOT invent new names):\n");
+            promptSb.append("  ").append(String.join(", ", targetFields)).append("\n\n");
+        }
         promptSb.append("Return ONLY a JSON object where:\n");
-        promptSb.append("  - keys are descriptive snake_case field names (e.g. vendor_name, total_amount, invoice_date)\n");
-        promptSb.append("  - values are the exact tokens (e.g. AMOUNT_1) as they appear in the SOURCE\n\n");
+        if (!targetFields.isEmpty()) {
+            promptSb.append("  - keys are EXACTLY the target field names listed above\n");
+        } else {
+            promptSb.append("  - keys are descriptive snake_case field names (e.g. vendor_name, total_amount, invoice_date)\n");
+        }
+        promptSb.append("  - values are the exact tokens (e.g. AMOUNT_1) as they appear in the SOURCE\n");
+        promptSb.append("  - omit a field if its value does not appear in any SOURCE\n\n");
         for (int i = 0; i < anonSources.size(); i++) {
             promptSb.append("SOURCE ").append(i + 1).append(":\n---\n")
                     .append(anonSources.get(i)).append("\n---\n\n");
@@ -131,6 +136,7 @@ public class ClaudeMappingWriter implements MappingWriter {
         promptSb.append("RESULT:\n---\n").append(anonResult).append("\n---\n\n");
         promptSb.append("Return ONLY the JSON object, no markdown, no explanation.");
 
+        verifyNoLeakedValues(promptSb.toString(), anon);
         AnonymisedPayload payload = safePayload(promptSb.toString());
         String responseText = callClaude(payload);
         String json = extractJson(responseText);
@@ -148,12 +154,22 @@ public class ClaudeMappingWriter implements MappingWriter {
                 "Failed to parse deduceExpected response: " + e.getMessage(), e);
         }
 
-        // Reverse tokens → original values so the caller gets real expected values
+        // Reverse tokens → original values so the caller gets real expected values.
+        // Claude may return space-separated token sequences (e.g. "TEXT_1 TEXT_2") for
+        // multi-word values. Split on space and resolve each token individually.
         Map<String, Object> resolved = new LinkedHashMap<>();
         for (Map.Entry<String, Object> e : tokenizedResult.entrySet()) {
             String valStr = String.valueOf(e.getValue());
-            String original = tokenMap.getOrDefault(valStr, valStr);
-            resolved.put(e.getKey(), original);
+            String original = tokenMap.get(valStr);
+            if (original == null && valStr.contains(" ")) {
+                StringBuilder sb = new StringBuilder();
+                for (String part : valStr.split(" ")) {
+                    if (sb.length() > 0) sb.append(" ");
+                    sb.append(tokenMap.getOrDefault(part, part));
+                }
+                original = sb.toString();
+            }
+            resolved.put(e.getKey(), original != null ? original : valStr);
         }
         return resolved;
     }
@@ -166,8 +182,8 @@ public class ClaudeMappingWriter implements MappingWriter {
         sb.append("You are a document mapping assistant.\n");
         sb.append("Analyse the anonymised document examples below and infer extraction rules ");
         sb.append("for each field.\n\n");
-        sb.append("IMPORTANT: values like AMOUNT_1, DATE_2, IBAN_1, VAT_1, NAME_1, ID_1, URL_1 ");
-        sb.append("are anonymisation TOKENS — placeholders for real values. ");
+        sb.append("IMPORTANT: values like AMOUNT_1, DATE_2, IBAN_1, VAT_1, URL_1, TEXT_1, NUM_1 are ");
+        sb.append("anonymisation TOKENS — placeholders for real values. ");
         sb.append("Write anchors and valuePatterns based on the LABELS (the text near the value), ");
         sb.append("NEVER use a token name as an anchor or valuePattern.\n\n");
 
@@ -291,6 +307,31 @@ public class ClaudeMappingWriter implements MappingWriter {
     }
 
     /**
+     * Checks that no tokenized original value appears verbatim in the prompt.
+     * After correct anonymisation, the prompt should contain only tokens and whitelisted
+     * words — if an original slips through (e.g. due to tokenizer edge cases), this
+     * throws before the prompt ever reaches the network.
+     */
+    private static void verifyNoLeakedValues(String promptText, WhitelistAnonymiser anon)
+            throws MappingGenerationException {
+        for (String original : anon.getTokenMap().values()) {
+            if (original.length() < 4) continue;
+            // Use word-boundary matching so that an original like "Thuiskopie" that is
+            // a prefix of a whitelisted label "Thuiskopieheffing" is not flagged as a leak.
+            java.util.regex.Pattern boundary = java.util.regex.Pattern.compile(
+                "(?<![\\p{L}\\p{N}\\-])" +
+                java.util.regex.Pattern.quote(original) +
+                "(?![\\p{L}\\p{N}\\-])",
+                java.util.regex.Pattern.UNICODE_CHARACTER_CLASS);
+            if (boundary.matcher(promptText).find()) {
+                throw new MappingGenerationException(
+                    "Anonymisation leak detected — refusing to send prompt to Claude. " +
+                    "Original value present in prompt body.");
+            }
+        }
+    }
+
+    /**
      * Wraps a prompt in {@link AnonymisedPayload} after the structural leak check.
      * Converts the checked exception from {@link Anonymiser#createPayload(String)} into
      * {@link MappingGenerationException} so callers stay on the declared exception surface.
@@ -354,7 +395,7 @@ public class ClaudeMappingWriter implements MappingWriter {
 
     private static final java.util.regex.Pattern TOKEN_PATTERN =
         java.util.regex.Pattern.compile(
-            "\\b(?:AMOUNT|DATE|IBAN|VAT|ID|EMAIL|NAME|PHONE|URL)_\\d+\\b");
+            "\\b(?:AMOUNT|DATE|IBAN|VAT|URL|TEXT|NUM)_\\d+\\b");
 
     private void validateNoTokensInRules(MappingDefinition def) throws MappingGenerationException {
         for (MappingField f : def.getFields()) {

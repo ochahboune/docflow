@@ -277,6 +277,8 @@
             if (_candidates.length) {
                 const validated = _candidates.find(c => c.state === 'VALIDATED');
                 selectCandidate(validated ? validated.id : _candidates[_candidates.length - 1].id);
+                // Re-score so failingFields reflect the current schema (fixes stale pre-fix data)
+                rescoreAndReload();
             } else {
                 setBadge('Non configuré', '#f3f4f6', '#6b7280');
             }
@@ -399,9 +401,24 @@
                 const updated = await resp.json();
                 updated.forEach(m => {
                     const idx = _candidates.findIndex(c => c.id === m.id);
-                    if (idx >= 0) _candidates[idx] = m;
+                    if (idx < 0) return;
+                    // Only update the properties that change — preserve fields/rules built from definition
+                    const cand = _candidates[idx];
+                    cand.failingFields = m.failingFields || [];
+                    cand.state = m.state;
+                    let debugByField = {};
+                    try {
+                        const pairs = JSON.parse(m.extractionDebug || '[]');
+                        if (pairs.length) {
+                            for (const pair of pairs[0].fields || []) {
+                                debugByField[pair.name] = pair;
+                            }
+                        }
+                    } catch {}
+                    cand.debugByField = debugByField;
                 });
                 renderCandidates();
+                if (_selectedId) selectCandidate(_selectedId);
             }
         } catch {}
     }

@@ -73,6 +73,23 @@ class MappingExtractorTest {
         assertThat(result.warnings()).anyMatch(w -> w.contains("total"));
     }
 
+    // Issue 1 — optional capturing group in valuePattern returns null from vp.group(1),
+    // which caused rawText.isBlank() to throw NPE.
+    @Test
+    void valuePattern_optionalGroup_doesNotThrowNpe() {
+        // Pattern: anchor matches, same-line rawText = "some text",
+        // group 1 is optional and doesn't participate → group(1) = null → NPE before fix.
+        MappingField field = new MappingField(
+            "ref", "Prix", MappingField.PositionRule.SAME_LINE,
+            "(\\d+)?some text", "string", false);
+        MappingDefinition mapping = new MappingDefinition("S001", "Test", List.of(field), null);
+        DocumentText d = DocumentText.of("Prix some text", DocumentText.TextSource.TEXT_LAYER, 1);
+
+        // Must not throw — before fix this was NPE
+        ExtractionResult result = extractor.extract(mapping, d);
+        assertThat(result.fields().get("ref").value()).isNull();
+    }
+
     @Test
     void value_pattern_refines_extracted_text() {
         // Extract only the number after "Montant:" stripping currency suffix
@@ -85,5 +102,42 @@ class MappingExtractorTest {
 
         assertThat(result.fields().get("amount").asDecimal())
             .isEqualByComparingTo(new BigDecimal("5000.00"));
+    }
+
+    // ── R4: leading separator trim ────────────────────────────────────────────
+
+    @Test
+    void same_line_trims_leading_colon_separator() {
+        // Anchor "Factuur" matches; remaining text is ": FAC-001" — colon must be stripped
+        MappingField field = new MappingField(
+            "invoice_no", "Factuur", MappingField.PositionRule.SAME_LINE, null, "string", true);
+        MappingDefinition mapping = new MappingDefinition(null, null, List.of(field), null);
+
+        ExtractionResult result = extractor.extract(mapping, doc("Factuur: FAC-001"));
+
+        assertThat(result.fields().get("invoice_no").rawText()).isEqualTo("FAC-001");
+    }
+
+    @Test
+    void same_line_trims_leading_equals_separator() {
+        MappingField field = new MappingField(
+            "ref", "Ref", MappingField.PositionRule.SAME_LINE, null, "string", false);
+        MappingDefinition mapping = new MappingDefinition(null, null, List.of(field), null);
+
+        ExtractionResult result = extractor.extract(mapping, doc("Ref= ABC123"));
+
+        assertThat(result.fields().get("ref").rawText()).isEqualTo("ABC123");
+    }
+
+    @Test
+    void next_line_trims_leading_separator() {
+        // On next-line extraction the value line might also start with a separator
+        MappingField field = new MappingField(
+            "client", "Klant", MappingField.PositionRule.NEXT_LINE, null, "string", true);
+        MappingDefinition mapping = new MappingDefinition(null, null, List.of(field), null);
+
+        ExtractionResult result = extractor.extract(mapping, doc("Klant", ": Acme Corp"));
+
+        assertThat(result.fields().get("client").rawText()).isEqualTo("Acme Corp");
     }
 }

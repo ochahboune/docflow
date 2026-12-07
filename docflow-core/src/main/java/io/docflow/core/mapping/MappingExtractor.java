@@ -58,8 +58,9 @@ public class MappingExtractor {
 
             switch (mf.position()) {
                 case SAME_LINE -> {
-                    // Value is the text after the anchor on the same line
-                    rawText = line.substring(m.end()).trim();
+                    // Value is the text after the anchor on the same line.
+                    // Strip leading label-separator chars (": ", "= ", "| ", etc.) left by the anchor.
+                    rawText = stripLeadingSeparator(line.substring(m.end()).trim());
                     valueLine = lineNo;
                 }
                 case NEXT_LINE -> {
@@ -67,7 +68,7 @@ public class MappingExtractor {
                         warnings.add("field '" + mf.name() + "': anchor on last line, no next line");
                         return new FieldValue(mf.name(), null, null, 0);
                     }
-                    rawText = lines.get(i + 1).trim();
+                    rawText = stripLeadingSeparator(lines.get(i + 1).trim());
                     valueLine = lineNo + 1;
                 }
                 case BLOCK -> {
@@ -92,12 +93,16 @@ public class MappingExtractor {
                 try {
                     Matcher vp = Pattern.compile(mf.valuePattern()).matcher(rawText);
                     if (vp.find()) {
-                        rawText = vp.group(vp.groupCount() > 0 ? 1 : 0);
+                        String g = vp.group(vp.groupCount() > 0 ? 1 : 0);
+                        rawText = g != null ? g : "";
                     } else {
                         warnings.add("field '" + mf.name() + "': value pattern did not match");
                         rawText = "";
                     }
-                } catch (Exception ignored) {}
+                } catch (Exception e) {
+                    warnings.add("field '" + mf.name() + "': invalid value pattern — " + e.getMessage());
+                    rawText = "";
+                }
             }
 
             if (rawText.isBlank()) {
@@ -113,6 +118,14 @@ public class MappingExtractor {
             warnings.add("required field '" + mf.name() + "' anchor not found");
         }
         return new FieldValue(mf.name(), null, null, 0);
+    }
+
+    private static final Pattern LEADING_SEPARATOR =
+        Pattern.compile("^[:\\=|.]+\\s*");
+
+    private static String stripLeadingSeparator(String s) {
+        if (s == null || s.isEmpty()) return s;
+        return LEADING_SEPARATOR.matcher(s).replaceFirst("");
     }
 
     private Object coerce(String raw, String type) {

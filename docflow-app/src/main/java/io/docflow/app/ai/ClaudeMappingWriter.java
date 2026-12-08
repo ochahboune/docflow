@@ -49,7 +49,7 @@ public class ClaudeMappingWriter implements MappingWriter {
         this(apiKey, defaultModel, logger, null);
     }
 
-    ClaudeMappingWriter(String apiKey, String defaultModel, ApiCallLogger logger, String baseUrl) {
+    public ClaudeMappingWriter(String apiKey, String defaultModel, ApiCallLogger logger, String baseUrl) {
         var builder = AnthropicOkHttpClient.builder().apiKey(apiKey);
         if (baseUrl != null) {
             builder.baseUrl(baseUrl);

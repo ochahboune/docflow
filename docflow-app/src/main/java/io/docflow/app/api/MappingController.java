@@ -123,10 +123,10 @@ public class MappingController {
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Map<String, Object>> submitMapping(@PathVariable Long id) {
         return mappingRepository.findById(id).map(m -> {
-            if (!"DRAFT".equals(m.getState())) {
+            if (!"DRAFT".equals(m.getState()) && !"NEEDS_UPDATE".equals(m.getState())) {
                 return ResponseEntity.status(HttpStatus.CONFLICT)
                     .<Map<String, Object>>body(Map.of("error",
-                        "Le mapping doit être à l'état Brouillon pour être soumis ; état actuel : " + m.getState()));
+                        "Le mapping doit être à l'état Brouillon ou À mettre à jour pour être soumis ; état actuel : " + m.getState()));
             }
             String def = m.getDefinition();
             if (def == null || def.isBlank() || def.strip().equals("{}")) {
@@ -242,7 +242,7 @@ public class MappingController {
 
             Map<String, Object> anonEx = new LinkedHashMap<>();
             anonEx.put("text", anonText.text());
-            anonEx.put("expected", anonymiseExpected(expected, anonText.tokenMap()));
+            anonEx.put("expected", anonymiseExpected(expected, anonText.tokenMap(), whitelistAnon));
             anonExamples.add(anonEx);
         }
 
@@ -400,7 +400,7 @@ public class MappingController {
             AnonymisedText anonText = whitelistAnon2.anonymise(text);
 
             anonExamples.add(Map.of("text", anonText.text(),
-                "expected", anonymiseExpected(expected, anonText.tokenMap())));
+                "expected", anonymiseExpected(expected, anonText.tokenMap(), whitelistAnon2)));
         }
 
         MappingDefinition current;
@@ -612,7 +612,8 @@ public class MappingController {
     }
 
     private Map<String, Object> anonymiseExpected(Map<String, Object> expected,
-                                                   Map<String, String> tokenMap) {
+                                                   Map<String, String> tokenMap,
+                                                   WhitelistAnonymiser anon) {
         Map<String, String> originalToToken = new LinkedHashMap<>();
         for (Map.Entry<String, String> e : tokenMap.entrySet()) {
             originalToToken.put(e.getValue(), e.getKey());
@@ -621,7 +622,12 @@ public class MappingController {
         for (Map.Entry<String, Object> e : expected.entrySet()) {
             String valStr = String.valueOf(e.getValue());
             String token = originalToToken.get(valStr);
-            result.put(e.getKey(), token != null ? token : valStr);
+            if (token == null) {
+                // Multi-word or value not in direct tokenMap — run through the shared session.
+                // The session already has tokens for each word so this is deterministic.
+                token = anon.anonymise(valStr).text();
+            }
+            result.put(e.getKey(), token);
         }
         return result;
     }
@@ -692,8 +698,6 @@ public class MappingController {
         List<Map<String, Object>> updated = new ArrayList<>();
 
         for (MappingEntity mapping : mappings) {
-            if ("VALIDATED".equals(mapping.getState())) continue; // never re-score validated
-
             MappingDefinition def;
             try {
                 def = yamlMapper.readValue(mapping.getDefinition(), MappingDefinition.class);
@@ -704,6 +708,12 @@ public class MappingController {
             mapping.setFailingFields(failingCsv.isEmpty() ? null : failingCsv);
             mapping.setExtractionDebugJson(result.debugJson());
             mapping.setUpdatedAt(LocalDateTime.now());
+
+            // VALIDATED mapping with newly-failing fields transitions to NEEDS_UPDATE
+            if ("VALIDATED".equals(mapping.getState()) && !result.failing().isEmpty()) {
+                mapping.setState("NEEDS_UPDATE");
+            }
+
             mappingRepository.save(mapping);
             updated.add(toMap(mapping));
         }

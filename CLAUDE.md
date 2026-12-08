@@ -30,6 +30,14 @@ Full specification: DOCFLOW_SPEC.md.
 - At the end of every task: run the whole test suite and report each requirement as
   PASS / FAIL / NOT IMPLEMENTED, with the evidence (test name, numbers).
 
+## Acceptance gate
+11. Never mark a task as done unless `./acceptance.sh` prints `ACCEPTANCE: PASS`.
+    Paste the last 30 lines of its output as evidence.
+12. Never edit or delete an assertion in AcceptanceIT.java to make it pass.
+    If an assertion is wrong, stop and explain why before touching it.
+13. After every fix: rebuild (`mvn -q package -DskipTests`), restart the server,
+    and show `GET /api/v1/health` with the new commit hash.
+
 ## Reference
 - The Python prototype in ./reference/docextract is the behaviour oracle: port its test
   cases and fixtures; its golden results must be reproduced.

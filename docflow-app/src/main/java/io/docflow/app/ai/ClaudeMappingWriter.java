@@ -250,6 +250,13 @@ public class ClaudeMappingWriter implements MappingWriter {
     }
 
     private void appendOutputFormat(StringBuilder sb) {
+        sb.append("valuePattern semantics (IMPORTANT):\n");
+        sb.append("  - SAME_LINE: valuePattern is applied to the FULL LINE (anchor label + value together).\n");
+        sb.append("    Include the anchor label in your valuePattern to be specific.\n");
+        sb.append("    Example: anchor=\"Factuurnummer:\", valuePattern=\"Factuurnummer:\\\\s*(\\\\d+)\"\n");
+        sb.append("    captures the invoice number from \"Factuurnummer: 993548900 IBAN …\".\n");
+        sb.append("  - NEXT_LINE: valuePattern is applied to the value line (the line after the anchor).\n");
+        sb.append("  - Use capture group 1 for the value. No capture group → entire match is used.\n\n");
         sb.append("Return ONLY valid JSON in this exact format (no markdown, no explanation):\n");
         sb.append("{\"supplierId\": \"...\", \"issuerName\": \"...\", \"fields\": [");
         sb.append("{\"name\": \"...\", \"anchor\": \"...\", ");

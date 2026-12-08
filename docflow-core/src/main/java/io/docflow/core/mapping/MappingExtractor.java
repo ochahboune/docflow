@@ -54,6 +54,10 @@ public class MappingExtractor {
             int lineNo = i + 1;  // 1-based
 
             String rawText;
+            // fullText is the complete source line for the value — tried first by valuePattern
+            // so that patterns which include the anchor label (e.g. "Factuurnummer:\s*(\d+)")
+            // match even though rawText has the label stripped away.
+            String fullText;
             int valueLine;
 
             switch (mf.position()) {
@@ -61,6 +65,7 @@ public class MappingExtractor {
                     // Value is the text after the anchor on the same line.
                     // Strip leading label-separator chars (": ", "= ", "| ", etc.) left by the anchor.
                     rawText = stripLeadingSeparator(line.substring(m.end()).trim());
+                    fullText = line;
                     valueLine = lineNo;
                 }
                 case NEXT_LINE -> {
@@ -69,6 +74,7 @@ public class MappingExtractor {
                         return new FieldValue(mf.name(), null, null, 0);
                     }
                     rawText = stripLeadingSeparator(lines.get(i + 1).trim());
+                    fullText = lines.get(i + 1);
                     valueLine = lineNo + 1;
                 }
                 case BLOCK -> {
@@ -80,21 +86,29 @@ public class MappingExtractor {
                         j++;
                     }
                     rawText = sb.toString().trim();
+                    fullText = rawText;
                     valueLine = lineNo + 1;
                 }
                 default -> {
                     rawText = line.substring(m.end()).trim();
+                    fullText = line;
                     valueLine = lineNo;
                 }
             }
 
-            // Apply value pattern if specified
+            // Apply value pattern if specified.
+            // Try the stripped after-anchor text first (preserves existing behaviour for
+            // value-only patterns).  If no match, retry on the full source line so that
+            // patterns that explicitly include the anchor label also work.
             if (mf.valuePattern() != null && !mf.valuePattern().isBlank()) {
                 try {
-                    Matcher vp = Pattern.compile(mf.valuePattern()).matcher(rawText);
-                    if (vp.find()) {
-                        String g = vp.group(vp.groupCount() > 0 ? 1 : 0);
-                        rawText = g != null ? g : "";
+                    Pattern vpPat = Pattern.compile(mf.valuePattern());
+                    String matched = tryValuePattern(vpPat, rawText);
+                    if (matched == null && !fullText.equals(rawText)) {
+                        matched = tryValuePattern(vpPat, fullText);
+                    }
+                    if (matched != null) {
+                        rawText = matched;
                     } else {
                         warnings.add("field '" + mf.name() + "': value pattern did not match");
                         rawText = "";
@@ -118,6 +132,13 @@ public class MappingExtractor {
             warnings.add("required field '" + mf.name() + "' anchor not found");
         }
         return new FieldValue(mf.name(), null, null, 0);
+    }
+
+    private static String tryValuePattern(Pattern vpPat, String text) {
+        Matcher vp = vpPat.matcher(text);
+        if (!vp.find()) return null;
+        String g = vp.groupCount() > 0 ? vp.group(1) : vp.group(0);
+        return g != null ? g : "";
     }
 
     private static final Pattern LEADING_SEPARATOR =

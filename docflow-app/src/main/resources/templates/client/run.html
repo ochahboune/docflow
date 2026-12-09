@@ -272,12 +272,14 @@
     if (Object.keys(result.computedValues).length > 0) {
       html += '<h4 style="margin:.5rem 0 .4rem;font-size:.8rem;color:#64748b;text-transform:uppercase;letter-spacing:.05em">Champs calculés</h4>';
       html += '<div>';
+      const labels = result.fieldLabels || {};
       for (const [k, v] of Object.entries(result.computedValues)) {
         if (v) {
+          const lbl = labels[k] || k;
           const display = preview.has(k)
             ? v + ' <span style="color:#94a3b8;font-size:.75rem">(provisoire)</span>'
             : v;
-          html += '<div class="result-row"><span class="result-key">' + k + '</span><span class="result-val">' + display + '</span></div>';
+          html += '<div class="result-row"><span class="result-key">' + lbl + '</span><span class="result-val">' + display + '</span></div>';
         }
       }
       html += '</div>';

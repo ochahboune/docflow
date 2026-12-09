@@ -10,5 +10,6 @@ public record ClientRunResult(
     boolean allPassed,
     boolean docxReady,
     boolean pending,
-    List<String> previewFields
+    List<String> previewFields,
+    Map<String, String> fieldLabels
 ) {}

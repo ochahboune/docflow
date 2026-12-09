@@ -136,13 +136,23 @@ public class ClientRunService {
             if (r.getField() != null && r.getLabel() != null) fromALabels.put(r.getField(), r.getLabel());
         }
 
+        // Build complete field label map: logic.yaml label > customer.yaml reader label > field name
+        Map<String, String> fieldLabels = new LinkedHashMap<>();
+        for (FieldDef f : logic.getFields()) {
+            if (f.isCollection()) continue;
+            String lbl = (f.getLabel() != null && !f.getLabel().isBlank())
+                ? f.getLabel()
+                : fromALabels.getOrDefault(f.getName(), f.getName());
+            fieldLabels.put(f.getName(), lbl);
+        }
+
         // Distinguish "doc never dropped" (FROM_A keys absent) from "dropped but field not found" (key present, blank)
         boolean docDropped = logic.getFields().stream()
             .filter(f -> !f.isCollection() && f.getSource() == FieldSource.FROM_A)
             .anyMatch(f -> fieldInputs.containsKey(f.getName()));
         if (!docDropped) {
             // No FROM_A keys at all → doc not yet dropped → show placeholder, no red
-            return new ClientRunResult(0, Map.of(), List.of(), false, false, true, List.of());
+            return new ClientRunResult(0, Map.of(), List.of(), false, false, true, List.of(), fieldLabels);
         }
 
         List<Map<String, String>> fromAErrors = new ArrayList<>();
@@ -157,7 +167,7 @@ public class ClientRunService {
             }
         }
         if (!fromAErrors.isEmpty()) {
-            return new ClientRunResult(0, Map.of(), fromAErrors, false, false, false, List.of());
+            return new ClientRunResult(0, Map.of(), fromAErrors, false, false, false, List.of(), fieldLabels);
         }
 
         // Inject SEQUENCE field values using peeked (not yet committed) sequence number — preview only
@@ -199,7 +209,7 @@ public class ClientRunService {
 
         // No sequence commit, no history write, no DOCX render in preview mode
         // docxReady = allPassed (download available when checks pass, via renderAndAllocate)
-        return new ClientRunResult(peekedSeq, computed, errors, allPassed, allPassed, false, previewFields);
+        return new ClientRunResult(peekedSeq, computed, errors, allPassed, allPassed, false, previewFields, fieldLabels);
     }
 
     // ---- renderAndAllocate (commit sequence, render DOCX, write history) ----

@@ -9,6 +9,7 @@ import io.docflow.core.gen.model.*;
 import io.docflow.core.gen.pkg.*;
 import io.docflow.core.gen.reader.*;
 import io.docflow.core.values.ValueParser;
+import org.apache.poi.xwpf.usermodel.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -60,27 +61,11 @@ public class AtelierService {
         Files.write(workspaceDir.resolve("template.docx"), bytes);
     }
 
-    /** Loads the expected (filled) document B and extracts its values as expected.json for ex-01. */
+    /** Loads the expected (filled) document B. Expected values are extracted on the fly in runTestFor()
+     *  by aligning this document against template.docx using {{field}} anchors. */
     public void loadDocumentBExpected(byte[] bytes, String filename) throws Exception {
         Files.write(workspaceDir.resolve("doc-b-expected-name.txt"), filename.getBytes());
         Files.write(workspaceDir.resolve("doc-b-expected" + ext(filename)), bytes);
-
-        // Extract values from expected B using the customer config (best effort)
-        String customerYaml = getCustomerYaml();
-        if (!customerYaml.isBlank()) {
-            try {
-                CustomerConfig config = CustomerConfig.parse(customerYaml);
-                ReadResult readResult = "xlsx".equals(ext(filename).replace(".", ""))
-                    ? XlsxExtractor.extract(bytes, config)
-                    : DocxExtractor.extract(bytes, config);
-                Map<String, Object> expected = new LinkedHashMap<>();
-                readResult.scalars().forEach((k, v) -> {
-                    if (v != null) expected.put(k, v instanceof java.math.BigDecimal bd
-                        ? bd.toPlainString() : v.toString());
-                });
-                if (!expected.isEmpty()) saveExpectedFor("ex-01", expected);
-            } catch (Exception ignored) {}
-        }
     }
 
     public String getDocumentBExpectedHtml() throws Exception {
@@ -280,7 +265,21 @@ public class AtelierService {
         }
 
         EvalResult evalResult = engine.evaluate(provided, readResult.collections());
-        Map<String, Object> expected = loadExpectedFor(exName);
+
+        // Determine expected values: template alignment takes priority over expected.json
+        Map<String, Object> expected;
+        byte[] templateBytes = loadTemplate();
+        byte[] filledBBytes = loadDocBExpected();
+        if (templateBytes != null && filledBBytes != null) {
+            try {
+                Map<String, Object> fromTemplate = extractExpectedFromTemplate(templateBytes, filledBBytes);
+                expected = fromTemplate.isEmpty() ? loadExpectedFor(exName) : fromTemplate;
+            } catch (Exception ignored) {
+                expected = loadExpectedFor(exName);
+            }
+        } else {
+            expected = loadExpectedFor(exName);
+        }
 
         List<FieldResult> results = new ArrayList<>();
         for (FieldDef fieldDef : logic.getFields()) {
@@ -298,7 +297,14 @@ public class AtelierService {
             if (evalError != null) {
                 matched = false; error = evalError;
             } else if (fieldDef.getSource() == FieldSource.SEQUENCE) {
-                matched = true; // sequence fields are never compared against B
+                // Compare B value against format pattern (not exact sequence number)
+                if (exp != null) {
+                    String fmt = fieldDef.getFormat() != null ? fieldDef.getFormat() : "{seq}";
+                    matched = matchesSequenceFormat(exp.toString(), fmt);
+                    if (!matched) error = "format inattendu pour " + name;
+                } else {
+                    matched = true; // sequence not in B → skip
+                }
             } else if (exp == null && (fieldDef.getSource() == FieldSource.FROM_A
                                     || fieldDef.getSource() == FieldSource.INPUT)) {
                 matched = true; // not expected in doc B, skip
@@ -454,6 +460,89 @@ public class AtelierService {
             Files.createDirectories(exDir);
             jsonMapper.writeValue(exDir.resolve("expected.json").toFile(), expected);
         } catch (IOException e) { throw new UncheckedIOException(e); }
+    }
+
+    // ---- template-B alignment helpers -----------------------------------------
+
+    /** Extract expected values from a filled B document by aligning with {{field}} anchors in template. */
+    static Map<String, Object> extractExpectedFromTemplate(byte[] templateDocx, byte[] filledDocx) throws Exception {
+        Map<String, Object> result = new LinkedHashMap<>();
+        try (XWPFDocument tmpl  = new XWPFDocument(new ByteArrayInputStream(templateDocx));
+             XWPFDocument filled = new XWPFDocument(new ByteArrayInputStream(filledDocx))) {
+
+            List<IBodyElement> tmplElems   = tmpl.getBodyElements();
+            List<IBodyElement> filledElems = filled.getBodyElements();
+            int count = Math.min(tmplElems.size(), filledElems.size());
+
+            for (int i = 0; i < count; i++) {
+                IBodyElement te = tmplElems.get(i);
+                IBodyElement fe = filledElems.get(i);
+                if (te instanceof XWPFParagraph tp && fe instanceof XWPFParagraph fp) {
+                    extractFromPair(tp.getText(), fp.getText(), result);
+                } else if (te instanceof XWPFTable tt && fe instanceof XWPFTable ft) {
+                    List<XWPFTableRow> tr = tt.getRows(), fr = ft.getRows();
+                    int rc = Math.min(tr.size(), fr.size());
+                    for (int r = 0; r < rc; r++) {
+                        List<XWPFTableCell> tc = tr.get(r).getTableCells();
+                        List<XWPFTableCell> fc = fr.get(r).getTableCells();
+                        int cc = Math.min(tc.size(), fc.size());
+                        for (int c = 0; c < cc; c++) {
+                            extractFromPair(tc.get(c).getText().trim(), fc.get(c).getText().trim(), result);
+                        }
+                    }
+                }
+            }
+        }
+        return result;
+    }
+
+    private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\{([a-zA-Z_][a-zA-Z0-9_]*)\\}\\}");
+
+    private static void extractFromPair(String tmplText, String filledText, Map<String, Object> result) {
+        Matcher m = PLACEHOLDER.matcher(tmplText);
+        if (!m.find()) return;
+        String fieldName = m.group(1);
+        int start = m.start(), end = m.end();
+        if (m.find()) return; // skip paragraphs with multiple placeholders
+
+        String prefix = tmplText.substring(0, start);
+        String suffix = tmplText.substring(end);
+        String value  = filledText;
+        if (!prefix.isEmpty() && value.startsWith(prefix)) value = value.substring(prefix.length());
+        if (!suffix.isEmpty() && value.endsWith(suffix))   value = value.substring(0, value.length() - suffix.length());
+        result.put(fieldName, value.trim());
+    }
+
+    /** Returns true when value matches the sequence format pattern (e.g. "FAC-{yyyy}-{seq:4}"). */
+    private static boolean matchesSequenceFormat(String value, String format) {
+        if (value == null || format == null) return false;
+        // Escape "." then substitute placeholders with digit patterns
+        String regex = format.replace(".", "\\.");
+        regex = regex.replace("{yyyy}", "\\d{4}");
+        regex = regex.replace("{yy}",   "\\d{2}");
+        regex = regex.replace("{seq}",  "\\d+");
+        Matcher m = Pattern.compile("\\{seq:(\\d+)\\}").matcher(regex);
+        StringBuilder sb = new StringBuilder();
+        while (m.find()) m.appendReplacement(sb, "\\\\d{" + m.group(1) + "}");
+        m.appendTail(sb);
+        return value.matches(sb.toString());
+    }
+
+    private byte[] loadTemplate() {
+        Path p = workspaceDir.resolve("template.docx");
+        try { return Files.exists(p) ? Files.readAllBytes(p) : null; }
+        catch (IOException e) { return null; }
+    }
+
+    private byte[] loadDocBExpected() {
+        Path namePath = workspaceDir.resolve("doc-b-expected-name.txt");
+        if (!Files.exists(namePath)) return null;
+        try {
+            String name = Files.readString(namePath);
+            if (name.endsWith(".pdf")) return null; // PDF not supported for alignment
+            Path p = workspaceDir.resolve("doc-b-expected" + ext(name));
+            return Files.exists(p) ? Files.readAllBytes(p) : null;
+        } catch (IOException e) { return null; }
     }
 
     private static String normalizeFrMA(String s) {

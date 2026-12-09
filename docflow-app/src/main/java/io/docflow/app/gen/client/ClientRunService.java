@@ -9,6 +9,7 @@ import io.docflow.core.gen.reader.*;
 import io.docflow.core.gen.render.CollectionRenderConfig;
 import io.docflow.core.gen.render.GenDocxRenderer;
 import io.docflow.core.gen.render.GenPdfConverter;
+import io.docflow.core.values.ValueParser;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -116,6 +117,29 @@ public class ClientRunService {
         Map<String, Object> provided = new LinkedHashMap<>(config.getDefaults());
         provided.putAll(fieldInputs);
 
+        // Normalize French/US-formatted numbers so the engine receives BigDecimal
+        normalizeNumericInputs(logic, provided);
+
+        // Validate FROM_A fields are present (must have been extracted from doc A)
+        Map<String, String> fromALabels = new HashMap<>();
+        for (ReaderDef r : config.getReaders()) {
+            if (r.getField() != null && r.getLabel() != null) fromALabels.put(r.getField(), r.getLabel());
+        }
+        List<Map<String, String>> fromAErrors = new ArrayList<>();
+        for (FieldDef f : logic.getFields()) {
+            if (!f.isCollection() && f.getSource() == FieldSource.FROM_A) {
+                Object v = provided.get(f.getName());
+                if (v == null || v.toString().isBlank()) {
+                    String label = fromALabels.getOrDefault(f.getName(), f.getName());
+                    fromAErrors.add(Map.of("field", f.getName(),
+                        "message", label + " : introuvable dans le document A"));
+                }
+            }
+        }
+        if (!fromAErrors.isEmpty()) {
+            return new ClientRunResult(0, Map.of(), fromAErrors, false, false);
+        }
+
         // Inject SEQUENCE field values using peeked (not yet committed) sequence number — preview only
         boolean hasSeqFields = logic.getFields().stream()
             .anyMatch(f -> f.getSource() == FieldSource.SEQUENCE);
@@ -170,6 +194,7 @@ public class ClientRunService {
         // Build provided values: defaults < fieldInputs + committed sequence
         Map<String, Object> provided = new LinkedHashMap<>(config.getDefaults());
         provided.putAll(fieldInputs);
+        normalizeNumericInputs(logic, provided);
         for (FieldDef f : logic.getFields()) {
             if (f.getSource() == FieldSource.SEQUENCE) {
                 provided.put(f.getName(), formatSequence(
@@ -308,6 +333,24 @@ public class ClientRunService {
         }
         m.appendTail(sb);
         return sb.toString();
+    }
+
+    /** Converts AMOUNT/PERCENT/NUMBER string inputs to BigDecimal so the engine never sees formatted strings. */
+    private static void normalizeNumericInputs(TransformLogic logic, Map<String, Object> provided) {
+        for (FieldDef f : logic.getFields()) {
+            if (f.isCollection()) continue;
+            FieldSource src = f.getSource();
+            if (src == FieldSource.FORMULA || src == FieldSource.SEQUENCE) continue;
+            if (f.getType() != FieldType.AMOUNT && f.getType() != FieldType.PERCENT
+                    && f.getType() != FieldType.NUMBER) continue;
+            Object v = provided.get(f.getName());
+            if (v instanceof String s && !s.isBlank()) {
+                // Replace narrow NBSP (U+202F) and NBSP (U+00A0) with ASCII space so ValueParser handles them
+                String normalized = s.replace(' ', ' ').replace(' ', ' ');
+                BigDecimal bd = ValueParser.parseNumber(normalized);
+                if (bd != null) provided.put(f.getName(), bd);
+            }
+        }
     }
 
     static String formatAmount(Object v, String format) {

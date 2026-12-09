@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayOutputStream;
+import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -235,6 +236,48 @@ class ClientRunServiceTest {
         assertThat(r1.sequence()).isNotEqualTo(r2.sequence());
         assertThat(r1.sequence()).isGreaterThan(0);
         assertThat(r2.sequence()).isGreaterThan(r1.sequence());
+    }
+
+    // ---- Blocker 1: formatted display values must not corrupt the engine ---------
+
+    @Test
+    void generate_withVariousFrMAFormats_allParsed() throws Exception {
+        // All these taux strings represent 3000.00 in various locales/display formats.
+        // After extract() the UI shows "3 000,00" (fr-MA with U+202F); when that value
+        // is sent back to generate(), the engine must not reject it.
+        for (String taux : List.of(
+                "3 000,00",   // narrow no-break space + comma (output of formatAmount)
+                "3 000,00",   // non-breaking space + comma
+                "3 000,00",        // regular space + comma
+                "3000",            // plain integer
+                "3000.00",         // canonical dot decimal
+                "3,000.00")) {     // US thousands comma + dot decimal
+            Map<String, String> inputs = Map.of("jours", "19", "taux", taux);
+            ClientRunResult result = runService.generate(packageId, inputs);
+
+            assertThat(result.errors()).as("errors for taux='%s'".formatted(taux)).isEmpty();
+            String raw = result.computedValues().get("montant_ht")
+                .replaceAll("[\\u202F\\u00A0\\s]", "").replace(",", ".");
+            assertThat(new BigDecimal(raw))
+                .as("montant_ht for taux='%s'".formatted(taux))
+                .isEqualByComparingTo("57000.00");
+        }
+    }
+
+    // ---- Blocker 1: missing FROM_A field → user-friendly error ----------------
+
+    @Test
+    void generate_missingFromAField_returnsIntrouvableError() throws Exception {
+        // No "jours" key — simulates extract() not finding the field in doc A
+        Map<String, String> inputs = Map.of("taux", "3000.00");
+        ClientRunResult result = runService.generate(packageId, inputs);
+
+        assertThat(result.allPassed()).isFalse();
+        assertThat(result.errors())
+            .anyMatch(e -> e.getOrDefault("message", "").contains("introuvable dans le document A"));
+        // The reader label "Nombre de jours" must appear in the message
+        assertThat(result.errors())
+            .anyMatch(e -> e.getOrDefault("message", "").contains("Nombre de jours"));
     }
 
     // helpers

@@ -577,6 +577,180 @@ class AtelierServiceTest {
             .hasMessageContaining("montant_ht");
     }
 
+    // ---- Blocker 2: expected values read from template alignment, not customer.yaml ----
+
+    private static final String CRA_LOGIC_YAML = """
+        version: "1"
+        name: "CRA → Facture"
+        fields:
+          - name: client
+            type: text
+            source: from_a
+          - name: mois
+            type: text
+            source: from_a
+          - name: jours
+            type: number
+            source: from_a
+          - name: taux
+            type: amount
+            source: from_a
+          - name: taux_tva
+            type: number
+            source: input
+            default: "20"
+          - name: numero
+            type: id
+            source: sequence
+            format: "FAC-{yyyy}-{seq:4}"
+          - name: montant_ht
+            type: amount
+            source: formula
+            formula: "jours * taux"
+          - name: montant_tva
+            type: amount
+            source: formula
+            formula: "round(montant_ht * taux_tva / 100, 2)"
+          - name: montant_ttc
+            type: amount
+            source: formula
+            formula: "montant_ht + montant_tva"
+          - name: montant_en_lettres
+            type: text
+            source: formula
+            formula: "words_fr(montant_ttc)"
+        checks: []
+        """;
+
+    private static final String CRA_CUSTOMER_YAML = """
+        version: "1"
+        readers:
+          - field: client
+            label: "Client"
+            where: same_line
+            type: text
+          - field: mois
+            label: "Mois"
+            where: same_line
+            type: text
+          - field: jours
+            label: "Nombre de jours"
+            where: same_line
+            type: number
+          - field: taux
+            label: "Taux journalier"
+            where: same_line
+            type: amount
+        collection_readers: []
+        """;
+
+    @Test
+    void runTest_correctCRA_withTemplateAndFilledB_allTenFieldsPass() throws Exception {
+        byte[] docA = docxWithLines(
+            "Client : Atlas Conseil SARL",
+            "Mois : novembre 2026",
+            "Nombre de jours : 19",
+            "Taux journalier : 3000"
+        );
+        // Template with one {{field}} per paragraph
+        byte[] template = docxWithLines(
+            "Client : {{client}}",
+            "Mois : {{mois}}",
+            "Nombre de jours : {{jours}}",
+            "Taux : {{taux}}",
+            "TVA : {{taux_tva}}",
+            "Numero : {{numero}}",
+            "Total HT : {{montant_ht}}",
+            "TVA montant : {{montant_tva}}",
+            "Total TTC : {{montant_ttc}}",
+            "En lettres : {{montant_en_lettres}}"
+        );
+        // Filled B — values match what the engine should compute for 19 × 3000, TVA 20%
+        byte[] filledB = docxWithLines(
+            "Client : Atlas Conseil SARL",
+            "Mois : novembre 2026",
+            "Nombre de jours : 19",
+            "Taux : 3000",
+            "TVA : 20",
+            "Numero : FAC-2026-0001",
+            "Total HT : 57000.00",
+            "TVA montant : 11400.00",
+            "Total TTC : 68400.00",
+            "En lettres : soixante-huit mille quatre cents dirhams"
+        );
+
+        service.loadDocumentA(docA, "cra.docx");
+        service.loadDocumentB(template, "template.docx");
+        service.loadDocumentBExpected(filledB, "b_filled.docx");
+        service.updateLogicYaml(CRA_LOGIC_YAML);
+        service.updateCustomerYaml(CRA_CUSTOMER_YAML);
+
+        TestReport report = service.runTest();
+
+        assertThat(report.allPassed()).as("allPassed").isTrue();
+        assertThat(report.exportEnabled()).as("exportEnabled").isTrue();
+        assertThat(report.fields()).as("no failing fields")
+            .noneMatch(f -> !f.matched());
+        // numero is sequence: format matched, not exact value
+        assertThat(report.fieldResult("numero").matched()).isTrue();
+    }
+
+    @Test
+    void runTest_wrongFormula_withTemplateB_montantHtFailsWithMessage() throws Exception {
+        byte[] docA = docxWithLines(
+            "Client : Atlas Conseil SARL",
+            "Mois : novembre 2026",
+            "Nombre de jours : 19",
+            "Taux journalier : 3000"
+        );
+        byte[] template = docxWithLines(
+            "Client : {{client}}",
+            "Mois : {{mois}}",
+            "Nombre de jours : {{jours}}",
+            "Taux : {{taux}}",
+            "TVA : {{taux_tva}}",
+            "Numero : {{numero}}",
+            "Total HT : {{montant_ht}}",
+            "TVA montant : {{montant_tva}}",
+            "Total TTC : {{montant_ttc}}",
+            "En lettres : {{montant_en_lettres}}"
+        );
+        byte[] filledB = docxWithLines(
+            "Client : Atlas Conseil SARL",
+            "Mois : novembre 2026",
+            "Nombre de jours : 19",
+            "Taux : 3000",
+            "TVA : 20",
+            "Numero : FAC-2026-0001",
+            "Total HT : 57000.00",   // correct expected (19 × 3000)
+            "TVA montant : 11400.00",
+            "Total TTC : 68400.00",
+            "En lettres : soixante-huit mille quatre cents dirhams"
+        );
+
+        // Wrong formula: jours + taux instead of jours * taux (19+3000=3019, not 57000)
+        String wrongLogic = CRA_LOGIC_YAML.replace(
+            "formula: \"jours * taux\"",
+            "formula: \"jours + taux\"");
+
+        service.loadDocumentA(docA, "cra.docx");
+        service.loadDocumentB(template, "template.docx");
+        service.loadDocumentBExpected(filledB, "b_filled.docx");
+        service.updateLogicYaml(wrongLogic);
+        service.updateCustomerYaml(CRA_CUSTOMER_YAML);
+
+        TestReport report = service.runTest();
+
+        assertThat(report.allPassed()).as("allPassed must be false").isFalse();
+        assertThat(report.exportEnabled()).as("export must be blocked").isFalse();
+        FieldResult montant = report.fieldResult("montant_ht");
+        assertThat(montant.matched()).isFalse();
+        assertThat(montant.error()).contains("calculé");
+        // 19 + 3000 = 3019; expected is 57000
+        assertThat(montant.error()).containsAnyOf("3019", "3 019");
+        assertThat(montant.error()).containsAnyOf("57000", "57 000");
+    }
+
     // helpers
     private byte[] docxWithLines(String... lines) throws Exception {
         try (XWPFDocument doc = new XWPFDocument()) {

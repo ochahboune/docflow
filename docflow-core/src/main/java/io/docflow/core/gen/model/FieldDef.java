@@ -11,6 +11,7 @@ public class FieldDef {
     @JsonProperty("default")
     private String defaultValue;
     private String format;
+    private String label;
     private List<FieldDef> fields;
 
     public String getName() { return name; }
@@ -25,6 +26,8 @@ public class FieldDef {
     public void setDefaultValue(String defaultValue) { this.defaultValue = defaultValue; }
     public String getFormat() { return format; }
     public void setFormat(String format) { this.format = format; }
+    public String getLabel() { return label; }
+    public void setLabel(String label) { this.label = label; }
     public List<FieldDef> getFields() { return fields != null ? fields : List.of(); }
     public void setFields(List<FieldDef> fields) { this.fields = fields; }
     public boolean isCollection() { return type == FieldType.COLLECTION; }

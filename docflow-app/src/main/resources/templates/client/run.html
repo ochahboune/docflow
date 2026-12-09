@@ -78,8 +78,7 @@
           <label class="field-label"
                  th:title="${f.source() == 'from_a' ? 'Extrait du document A' : f.source() == 'input' ? 'Valeur saisie manuellement' : ''}">
             <span th:text="${f.label()}">Label</span>
-            <span class="source-badge" th:classappend="'source-' + ${f.source()}"
-                  th:text="${f.source()}">source</span>
+            <!-- badges hidden on client screen; kept in atelier -->
           </label>
           <input class="field-input"
                  type="text"
@@ -162,10 +161,8 @@
     document.querySelectorAll('#fields-form .field-input').forEach(el => {
       el.addEventListener('input', scheduleGenerate);
     });
-    // Initial compute if any default values
-    const hasDefaults = [...document.querySelectorAll('#fields-form .field-input')]
-      .some(el => el.value.trim() !== '');
-    if (hasDefaults) scheduleGenerate();
+    // Always trigger an initial compute (shows pending placeholder before drop, or computes defaults)
+    scheduleGenerate();
   });
 
   // ── Doc A extraction ─────────────────────────────────────────────────────
@@ -248,7 +245,14 @@
     const panel = document.getElementById('results-panel');
     let html = '';
 
-    // Bug 10: clear previous error state on success
+    // Before first doc drop: show placeholder, nothing in red
+    if (result.pending) {
+      panel.innerHTML = '<p class="empty-state">Déposez un document A ou saisissez les valeurs.</p>';
+      document.getElementById('download-docx-btn').disabled = true;
+      document.getElementById('download-pdf-btn').disabled = true;
+      return;
+    }
+
     if (result.allPassed) {
       html += '<p class="check-pass" style="margin:0 0 .75rem;font-size:.9rem">&#x2713; Tous les contrôles passent</p>';
       document.getElementById('download-docx-btn').disabled = false;
@@ -260,17 +264,20 @@
         html += '<div class="check-fail" style="font-size:.8rem;padding:.2rem 0">&#x2717; <strong>' + e.field + '</strong> — ' + e.message + '</div>';
       }
       html += '</div>';
-      // Clear download buttons on failure
       document.getElementById('download-docx-btn').disabled = true;
       document.getElementById('download-pdf-btn').disabled = true;
     }
 
+    const preview = new Set(result.previewFields || []);
     if (Object.keys(result.computedValues).length > 0) {
       html += '<h4 style="margin:.5rem 0 .4rem;font-size:.8rem;color:#64748b;text-transform:uppercase;letter-spacing:.05em">Champs calculés</h4>';
       html += '<div>';
       for (const [k, v] of Object.entries(result.computedValues)) {
         if (v) {
-          html += '<div class="result-row"><span class="result-key">' + k + '</span><span class="result-val">' + v + '</span></div>';
+          const display = preview.has(k)
+            ? v + ' <span style="color:#94a3b8;font-size:.75rem">(provisoire)</span>'
+            : v;
+          html += '<div class="result-row"><span class="result-key">' + k + '</span><span class="result-val">' + display + '</span></div>';
         }
       }
       html += '</div>';
@@ -292,7 +299,7 @@
     const a = document.createElement('a');
     a.href = url; a.download = 'document.docx'; a.click();
     URL.revokeObjectURL(url);
-    setTimeout(refreshHistory, 1500);
+    setTimeout(() => { refreshHistory(); scheduleGenerate(); }, 1500);
   }
 
   async function downloadPdf() {
@@ -308,7 +315,7 @@
     const a = document.createElement('a');
     a.href = url; a.download = 'document.pdf'; a.click();
     URL.revokeObjectURL(url);
-    setTimeout(refreshHistory, 1500);
+    setTimeout(() => { refreshHistory(); scheduleGenerate(); }, 1500);
   }
 
   function refreshHistory() {

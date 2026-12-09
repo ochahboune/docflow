@@ -99,7 +99,7 @@ public class ClientController {
             return ResponseEntity.ok(result);
         } catch (Exception e) {
             return ResponseEntity.internalServerError().body(
-                new ClientRunResult(0, Map.of(), List.of(Map.of("field", "_engine", "message", e.getMessage())), false, false));
+                new ClientRunResult(0, Map.of(), List.of(Map.of("field", "_engine", "message", e.getMessage())), false, false, false, List.of()));
         }
     }
 

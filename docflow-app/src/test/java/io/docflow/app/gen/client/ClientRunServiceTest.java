@@ -339,6 +339,103 @@ class ClientRunServiceTest {
         assertThat(svc2.getHistory(seqPkgId)).hasSize(2);
     }
 
+    // ---- P1: generate returns pending=true before any doc is dropped ---------
+
+    @Test
+    void generate_beforeDocDrop_returnsPendingTrue() throws Exception {
+        Map<String, String> inputs = Map.of(); // no FROM_A keys
+        ClientRunResult result = runService.generate(packageId, inputs);
+
+        assertThat(result.pending()).as("pending=true before drop").isTrue();
+        assertThat(result.errors()).isEmpty();
+    }
+
+    // ---- P1: generate includes previewFields for sequence fields --------------
+
+    @Test
+    void generate_sequenceField_appearsInPreviewFields() throws Exception {
+        SigningService signing2 = new SigningService(tempDir.toString());
+        PackageStore store2 = new PackageStore(tempDir.toString(), signing2);
+        ClientRunService svc2 = new ClientRunService(tempDir.toString(), store2);
+
+        String seqLogic = """
+            version: "1"
+            name: "Preview Seq"
+            fields:
+              - name: jours
+                type: number
+                source: from_a
+              - name: taux
+                type: amount
+                source: from_a
+              - name: numero_fac
+                type: id
+                source: sequence
+                format: "FAC-{yyyy}-{seq:4}"
+              - name: montant_ht
+                type: amount
+                source: formula
+                formula: "jours * taux"
+            checks: []
+            """;
+        byte[] docA = buildDocx("Nombre de jours : 19", "Taux journalier : 3000");
+        DfpkgContents contents = new DfpkgContents(seqLogic, CUSTOMER_YAML, null,
+            List.of(new ExamplePair("ex-01", docA, "docx", Map.of("montant_ht", "57000.00"))));
+        byte[] pkg = DfpkgWriter.write(contents, "Preview Seq", "1.0.0",
+            signing2.privateKey(), signing2.publicKeyBase64());
+        String seqPkgId = store2.importPackage(pkg);
+
+        Map<String, String> inputs = Map.of("jours", "19", "taux", "3000.00");
+        ClientRunResult result = svc2.generate(seqPkgId, inputs);
+
+        assertThat(result.previewFields())
+            .as("sequence field listed as preview")
+            .contains("numero_fac");
+        assertThat(result.computedValues().get("numero_fac"))
+            .as("preview value formatted")
+            .matches("FAC-\\d{4}-\\d{4}");
+    }
+
+    // ---- P4: logic.yaml label: takes precedence over customer.yaml label ------
+
+    @Test
+    void prepareFields_logicYamlLabel_precedesReaderLabel() throws Exception {
+        SigningService signing2 = new SigningService(tempDir.toString());
+        PackageStore store2 = new PackageStore(tempDir.toString(), signing2);
+        ClientRunService svc2 = new ClientRunService(tempDir.toString(), store2);
+
+        // logic.yaml has label: for jours; customer.yaml reader also has a label for jours
+        String logicWithLabel = """
+            version: "1"
+            name: "Label Test"
+            fields:
+              - name: jours
+                type: number
+                source: from_a
+                label: "Nombre de jours travaillés"
+              - name: taux
+                type: amount
+                source: from_a
+              - name: montant_ht
+                type: amount
+                source: formula
+                formula: "jours * taux"
+            checks: []
+            """;
+        byte[] docA = buildDocx("Nombre de jours : 19", "Taux journalier : 3000");
+        DfpkgContents contents = new DfpkgContents(logicWithLabel, CUSTOMER_YAML, null,
+            List.of(new ExamplePair("ex-01", docA, "docx", Map.of("montant_ht", "57000.00"))));
+        byte[] pkg = DfpkgWriter.write(contents, "Label Test", "1.0.0",
+            signing2.privateKey(), signing2.publicKeyBase64());
+        String pkgId = store2.importPackage(pkg);
+
+        List<FieldInfo> fields = svc2.prepareFields(pkgId);
+        FieldInfo joursField = fields.stream().filter(f -> f.name().equals("jours")).findFirst().orElseThrow();
+
+        // logic.yaml label "Nombre de jours travaillés" must win over customer.yaml "Nombre de jours"
+        assertThat(joursField.label()).isEqualTo("Nombre de jours travaillés");
+    }
+
     // ---- Blocker 1: missing FROM_A field → user-friendly error ----------------
 
     @Test

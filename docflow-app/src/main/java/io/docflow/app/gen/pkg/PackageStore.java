@@ -29,8 +29,12 @@ public class PackageStore {
 
     /**
      * Imports a .dfpkg file: verifies signature, replays all examples, stores if everything passes.
-     * Deduplicates by SHA-256: if same bytes already imported, returns existing id.
-     * @return the assigned package id
+     * <p>Deduplication strategy (in order):
+     * <ol>
+     *   <li>SHA-256 match → identical bytes already installed; return existing id.</li>
+     *   <li>Same package name → replace in-place (backup previous version for rollback); return same id.</li>
+     *   <li>New name → assign a fresh UUID.</li>
+     * </ol>
      */
     public String importPackage(byte[] dfpkgBytes) throws Exception {
         DfpkgContents contents = DfpkgReader.read(dfpkgBytes, signingService.publicKey());
@@ -41,8 +45,10 @@ public class PackageStore {
                 "Les exemples ont échoué au rejeu : " + String.join(", ", failures));
         }
 
-        // Deduplication: check if same bytes already stored
         String hexHash = sha256hex(dfpkgBytes);
+        String incomingName = extractName(contents.logicYaml());
+
+        // 1. Exact same bytes → already installed
         try (Stream<Path> s = Files.list(storeDir)) {
             Optional<Path> existing = s
                 .filter(p -> p.toString().endsWith(".sha256"))
@@ -52,16 +58,47 @@ public class PackageStore {
                 })
                 .findFirst();
             if (existing.isPresent()) {
-                // Return existing id
                 String existingId = existing.get().getFileName().toString().replace(".sha256", "");
                 if (Files.exists(storeDir.resolve(existingId + ".dfpkg"))) return existingId;
             }
         }
 
+        // 2. Same name → replace in-place, backup previous version for rollback
+        try (Stream<Path> s = Files.list(storeDir)) {
+            List<Path> pkgFiles = s.filter(p -> p.toString().endsWith(".dfpkg")
+                                              && !p.getFileName().toString().contains("-previous"))
+                .toList();
+            for (Path p : pkgFiles) {
+                try {
+                    byte[] existing = Files.readAllBytes(p);
+                    DfpkgContents existingContents = DfpkgReader.read(existing, null);
+                    if (incomingName.equals(extractName(existingContents.logicYaml()))) {
+                        String existingId = p.getFileName().toString().replace(".dfpkg", "");
+                        // Backup current version
+                        Files.copy(p, storeDir.resolve(existingId + "-previous.dfpkg"),
+                            java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                        // Replace with new version
+                        Files.write(p, dfpkgBytes);
+                        Files.writeString(storeDir.resolve(existingId + ".sha256"), hexHash);
+                        return existingId;
+                    }
+                } catch (Exception ignored) {}
+            }
+        }
+
+        // 3. New name → fresh id
         String id = UUID.randomUUID().toString();
         Files.write(storeDir.resolve(id + ".dfpkg"), dfpkgBytes);
         Files.writeString(storeDir.resolve(id + ".sha256"), hexHash);
         return id;
+    }
+
+    /** Returns the previous version of a package (before the last re-import), or null if none. */
+    public DfpkgContents loadPreviousPackage(String id) {
+        Path prev = storeDir.resolve(id + "-previous.dfpkg");
+        if (!Files.exists(prev)) return null;
+        try { return DfpkgReader.read(Files.readAllBytes(prev), null); }
+        catch (Exception e) { return null; }
     }
 
     public void deletePackage(String id) throws java.io.IOException {
@@ -82,7 +119,8 @@ public class PackageStore {
         List<ImportedPackageInfo> result = new ArrayList<>();
         try (Stream<Path> stream = Files.list(storeDir)) {
             List<Path> files = stream
-                .filter(p -> p.toString().endsWith(".dfpkg"))
+                .filter(p -> p.toString().endsWith(".dfpkg")
+                          && !p.getFileName().toString().contains("-previous"))
                 .sorted()
                 .toList();
             for (Path p : files) {

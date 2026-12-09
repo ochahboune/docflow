@@ -8,5 +8,7 @@ public record ClientRunResult(
     Map<String, String> computedValues,
     List<Map<String, String>> errors,
     boolean allPassed,
-    boolean docxReady
+    boolean docxReady,
+    boolean pending,
+    List<String> previewFields
 ) {}

@@ -59,13 +59,19 @@ public class ClientRunService {
             .filter(f -> !f.isCollection()
                       && f.getSource() != FieldSource.FORMULA
                       && f.getSource() != FieldSource.SEQUENCE)
-            .map(f -> new FieldInfo(
-                f.getName(),
-                f.getType() != null ? f.getType().name().toLowerCase() : "text",
-                f.getSource() != null ? f.getSource().name().toLowerCase() : "input",
-                f.getDefaultValue() != null ? f.getDefaultValue() : "",
-                labels.getOrDefault(f.getName(), f.getName())
-            ))
+            .map(f -> {
+                // Priority: logic.yaml label > customer.yaml reader label > field name
+                String lbl = (f.getLabel() != null && !f.getLabel().isBlank())
+                    ? f.getLabel()
+                    : labels.getOrDefault(f.getName(), f.getName());
+                return new FieldInfo(
+                    f.getName(),
+                    f.getType() != null ? f.getType().name().toLowerCase() : "text",
+                    f.getSource() != null ? f.getSource().name().toLowerCase() : "input",
+                    f.getDefaultValue() != null ? f.getDefaultValue() : "",
+                    lbl
+                );
+            })
             .toList();
     }
 
@@ -135,8 +141,8 @@ public class ClientRunService {
             .filter(f -> !f.isCollection() && f.getSource() == FieldSource.FROM_A)
             .anyMatch(f -> fieldInputs.containsKey(f.getName()));
         if (!docDropped) {
-            // No FROM_A keys at all → doc not yet dropped → show nothing in red
-            return new ClientRunResult(0, Map.of(), List.of(), false, false);
+            // No FROM_A keys at all → doc not yet dropped → show placeholder, no red
+            return new ClientRunResult(0, Map.of(), List.of(), false, false, true, List.of());
         }
 
         List<Map<String, String>> fromAErrors = new ArrayList<>();
@@ -151,7 +157,7 @@ public class ClientRunService {
             }
         }
         if (!fromAErrors.isEmpty()) {
-            return new ClientRunResult(0, Map.of(), fromAErrors, false, false);
+            return new ClientRunResult(0, Map.of(), fromAErrors, false, false, false, List.of());
         }
 
         // Inject SEQUENCE field values using peeked (not yet committed) sequence number — preview only
@@ -185,9 +191,15 @@ public class ClientRunService {
         // Also include any extra values not in logic fields (e.g. input pass-through)
         evalResult.values().forEach((k, v) -> computed.putIfAbsent(k, v != null ? v.toString() : ""));
 
+        // Collect sequence field names as preview fields (shown with "(provisoire)" in UI)
+        List<String> previewFields = logic.getFields().stream()
+            .filter(f -> f.getSource() == FieldSource.SEQUENCE)
+            .map(FieldDef::getName)
+            .toList();
+
         // No sequence commit, no history write, no DOCX render in preview mode
         // docxReady = allPassed (download available when checks pass, via renderAndAllocate)
-        return new ClientRunResult(peekedSeq, computed, errors, allPassed, allPassed);
+        return new ClientRunResult(peekedSeq, computed, errors, allPassed, allPassed, false, previewFields);
     }
 
     // ---- renderAndAllocate (commit sequence, render DOCX, write history) ----

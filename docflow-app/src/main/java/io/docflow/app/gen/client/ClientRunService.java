@@ -74,18 +74,36 @@ public class ClientRunService {
         DfpkgContents contents = packageStore.loadPackage(packageId);
         CustomerConfig config = contents.customerYaml() != null
             ? CustomerConfig.parse(contents.customerYaml()) : new CustomerConfig();
+        TransformLogic logic = TransformLogic.parse(contents.logicYaml());
         ReadResult readResult = switch (ext.toLowerCase()) {
             case "docx" -> DocxExtractor.extract(docABytes, config);
             case "xlsx" -> XlsxExtractor.extract(docABytes, config);
             case "pdf"  -> PdfExtractor.extract(docABytes, config);
             default     -> DocxExtractor.extract(docABytes, config);
         };
+
+        // Build field type map for formatting
+        Map<String, FieldType> fieldTypes = new HashMap<>();
+        Map<String, String> fieldFormats = new HashMap<>();
+        for (FieldDef f : logic.getFields()) {
+            if (f.getType() != null) fieldTypes.put(f.getName(), f.getType());
+            if (f.getFormat() != null) fieldFormats.put(f.getName(), f.getFormat());
+        }
+
         Map<String, String> result = new LinkedHashMap<>();
-        readResult.scalars().forEach((k, v) -> result.put(k, v != null ? v.toString() : ""));
+        readResult.scalars().forEach((k, v) -> {
+            if (v == null) { result.put(k, ""); return; }
+            FieldType ft = fieldTypes.get(k);
+            if ((ft == FieldType.AMOUNT || ft == FieldType.PERCENT) && v instanceof BigDecimal bd) {
+                result.put(k, formatAmount(bd, fieldFormats.get(k)));
+            } else {
+                result.put(k, v.toString());
+            }
+        });
         return result;
     }
 
-    // ---- generate (run the engine) -----------------------------------------
+    // ---- generate (run the engine — preview only, no history) -----------------
 
     public ClientRunResult generate(String packageId, Map<String, String> fieldInputs) throws Exception {
         DfpkgContents contents = packageStore.loadPackage(packageId);
@@ -98,7 +116,7 @@ public class ClientRunService {
         Map<String, Object> provided = new LinkedHashMap<>(config.getDefaults());
         provided.putAll(fieldInputs);
 
-        // Inject SEQUENCE field values using peeked (not yet committed) sequence number
+        // Inject SEQUENCE field values using peeked (not yet committed) sequence number — preview only
         boolean hasSeqFields = logic.getFields().stream()
             .anyMatch(f -> f.getSource() == FieldSource.SEQUENCE);
         int peekedSeq = hasSeqFields ? peekNextSequence(packageId) : 0;
@@ -129,38 +147,76 @@ public class ClientRunService {
         // Also include any extra values not in logic fields (e.g. input pass-through)
         evalResult.values().forEach((k, v) -> computed.putIfAbsent(k, v != null ? v.toString() : ""));
 
-        // Render DOCX + store run on success
-        boolean docxReady = false;
-        int sequence = 0;
-        if (allPassed) {
-            sequence = hasSeqFields ? commitSequence(packageId, peekedSeq) : consumeNextSequence(packageId);
-            if (contents.templateDocx() != null) {
-                try {
-                    // Build a render-values map with fr-MA formatted amounts
-                    Map<String, Object> renderValues = new LinkedHashMap<>(evalResult.values());
-                    for (FieldDef f : logic.getFields()) {
-                        Object v = renderValues.get(f.getName());
-                        if (v instanceof BigDecimal bd
-                                && (f.getType() == FieldType.AMOUNT || f.getType() == FieldType.PERCENT)) {
-                            renderValues.put(f.getName(), formatAmount(bd, f.getFormat()));
-                        }
-                    }
-                    List<CollectionRenderConfig> configs = buildCollectionConfigs(logic);
-                    byte[] docx = GenDocxRenderer.render(
-                        contents.templateDocx(),
-                        renderValues,
-                        evalResult.computedCollections(),
-                        configs);
-                    if (docx != null) {
-                        storeFile(packageId, sequence, "docx", docx);
-                        docxReady = true;
-                    }
-                } catch (Exception ignored) {}
+        // No sequence commit, no history write, no DOCX render in preview mode
+        // docxReady = allPassed (download available when checks pass, via renderAndAllocate)
+        return new ClientRunResult(peekedSeq, computed, errors, allPassed, allPassed);
+    }
+
+    // ---- renderAndAllocate (commit sequence, render DOCX, write history) ----
+
+    public RenderResult renderAndAllocate(String packageId, Map<String, String> fieldInputs) throws Exception {
+        DfpkgContents contents = packageStore.loadPackage(packageId);
+        TransformLogic logic = TransformLogic.parse(contents.logicYaml());
+        TransformEngine engine = TransformEngine.load(logic);
+        CustomerConfig config = contents.customerYaml() != null
+            ? CustomerConfig.parse(contents.customerYaml()) : new CustomerConfig();
+
+        // Determine sequence
+        boolean hasSeqFields = logic.getFields().stream()
+            .anyMatch(f -> f.getSource() == FieldSource.SEQUENCE);
+        int sequence = hasSeqFields ? commitSequence(packageId, peekNextSequence(packageId))
+                                    : consumeNextSequence(packageId);
+
+        // Build provided values: defaults < fieldInputs + committed sequence
+        Map<String, Object> provided = new LinkedHashMap<>(config.getDefaults());
+        provided.putAll(fieldInputs);
+        for (FieldDef f : logic.getFields()) {
+            if (f.getSource() == FieldSource.SEQUENCE) {
+                provided.put(f.getName(), formatSequence(
+                    f.getFormat() != null ? f.getFormat() : "{seq}", sequence));
             }
-            storeRunRecord(packageId, sequence, computed, allPassed);
         }
 
-        return new ClientRunResult(sequence, computed, errors, allPassed, docxReady);
+        EvalResult evalResult = engine.evaluate(provided, Map.of());
+
+        boolean allPassed = evalResult.errors().isEmpty();
+
+        // Convert computed values to string map, applying fr-MA format for amounts
+        Map<String, String> computed = new LinkedHashMap<>();
+        for (FieldDef f : logic.getFields()) {
+            Object v = evalResult.values().get(f.getName());
+            if (v == null) continue;
+            String formatted = (f.getType() == FieldType.AMOUNT || f.getType() == FieldType.PERCENT)
+                ? formatAmount(v, f.getFormat())
+                : v.toString();
+            computed.put(f.getName(), formatted);
+        }
+        evalResult.values().forEach((k, v) -> computed.putIfAbsent(k, v != null ? v.toString() : ""));
+
+        // Render DOCX if template available
+        byte[] docxBytes = null;
+        if (contents.templateDocx() != null) {
+            try {
+                Map<String, Object> renderValues = new LinkedHashMap<>(evalResult.values());
+                for (FieldDef f : logic.getFields()) {
+                    Object v = renderValues.get(f.getName());
+                    if (v instanceof BigDecimal bd
+                            && (f.getType() == FieldType.AMOUNT || f.getType() == FieldType.PERCENT)) {
+                        renderValues.put(f.getName(), formatAmount(bd, f.getFormat()));
+                    }
+                }
+                List<CollectionRenderConfig> configs = buildCollectionConfigs(logic);
+                docxBytes = GenDocxRenderer.render(
+                    contents.templateDocx(), renderValues,
+                    evalResult.computedCollections(), configs);
+                if (docxBytes != null) storeFile(packageId, sequence, "docx", docxBytes);
+            } catch (Exception ignored) {}
+        }
+
+        // Write history record
+        storeRunRecord(packageId, sequence, computed, allPassed);
+
+        return new RenderResult(sequence, docxBytes);
     }
 
     // ---- downloads ---------------------------------------------------------

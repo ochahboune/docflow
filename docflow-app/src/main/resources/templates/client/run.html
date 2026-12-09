@@ -241,10 +241,9 @@
 
     // Bug 10: clear previous error state on success
     if (result.allPassed) {
-      html += '<p class="check-pass" style="margin:0 0 .75rem;font-size:.9rem">&#x2713; Tous les contrôles passent — Document #' + String(result.sequence).padStart(4,'0') + '</p>';
-      document.getElementById('download-docx-btn').disabled = !result.docxReady;
-      document.getElementById('download-pdf-btn').disabled = !result.docxReady;
-      window._lastSeq = result.sequence;
+      html += '<p class="check-pass" style="margin:0 0 .75rem;font-size:.9rem">&#x2713; Tous les contrôles passent</p>';
+      document.getElementById('download-docx-btn').disabled = false;
+      document.getElementById('download-pdf-btn').disabled = false;
     } else {
       html += '<p class="check-fail" style="margin:0 0 .75rem;font-size:.9rem">&#x2717; ' + result.errors.length + ' contrôle(s) échoué(s)</p>';
       html += '<div style="margin-bottom:.75rem">';
@@ -271,14 +270,36 @@
     panel.innerHTML = html;
   }
 
-  function downloadDocx() {
-    const seq = window._lastSeq || 0;
-    window.location.href = '/client/run/' + packageId + '/download/docx?seq=' + seq;
+  async function downloadDocx() {
+    const values = collectFieldValues();
+    const resp = await fetch('/client/run/' + packageId + '/download/docx', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', [getTokenHeader()]: getToken()},
+        body: JSON.stringify(values)
+    });
+    if (!resp.ok) { alert('Erreur génération'); return; }
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'document.docx'; a.click();
+    URL.revokeObjectURL(url);
+    setTimeout(refreshHistory, 1500);
   }
 
-  function downloadPdf() {
-    const seq = window._lastSeq || 0;
-    window.location.href = '/client/run/' + packageId + '/download/pdf?seq=' + seq;
+  async function downloadPdf() {
+    const values = collectFieldValues();
+    const resp = await fetch('/client/run/' + packageId + '/download/pdf', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', [getTokenHeader()]: getToken()},
+        body: JSON.stringify(values)
+    });
+    if (!resp.ok) { alert('Erreur génération PDF'); return; }
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'document.pdf'; a.click();
+    URL.revokeObjectURL(url);
+    setTimeout(refreshHistory, 1500);
   }
 
   function refreshHistory() {

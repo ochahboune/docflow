@@ -2,6 +2,7 @@ package io.docflow.app.acceptance;
 
 import io.docflow.app.gen.client.ClientRunResult;
 import io.docflow.app.gen.client.ClientRunService;
+import io.docflow.app.gen.client.RenderResult;
 import io.docflow.app.gen.pkg.PackageStore;
 import io.docflow.app.gen.signing.SigningService;
 import io.docflow.core.gen.engine.TransformEngine;
@@ -146,12 +147,15 @@ class GenAcceptanceIT {
 
         assertThat(result.allPassed()).as("allPassed").isTrue();
         assertThat(result.errors()).as("errors").isEmpty();
-        assertThat(result.sequence()).as("sequence > 0").isGreaterThan(0);
         assertThat(result.computedValues().get("montant_ht")).isEqualTo("57 000,00");
         assertThat(result.computedValues().get("montant_tva")).isEqualTo("11 400,00");
         assertThat(result.computedValues().get("montant_ttc")).isEqualTo("68 400,00");
         assertThat(result.computedValues().get("montant_en_lettres"))
             .isEqualTo("soixante-huit mille quatre cents dirhams");
+
+        // renderAndAllocate commits sequence and writes history
+        RenderResult rr = clientRunService.renderAndAllocate(pkgId, inputs);
+        assertThat(rr.sequence()).as("sequence > 0").isGreaterThan(0);
     }
 
     // ── 3. Invoice → next invoice: increment(numero) works correctly ──────────

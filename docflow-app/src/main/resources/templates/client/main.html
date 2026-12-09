@@ -27,7 +27,6 @@
 <body>
 <div class="toolbar">
   <h1>Client Docflow</h1>
-  <a href="/atelier" style="color:white;font-size:.85rem;text-decoration:none">&#8592; Atelier</a>
 </div>
 
 <div class="content">
@@ -107,9 +106,19 @@
       '<div class="model-card">' +
         '<div><div class="model-name">' + pkg.name + '</div>' +
         '<div class="model-meta">' + pkg.exampleCount + ' exemple(s)</div></div>' +
-        '<div style="font-size:.75rem;color:#94a3b8;font-family:monospace">' + pkg.id.substring(0,8) + '</div>' +
+        '<div style="font-size:.75rem;color:#94a3b8;font-family:monospace;margin-right:.5rem">' + pkg.id.substring(0,8) + '</div>' +
+        '<a href="/client/run/' + pkg.id + '" class="btn-primary" style="text-decoration:none;padding:.4rem .8rem;border-radius:4px;font-size:.85rem">Ouvrir</a>' +
+        '<button class="btn-danger" style="background:#dc2626;color:white;margin-left:.5rem" onclick="deleteModel(\'' + pkg.id + '\')">Supprimer</button>' +
       '</div>'
     ).join('');
+  }
+
+  function deleteModel(id) {
+    if (!confirm('Supprimer ce modèle ?')) return;
+    fetch('/client/models/' + id, {method: 'DELETE', headers: {'X-XSRF-TOKEN': getToken()}})
+      .then(r => { if (r.ok) return fetch('/client/models').then(r2 => r2.json()); })
+      .then(pkgs => { if (pkgs) refreshModelList(pkgs); })
+      .catch(err => alert('Erreur : ' + err));
   }
 
   document.getElementById('drop-zone').addEventListener('click', () => {

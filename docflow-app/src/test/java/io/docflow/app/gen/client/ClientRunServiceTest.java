@@ -83,27 +83,26 @@ class ClientRunServiceTest {
         assertThat(result.computedValues().get("montant_ht")).isEqualTo("57 000,00");
     }
 
-    // ---- 2. sequence increments on each successful run ----------------------
+    // ---- 2. sequence increments on each renderAndAllocate call ----------------------
 
     @Test
-    void generate_sequenceIncrements_afterSuccessfulRun() throws Exception {
+    void renderAndAllocate_sequenceIncrements_afterSuccessfulRun() throws Exception {
         Map<String, String> inputs = Map.of("jours", "19", "taux", "3000.00");
 
-        ClientRunResult r1 = runService.generate(packageId, inputs);
-        ClientRunResult r2 = runService.generate(packageId, inputs);
+        RenderResult r1 = runService.renderAndAllocate(packageId, inputs);
+        RenderResult r2 = runService.renderAndAllocate(packageId, inputs);
 
-        assertThat(r1.allPassed()).isTrue();
-        assertThat(r2.allPassed()).isTrue();
+        assertThat(r1.sequence()).isGreaterThan(0);
         assertThat(r2.sequence()).isEqualTo(r1.sequence() + 1);
     }
 
-    // ---- 3. history contains completed runs ---------------------------------
+    // ---- 3. history contains completed runs (via renderAndAllocate) ----------
 
     @Test
-    void generate_successfulRun_appearsInHistory() throws Exception {
+    void renderAndAllocate_successfulRun_appearsInHistory() throws Exception {
         Map<String, String> inputs = Map.of("jours", "10", "taux", "3000.00");
 
-        runService.generate(packageId, inputs);
+        runService.renderAndAllocate(packageId, inputs);
 
         List<RunSummary> history = runService.getHistory(packageId);
         assertThat(history).isNotEmpty();
@@ -161,17 +160,81 @@ class ClientRunServiceTest {
         String seqPkgId = store2.importPackage(pkg);
 
         Map<String, String> inputs = Map.of("jours", "19", "taux", "3000.00");
-        ClientRunResult r1 = svc2.generate(seqPkgId, inputs);
-        ClientRunResult r2 = svc2.generate(seqPkgId, inputs);
+        // generate() shows preview — both calls show same preview seq (not committed)
+        ClientRunResult preview = svc2.generate(seqPkgId, inputs);
+        assertThat(preview.allPassed()).isTrue();
+        String previewNum = preview.computedValues().get("numero_facture");
+        assertThat(previewNum).as("sequence field must be set in preview").isNotBlank();
+        assertThat(previewNum).matches("FAC-\\d{4}-\\d{4}");
 
-        assertThat(r1.allPassed()).isTrue();
-        assertThat(r2.allPassed()).isTrue();
+        // renderAndAllocate commits unique sequences
+        RenderResult ra1 = svc2.renderAndAllocate(seqPkgId, inputs);
+        RenderResult ra2 = svc2.renderAndAllocate(seqPkgId, inputs);
+        assertThat(ra1.sequence()).isGreaterThan(0);
+        assertThat(ra2.sequence()).isGreaterThan(ra1.sequence());
+        assertThat(svc2.getHistory(seqPkgId)).hasSize(2);
+    }
 
-        String n1 = r1.computedValues().get("numero_facture");
-        String n2 = r2.computedValues().get("numero_facture");
-        assertThat(n1).as("sequence field must be set").isNotBlank();
-        assertThat(n2).as("second run must get different number").isNotEqualTo(n1);
-        assertThat(n1).matches("FAC-\\d{4}-\\d{4}");
+    // ---- Point 2: generate does not write history; renderAndAllocate does ------
+
+    @Test
+    void generate_doesNotWriteHistory_sequenceNotCommitted() throws Exception {
+        Map<String, String> inputs = Map.of("jours", "19", "taux", "3000.00");
+        // Call generate 10 times
+        for (int i = 0; i < 10; i++) {
+            runService.generate(packageId, inputs);
+        }
+        assertThat(runService.getHistory(packageId)).isEmpty();
+    }
+
+    @Test
+    void renderAndAllocate_twoDownloads_produceTwoDifferentSequences() throws Exception {
+        SigningService signing2 = new SigningService(tempDir.toString());
+        PackageStore store2 = new PackageStore(tempDir.toString(), signing2);
+        ClientRunService svc2 = new ClientRunService(tempDir.toString(), store2);
+
+        String seqLogic = """
+            version: "1"
+            name: "Seq Download Test"
+            fields:
+              - name: jours
+                type: number
+                source: from_a
+              - name: taux
+                type: amount
+                source: from_a
+              - name: numero
+                type: id
+                source: sequence
+                format: "FAC-{yyyy}-{seq:4}"
+              - name: montant_ht
+                type: amount
+                source: formula
+                formula: "jours * taux"
+            checks: []
+            """;
+        byte[] docA = buildDocx("Nombre de jours : 19", "Taux journalier : 3000");
+        Map<String, Object> expected = Map.of("montant_ht", "57000.00");
+        DfpkgContents contents = new DfpkgContents(seqLogic, CUSTOMER_YAML, null,
+            List.of(new ExamplePair("ex-01", docA, "docx", expected)));
+        byte[] pkg = DfpkgWriter.write(contents, "SeqDl", "1.0.0",
+            signing2.privateKey(), signing2.publicKeyBase64());
+        String seqPkgId = store2.importPackage(pkg);
+
+        Map<String, String> inputs = Map.of("jours", "19", "taux", "3000.00");
+
+        // 10 generate calls → 0 history rows
+        for (int i = 0; i < 10; i++) svc2.generate(seqPkgId, inputs);
+        assertThat(svc2.getHistory(seqPkgId)).isEmpty();
+
+        // 2 downloads → 2 history rows with different sequence numbers
+        RenderResult r1 = svc2.renderAndAllocate(seqPkgId, inputs);
+        RenderResult r2 = svc2.renderAndAllocate(seqPkgId, inputs);
+
+        assertThat(svc2.getHistory(seqPkgId)).hasSize(2);
+        assertThat(r1.sequence()).isNotEqualTo(r2.sequence());
+        assertThat(r1.sequence()).isGreaterThan(0);
+        assertThat(r2.sequence()).isGreaterThan(r1.sequence());
     }
 
     // helpers

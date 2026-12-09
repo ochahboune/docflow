@@ -3,6 +3,8 @@ package io.docflow.app.gen.atelier;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.docflow.app.gen.signing.SigningService;
 import io.docflow.core.gen.engine.TransformEngine;
+import io.docflow.core.gen.formula.FormulaNode;
+import io.docflow.core.gen.formula.FormulaParser;
 import io.docflow.core.gen.model.*;
 import io.docflow.core.gen.pkg.*;
 import io.docflow.core.gen.reader.*;
@@ -13,6 +15,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.*;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.file.*;
 import java.util.*;
 import java.util.regex.Matcher;
@@ -123,8 +126,34 @@ public class AtelierService {
     // ---- YAML editors -------------------------------------------------------
 
     public void updateLogicYaml(String yaml) {
-        try { TransformLogic.parse(yaml); }
+        TransformLogic logic;
+        try { logic = TransformLogic.parse(yaml); }
         catch (IllegalArgumentException e) { throw new AtelierException(frenchYamlError(e.getMessage()), e); }
+
+        // Validate formula field references at save time (Point 4a)
+        Set<String> knownNames = new LinkedHashSet<>();
+        for (FieldDef f : logic.getFields()) {
+            if (!f.isCollection()) knownNames.add(f.getName());
+        }
+        for (FieldDef f : logic.getFields()) {
+            if (f.isCollection() || f.getSource() != FieldSource.FORMULA || f.getFormula() == null) continue;
+            try {
+                FormulaNode node = FormulaParser.parse(f.getFormula());
+                Set<String> refs = collectFieldRefs(node);
+                for (String ref : refs) {
+                    if (!knownNames.contains(ref)) {
+                        throw new AtelierException(
+                            "Champ inconnu « " + ref + " » dans la formule de " + f.getName()
+                            + " (champs connus : " + String.join(", ", knownNames) + ")");
+                    }
+                }
+            } catch (AtelierException ae) {
+                throw ae;
+            } catch (Exception ignored) {
+                // formula parse error — will be caught at eval time
+            }
+        }
+
         try { Files.writeString(workspaceDir.resolve("logic.yaml"), yaml); }
         catch (IOException e) { throw new UncheckedIOException(e); }
     }
@@ -233,6 +262,15 @@ public class AtelierService {
         Map<String, Object> provided = new LinkedHashMap<>(readResult.scalars());
         customerConfig.getDefaults().forEach(provided::putIfAbsent);
 
+        // Inject preview values for SEQUENCE fields (Point 2)
+        int previewSeq = 1;
+        for (FieldDef f : logic.getFields()) {
+            if (f.getSource() == FieldSource.SEQUENCE) {
+                String fmt = f.getFormat() != null ? f.getFormat() : "{seq}";
+                provided.put(f.getName(), formatSeqPreview(fmt, previewSeq));
+            }
+        }
+
         TransformEngine engine;
         try { engine = TransformEngine.load(logic); }
         catch (IllegalArgumentException e) {
@@ -257,9 +295,21 @@ public class AtelierService {
 
             boolean matched;
             String error = null;
-            if (evalError != null) { matched = false; error = evalError; }
-            else if (exp == null)  { matched = computed != null; }
-            else                   { matched = valuesMatch(computed, exp); }
+            if (evalError != null) {
+                matched = false; error = evalError;
+            } else if (fieldDef.getSource() == FieldSource.SEQUENCE) {
+                matched = true; // sequence fields are never compared against B
+            } else if (exp == null && (fieldDef.getSource() == FieldSource.FROM_A
+                                    || fieldDef.getSource() == FieldSource.INPUT)) {
+                matched = true; // not expected in doc B, skip
+            } else if (exp == null) {
+                matched = false; error = "non vérifié"; // formula result missing from B
+            } else {
+                matched = valuesMatch(computed, exp);
+                if (!matched) {
+                    error = "calculé " + plainDisplay(computed) + " / attendu " + exp;
+                }
+            }
 
             results.add(new FieldResult(
                 name,
@@ -406,15 +456,60 @@ public class AtelierService {
         } catch (IOException e) { throw new UncheckedIOException(e); }
     }
 
+    private static String normalizeFrMA(String s) {
+        if (s == null) return "";
+        // Strip narrow no-break space (U+202F), no-break space (U+00A0), regular space, percent sign
+        return s.replaceAll("[\\u202F\\u00A0\\s%]", "").replace(",", ".");
+    }
+
     private boolean valuesMatch(Object computed, Object expected) {
         if (computed == null && expected == null) return true;
         if (computed == null || expected == null) return false;
+        // Try numeric comparison with fr-MA normalization
+        String cStr = normalizeFrMA(computed.toString());
+        String eStr = normalizeFrMA(expected.toString());
         try {
-            BigDecimal bdC = new BigDecimal(computed.toString());
-            BigDecimal bdE = new BigDecimal(expected.toString());
+            BigDecimal bdC = new BigDecimal(cStr);
+            BigDecimal bdE = new BigDecimal(eStr);
             return bdC.compareTo(bdE) == 0;
         } catch (NumberFormatException ignored) {}
-        return computed.toString().equals(expected.toString());
+        // Fall back to case-insensitive string comparison
+        return computed.toString().equalsIgnoreCase(expected.toString());
+    }
+
+    /** Plain display for error messages: BigDecimal → "3019,00", others → toString() */
+    private static String plainDisplay(Object v) {
+        if (v instanceof BigDecimal bd) {
+            return bd.setScale(2, RoundingMode.HALF_UP).toPlainString().replace(".", ",");
+        }
+        if (v != null) {
+            String s = normalizeFrMA(v.toString());
+            try {
+                BigDecimal bd = new BigDecimal(s);
+                return bd.setScale(2, RoundingMode.HALF_UP).toPlainString().replace(".", ",");
+            } catch (NumberFormatException ignored) {}
+        }
+        return v != null ? v.toString() : "";
+    }
+
+    /** Collect all FieldRef names from a FormulaNode tree */
+    private static Set<String> collectFieldRefs(FormulaNode node) {
+        return switch (node) {
+            case FormulaNode.Literal l -> Set.of();
+            case FormulaNode.FieldRef(var n) -> Set.of(n);
+            case FormulaNode.CollectionFieldRef(var c, var f) -> Set.of(c);
+            case FormulaNode.Negate(var inner) -> collectFieldRefs(inner);
+            case FormulaNode.BinaryOp(var l, var op, var r) -> {
+                Set<String> s = new LinkedHashSet<>(collectFieldRefs(l));
+                s.addAll(collectFieldRefs(r));
+                yield s;
+            }
+            case FormulaNode.FunctionCall(var n, var args) -> {
+                Set<String> s = new LinkedHashSet<>();
+                for (var a : args) s.addAll(collectFieldRefs(a));
+                yield s;
+            }
+        };
     }
 
     private String ext(String filename) {
@@ -432,6 +527,25 @@ public class AtelierService {
     private static String simplifyMsg(String msg) {
         int max = 150;
         return msg.length() > max ? msg.substring(0, max) + "…" : msg;
+    }
+
+    private static final java.util.regex.Pattern SEQ_PLACEHOLDER =
+        java.util.regex.Pattern.compile("\\{seq:(\\d+)\\}");
+
+    private static String formatSeqPreview(String format, int seq) {
+        int year = java.time.LocalDate.now().getYear();
+        String result = format
+            .replace("{yyyy}", String.valueOf(year))
+            .replace("{yy}",   String.format("%02d", year % 100))
+            .replace("{seq}",  String.valueOf(seq));
+        java.util.regex.Matcher m = SEQ_PLACEHOLDER.matcher(result);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) {
+            int width = Integer.parseInt(m.group(1));
+            m.appendReplacement(sb, String.format("%0" + width + "d", seq));
+        }
+        m.appendTail(sb);
+        return sb.toString();
     }
 
     private static String extractNameFromLogic(String yaml) {

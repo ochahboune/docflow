@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
 import java.util.*;
 import java.util.stream.Stream;
 
@@ -28,6 +29,7 @@ public class PackageStore {
 
     /**
      * Imports a .dfpkg file: verifies signature, replays all examples, stores if everything passes.
+     * Deduplicates by SHA-256: if same bytes already imported, returns existing id.
      * @return the assigned package id
      */
     public String importPackage(byte[] dfpkgBytes) throws Exception {
@@ -39,9 +41,40 @@ public class PackageStore {
                 "Les exemples ont échoué au rejeu : " + String.join(", ", failures));
         }
 
+        // Deduplication: check if same bytes already stored
+        String hexHash = sha256hex(dfpkgBytes);
+        try (Stream<Path> s = Files.list(storeDir)) {
+            Optional<Path> existing = s
+                .filter(p -> p.toString().endsWith(".sha256"))
+                .filter(p -> {
+                    try { return hexHash.equals(Files.readString(p).trim()); }
+                    catch (Exception ignored) { return false; }
+                })
+                .findFirst();
+            if (existing.isPresent()) {
+                // Return existing id
+                String existingId = existing.get().getFileName().toString().replace(".sha256", "");
+                if (Files.exists(storeDir.resolve(existingId + ".dfpkg"))) return existingId;
+            }
+        }
+
         String id = UUID.randomUUID().toString();
         Files.write(storeDir.resolve(id + ".dfpkg"), dfpkgBytes);
+        Files.writeString(storeDir.resolve(id + ".sha256"), hexHash);
         return id;
+    }
+
+    public void deletePackage(String id) throws java.io.IOException {
+        Files.deleteIfExists(storeDir.resolve(id + ".dfpkg"));
+        Files.deleteIfExists(storeDir.resolve(id + ".sha256"));
+    }
+
+    private static String sha256hex(byte[] data) throws Exception {
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        byte[] hash = md.digest(data);
+        StringBuilder sb = new StringBuilder(hash.length * 2);
+        for (byte b : hash) sb.append(String.format("%02x", b));
+        return sb.toString();
     }
 
     public List<ImportedPackageInfo> listPackages() throws Exception {

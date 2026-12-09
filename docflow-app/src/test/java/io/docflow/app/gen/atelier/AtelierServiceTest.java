@@ -76,12 +76,11 @@ class AtelierServiceTest {
         assertThat(report.fieldResult("montant_ht").matched()).isTrue();
     }
 
-    // ---- 2. wrong formula → test fails → export disabled -------------------
+    // ---- 2. wrong formula → export disabled (throws at save time with Point 4a) ---
 
     @Test
-    void badFormula_testFails_exportDisabled() throws Exception {
-        byte[] docA = docxWithLines("Nombre de jours : 19");
-
+    void badFormula_testFails_exportDisabled() {
+        // With Point 4a, unknown field references are caught at YAML save time
         String logicYaml = """
             version: "1"
             name: "Test"
@@ -96,25 +95,12 @@ class AtelierServiceTest {
             checks: []
             """;
 
-        String customerYaml = """
-            version: "1"
-            readers:
-              - field: jours
-                label: "Nombre de jours"
-                where: same_line
-                type: number
-            collection_readers: []
-            """;
-
-        service.loadDocumentA(docA, "cra.docx");
-        service.updateLogicYaml(logicYaml);
-        service.updateCustomerYaml(customerYaml);
-        service.setExpectedValue("montant_ht", new BigDecimal("57000.00"));
-
-        TestReport report = service.runTest();
-
-        assertThat(report.allPassed()).isFalse();
-        assertThat(report.exportEnabled()).isFalse();
+        // updateLogicYaml must throw AtelierException for unknown field reference
+        // (export is disabled because yaml is not saved)
+        assertThatThrownBy(() -> service.updateLogicYaml(logicYaml))
+            .isInstanceOf(AtelierException.class)
+            .hasMessageContaining("undefined_field")
+            .hasMessageContaining("montant_ht");
     }
 
     // ---- 3. schema error → French message with line number -----------------
@@ -369,6 +355,226 @@ class AtelierServiceTest {
         assertThat(report.allPassed()).isFalse();
         assertThat(report.exportEnabled()).isFalse();
         assertThat(report.fields()).anyMatch(f -> f.error() != null && f.error().contains("attendu"));
+    }
+
+    // ---- Point 1a: wrong formula → calculé / attendu message -------------------
+    @Test
+    void wrongFormula_reportsFail_withCalcVsAttenduMessage() throws Exception {
+        byte[] docA = docxWithLines("Nombre de jours : 19", "Taux journalier : 3000");
+        service.loadDocumentA(docA, "cra.docx");
+        service.updateLogicYaml("""
+            version: "1"
+            name: "Test"
+            fields:
+              - name: jours
+                type: number
+                source: from_a
+              - name: taux
+                type: amount
+                source: from_a
+              - name: montant_ht
+                type: amount
+                source: formula
+                formula: "jours + taux"
+            checks: []
+            """);
+        service.updateCustomerYaml("""
+            version: "1"
+            readers:
+              - field: jours
+                label: "Nombre de jours"
+                where: same_line
+                type: number
+              - field: taux
+                label: "Taux journalier"
+                where: same_line
+                type: amount
+            collection_readers: []
+            """);
+        service.setExpectedValue("montant_ht", new BigDecimal("57000.00"));
+
+        TestReport report = service.runTest();
+
+        assertThat(report.allPassed()).isFalse();
+        FieldResult fr = report.fieldResult("montant_ht");
+        assertThat(fr.matched()).isFalse();
+        assertThat(fr.error()).contains("calculé");
+        // 19 + 3000 = 3019; error must mention the computed value
+        assertThat(fr.error()).containsAnyOf("3019", "3 019");
+        // and the expected value
+        assertThat(fr.error()).containsAnyOf("57000", "57 000");
+    }
+
+    // ---- Point 1b: formula field missing from expected → non vérifié ------------
+    @Test
+    void formulaFieldMissingFromExpected_reportedAsNonVerifie() throws Exception {
+        byte[] docA = docxWithLines("Nombre de jours : 19", "Taux journalier : 3000");
+        service.loadDocumentA(docA, "cra.docx");
+        service.updateLogicYaml("""
+            version: "1"
+            name: "Test"
+            fields:
+              - name: jours
+                type: number
+                source: from_a
+              - name: taux
+                type: amount
+                source: from_a
+              - name: montant_ht
+                type: amount
+                source: formula
+                formula: "jours * taux"
+            checks: []
+            """);
+        service.updateCustomerYaml("""
+            version: "1"
+            readers:
+              - field: jours
+                label: "Nombre de jours"
+                where: same_line
+                type: number
+              - field: taux
+                label: "Taux journalier"
+                where: same_line
+                type: amount
+            collection_readers: []
+            """);
+        // Only set expected for jours (from_a) — montant_ht (formula) is missing
+        service.setExpectedValue("jours", 19);
+
+        TestReport report = service.runTest();
+
+        assertThat(report.allPassed()).isFalse();
+        // montant_ht is formula and not in expected → non vérifié
+        FieldResult montant = report.fieldResult("montant_ht");
+        assertThat(montant.matched()).isFalse();
+        assertThat(montant.error()).contains("non vérifié");
+    }
+
+    // ---- Point 1c: fr-MA normalization in comparison ----------------------------
+    @Test
+    void valuesMatch_frMANormalization_compares57000() throws Exception {
+        byte[] docA = docxWithLines("Nombre de jours : 19", "Taux journalier : 3000");
+        service.loadDocumentA(docA, "cra.docx");
+        service.updateLogicYaml("""
+            version: "1"
+            name: "Test"
+            fields:
+              - name: jours
+                type: number
+                source: from_a
+              - name: taux
+                type: amount
+                source: from_a
+              - name: montant_ht
+                type: amount
+                source: formula
+                formula: "jours * taux"
+            checks: []
+            """);
+        service.updateCustomerYaml("""
+            version: "1"
+            readers:
+              - field: jours
+                label: "Nombre de jours"
+                where: same_line
+                type: number
+              - field: taux
+                label: "Taux journalier"
+                where: same_line
+                type: amount
+            collection_readers: []
+            """);
+        // Set expected as fr-MA string "57 000,00" (regular space) — engine computes BigDecimal 57000
+        service.setExpectedValue("montant_ht", "57 000,00");
+
+        TestReport report = service.runTest();
+
+        assertThat(report.allPassed()).isTrue();
+        assertThat(report.fieldResult("montant_ht").matched()).isTrue();
+    }
+
+    // ---- Point 3: equals check accepts expressions ------------------------------
+    @Test
+    void equalsCheck_withExpression_passes() throws Exception {
+        byte[] docA = docxWithLines("Nombre de jours : 19", "Taux journalier : 3000");
+        service.loadDocumentA(docA, "cra.docx");
+        service.updateLogicYaml("""
+            version: "1"
+            name: "Test"
+            fields:
+              - name: jours
+                type: number
+                source: from_a
+              - name: taux
+                type: amount
+                source: from_a
+              - name: montant_ht
+                type: amount
+                source: formula
+                formula: "jours * taux"
+              - name: taux_tva
+                type: number
+                source: input
+                default: "20"
+              - name: montant_tva
+                type: amount
+                source: formula
+                formula: "round(montant_ht * taux_tva / 100, 2)"
+              - name: montant_ttc
+                type: amount
+                source: formula
+                formula: "montant_ht + montant_tva"
+            checks:
+              - type: equals
+                left: "montant_ht + montant_tva"
+                right: "montant_ttc"
+            """);
+        service.updateCustomerYaml("""
+            version: "1"
+            readers:
+              - field: jours
+                label: "Nombre de jours"
+                where: same_line
+                type: number
+              - field: taux
+                label: "Taux journalier"
+                where: same_line
+                type: amount
+            collection_readers: []
+            """);
+        service.setExpectedValue("montant_ht", new BigDecimal("57000.00"));
+        service.setExpectedValue("montant_tva", new BigDecimal("11400.00"));
+        service.setExpectedValue("montant_ttc", new BigDecimal("68400.00"));
+
+        TestReport report = service.runTest();
+
+        assertThat(report.allPassed()).isTrue();
+        // The equals check montant_ht + montant_tva == montant_ttc must pass
+        assertThat(report.fields().stream().noneMatch(f -> f.error() != null && f.error().contains("≠"))).isTrue();
+    }
+
+    // ---- Point 4a: unknown field in formula → French error at save time ---------
+    @Test
+    void unknownFieldInFormula_throwsAtYamlSaveTime() {
+        String badLogic = """
+            version: "1"
+            name: "Test"
+            fields:
+              - name: jours
+                type: number
+                source: from_a
+              - name: montant_ht
+                type: amount
+                source: formula
+                formula: "jour * 3000"
+            checks: []
+            """;
+        // "jour" is not a declared field (should be "jours")
+        assertThatThrownBy(() -> service.updateLogicYaml(badLogic))
+            .isInstanceOf(AtelierException.class)
+            .hasMessageContaining("jour")
+            .hasMessageContaining("montant_ht");
     }
 
     // helpers

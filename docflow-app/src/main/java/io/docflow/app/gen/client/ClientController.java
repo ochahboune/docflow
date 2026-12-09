@@ -46,11 +46,10 @@ public class ClientController {
             return ResponseEntity.ok(Map.of("id", id, "packages", packages));
         } catch (PackageVerificationException e) {
             return ResponseEntity.badRequest().body(Map.of("error",
-                "Paquet modifié ou corrompu — " + e.getMessage()));
+                "Paquet modifié ou corrompu. Demandez un nouveau paquet."));
         } catch (Exception e) {
-            String msg = e.getMessage();
             return ResponseEntity.badRequest().body(Map.of("error",
-                "Paquet modifié ou corrompu — " + (msg != null ? msg : "erreur inconnue")));
+                "Paquet modifié ou corrompu. Demandez un nouveau paquet."));
         }
     }
 
@@ -122,6 +121,46 @@ public class ClientController {
         }
     }
 
+    @PostMapping("/run/{id}/download/docx")
+    public ResponseEntity<byte[]> downloadDocxPost(
+            @PathVariable String id,
+            @RequestBody Map<String, String> fieldInputs) {
+        try {
+            RenderResult rr = runService.renderAndAllocate(id, fieldInputs);
+            byte[] bytes = rr.docxBytes();
+            if (bytes == null) return ResponseEntity.notFound().build();
+            return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                    "attachment; filename=document.docx")
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .body(bytes);
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().build();
+        }
+    }
+
+    @PostMapping("/run/{id}/download/pdf")
+    public ResponseEntity<byte[]> downloadPdfPost(
+            @PathVariable String id,
+            @RequestBody Map<String, String> fieldInputs) {
+        try {
+            RenderResult rr = runService.renderAndAllocate(id, fieldInputs);
+            byte[] docx = rr.docxBytes();
+            if (docx == null) return ResponseEntity.status(503)
+                .body("PDF non disponible (pas de template).".getBytes());
+            byte[] pdf = io.docflow.core.gen.render.GenPdfConverter.convert(docx);
+            if (pdf == null) return ResponseEntity.status(503)
+                .body("PDF non disponible (LibreOffice non installé).".getBytes());
+            return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                    "attachment; filename=document.pdf")
+                .contentType(MediaType.APPLICATION_PDF)
+                .body(pdf);
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().build();
+        }
+    }
+
     @GetMapping("/run/{id}/download/pdf")
     public ResponseEntity<byte[]> downloadPdf(
             @PathVariable String id,
@@ -150,6 +189,11 @@ public class ClientController {
     @DeleteMapping("/models/{id}")
     @ResponseBody
     public ResponseEntity<String> deleteModel(@PathVariable String id) {
-        return ResponseEntity.status(501).body("Suppression non implémentée.");
+        try {
+            packageStore.deletePackage(id);
+            return ResponseEntity.ok("Paquet supprimé.");
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().body("Erreur suppression : " + e.getMessage());
+        }
     }
 }

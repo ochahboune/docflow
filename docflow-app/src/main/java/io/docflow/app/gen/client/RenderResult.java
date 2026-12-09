@@ -1,3 +1,5 @@
 package io.docflow.app.gen.client;
 
-public record RenderResult(int sequence, byte[] docxBytes) {}
+import java.util.Map;
+
+public record RenderResult(int sequence, byte[] docxBytes, Map<String, String> computedValues) {}

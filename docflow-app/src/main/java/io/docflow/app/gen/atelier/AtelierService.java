@@ -499,18 +499,32 @@ public class AtelierService {
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\{([a-zA-Z_][a-zA-Z0-9_]*)\\}\\}");
 
     private static void extractFromPair(String tmplText, String filledText, Map<String, Object> result) {
-        Matcher m = PLACEHOLDER.matcher(tmplText);
-        if (!m.find()) return;
-        String fieldName = m.group(1);
-        int start = m.start(), end = m.end();
-        if (m.find()) return; // skip paragraphs with multiple placeholders
+        // Normalize NBSP variants → ASCII space on both sides
+        String tmpl   = tmplText.replace(' ', ' ').replace(' ', ' ');
+        String filled = filledText.replace(' ', ' ').replace(' ', ' ');
 
-        String prefix = tmplText.substring(0, start);
-        String suffix = tmplText.substring(end);
-        String value  = filledText;
-        if (!prefix.isEmpty() && value.startsWith(prefix)) value = value.substring(prefix.length());
-        if (!suffix.isEmpty() && value.endsWith(suffix))   value = value.substring(0, value.length() - suffix.length());
-        result.put(fieldName, value.trim());
+        Matcher m = PLACEHOLDER.matcher(tmpl);
+        List<String> names = new ArrayList<>();
+        while (m.find()) names.add(m.group(1));
+        if (names.isEmpty()) return;
+
+        // Build a regex with one named group per placeholder
+        StringBuilder regex = new StringBuilder("^");
+        int pos = 0;
+        for (String name : names) {
+            String ph = "{{" + name + "}}";
+            int idx = tmpl.indexOf(ph, pos);
+            regex.append(Pattern.quote(tmpl.substring(pos, idx)));
+            regex.append("(.+?)");
+            pos = idx + ph.length();
+        }
+        if (pos < tmpl.length()) regex.append(Pattern.quote(tmpl.substring(pos)));
+        regex.append("$");
+
+        Matcher rm = Pattern.compile(regex.toString()).matcher(filled);
+        if (rm.matches()) {
+            for (int i = 0; i < names.size(); i++) result.put(names.get(i), rm.group(i + 1).trim());
+        }
     }
 
     /** Returns true when value matches the sequence format pattern (e.g. "FAC-{yyyy}-{seq:4}"). */

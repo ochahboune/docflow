@@ -92,6 +92,10 @@ public class ClientRunService {
         }
 
         Map<String, String> result = new LinkedHashMap<>();
+        // Seed all FROM_A fields with blank so the UI knows doc was dropped even when a field isn't found
+        for (FieldDef f : logic.getFields()) {
+            if (!f.isCollection() && f.getSource() == FieldSource.FROM_A) result.put(f.getName(), "");
+        }
         readResult.scalars().forEach((k, v) -> {
             if (v == null) { result.put(k, ""); return; }
             FieldType ft = fieldTypes.get(k);
@@ -120,11 +124,21 @@ public class ClientRunService {
         // Normalize French/US-formatted numbers so the engine receives BigDecimal
         normalizeNumericInputs(logic, provided);
 
-        // Validate FROM_A fields are present (must have been extracted from doc A)
+        // Build FROM_A label map for error messages
         Map<String, String> fromALabels = new HashMap<>();
         for (ReaderDef r : config.getReaders()) {
             if (r.getField() != null && r.getLabel() != null) fromALabels.put(r.getField(), r.getLabel());
         }
+
+        // Distinguish "doc never dropped" (FROM_A keys absent) from "dropped but field not found" (key present, blank)
+        boolean docDropped = logic.getFields().stream()
+            .filter(f -> !f.isCollection() && f.getSource() == FieldSource.FROM_A)
+            .anyMatch(f -> fieldInputs.containsKey(f.getName()));
+        if (!docDropped) {
+            // No FROM_A keys at all → doc not yet dropped → show nothing in red
+            return new ClientRunResult(0, Map.of(), List.of(), false, false);
+        }
+
         List<Map<String, String>> fromAErrors = new ArrayList<>();
         for (FieldDef f : logic.getFields()) {
             if (!f.isCollection() && f.getSource() == FieldSource.FROM_A) {
@@ -241,7 +255,7 @@ public class ClientRunService {
         // Write history record
         storeRunRecord(packageId, sequence, computed, allPassed);
 
-        return new RenderResult(sequence, docxBytes);
+        return new RenderResult(sequence, docxBytes, computed);
     }
 
     // ---- downloads ---------------------------------------------------------

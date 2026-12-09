@@ -264,12 +264,87 @@ class ClientRunServiceTest {
         }
     }
 
+    // ---- Point 2: before doc drop (no FROM_A keys) → no errors shown ---------
+
+    @Test
+    void generate_beforeDocDrop_noFromAKeys_showsNoErrors() throws Exception {
+        // FROM_A keys absent → doc not yet dropped → nothing shown in red
+        Map<String, String> inputs = Map.of();
+        ClientRunResult result = runService.generate(packageId, inputs);
+
+        assertThat(result.errors()).as("no errors before doc drop").isEmpty();
+        assertThat(result.allPassed()).isFalse();
+    }
+
+    // ---- Point 2: extract() returns blank for FROM_A fields not found in doc -
+
+    @Test
+    void extract_docWithoutFromAField_returnsBlankForMissingField() throws Exception {
+        byte[] docSansJours = buildDocx("Taux journalier : 3000"); // only taux, no jours
+        Map<String, String> extracted = runService.extract(packageId, docSansJours, "docx");
+
+        // "jours" key must be present (blank) so UI knows doc was dropped but field not found
+        assertThat(extracted).containsKey("jours");
+        assertThat(extracted.get("jours")).isBlank();
+        assertThat(extracted.get("taux")).isNotBlank();
+    }
+
+    // ---- Point 3: renderAndAllocate returns formatted sequence IDs in computedValues ---
+
+    @Test
+    void renderAndAllocate_computedValues_containsFormattedSequenceId() throws Exception {
+        SigningService signing2 = new SigningService(tempDir.toString());
+        PackageStore store2 = new PackageStore(tempDir.toString(), signing2);
+        ClientRunService svc2 = new ClientRunService(tempDir.toString(), store2);
+
+        String seqLogic = """
+            version: "1"
+            name: "Invoice Seq"
+            fields:
+              - name: jours
+                type: number
+                source: from_a
+              - name: taux
+                type: amount
+                source: from_a
+              - name: numero
+                type: id
+                source: sequence
+                format: "FAC-{yyyy}-{seq:4}"
+              - name: montant_ht
+                type: amount
+                source: formula
+                formula: "jours * taux"
+            checks: []
+            """;
+        byte[] docA = buildDocx("Nombre de jours : 19", "Taux journalier : 3000");
+        Map<String, Object> expected = Map.of("montant_ht", "57000.00");
+        DfpkgContents contents = new DfpkgContents(seqLogic, CUSTOMER_YAML, null,
+            List.of(new ExamplePair("ex-01", docA, "docx", expected)));
+        byte[] pkg = DfpkgWriter.write(contents, "Invoice", "1.0.0",
+            signing2.privateKey(), signing2.publicKeyBase64());
+        String seqPkgId = store2.importPackage(pkg);
+
+        Map<String, String> inputs = Map.of("jours", "19", "taux", "3000.00");
+        RenderResult r1 = svc2.renderAndAllocate(seqPkgId, inputs);
+        RenderResult r2 = svc2.renderAndAllocate(seqPkgId, inputs);
+
+        int year = java.time.LocalDate.now().getYear();
+        assertThat(r1.computedValues().get("numero"))
+            .as("first render sequence ID")
+            .isEqualTo("FAC-" + year + "-0001");
+        assertThat(r2.computedValues().get("numero"))
+            .as("second render sequence ID")
+            .isEqualTo("FAC-" + year + "-0002");
+        assertThat(svc2.getHistory(seqPkgId)).hasSize(2);
+    }
+
     // ---- Blocker 1: missing FROM_A field → user-friendly error ----------------
 
     @Test
     void generate_missingFromAField_returnsIntrouvableError() throws Exception {
-        // No "jours" key — simulates extract() not finding the field in doc A
-        Map<String, String> inputs = Map.of("taux", "3000.00");
+        // "jours" key present but blank — simulates extract() finding field absent in doc A
+        Map<String, String> inputs = Map.of("jours", "", "taux", "3000.00");
         ClientRunResult result = runService.generate(packageId, inputs);
 
         assertThat(result.allPassed()).isFalse();

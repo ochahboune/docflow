@@ -8,6 +8,7 @@ public record FieldInfo(
     String label
 ) {
     public String hint() {
+        if ("from_a".equals(source)) return "à saisir ou déposer un document A";
         return switch (typeName) {
             case "number"  -> "ex : 19";
             case "amount"  -> "ex : 1 500,00";

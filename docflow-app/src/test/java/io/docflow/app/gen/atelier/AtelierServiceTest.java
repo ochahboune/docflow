@@ -13,6 +13,7 @@ import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.*;
 
@@ -644,6 +645,23 @@ class AtelierServiceTest {
         collection_readers: []
         """;
 
+    // ---- Blocker 2 addition: multi-placeholder paragraph extraction --------
+
+    @Test
+    void extractExpectedFromTemplate_multiPlaceholder_extractsBoth() throws Exception {
+        // "TVA ({{taux_tva}} %) : {{montant_tva}}" is one paragraph with two placeholders
+        byte[] template = docxWithLines("TVA ({{taux_tva}} %) : {{montant_tva}}");
+        byte[] filledB  = docxWithLines("TVA (20 %) : 11 400,00");
+
+        Map<String, Object> result = AtelierService.extractExpectedFromTemplate(template, filledB);
+
+        assertThat(result.get("taux_tva")).as("taux_tva extracted").isNotNull();
+        assertThat(result.get("taux_tva").toString()).isEqualTo("20");
+        assertThat(result.get("montant_tva")).as("montant_tva extracted").isNotNull();
+        // "11 400,00" with any space variant — normalised comparison via valuesMatch, just check presence
+        assertThat(result.get("montant_tva").toString()).contains("11");
+    }
+
     @Test
     void runTest_correctCRA_withTemplateAndFilledB_allTenFieldsPass() throws Exception {
         byte[] docA = docxWithLines(
@@ -652,16 +670,15 @@ class AtelierServiceTest {
             "Nombre de jours : 19",
             "Taux journalier : 3000"
         );
-        // Template with one {{field}} per paragraph
+        // Template: one paragraph combines taux_tva AND montant_tva (multi-placeholder)
         byte[] template = docxWithLines(
             "Client : {{client}}",
             "Mois : {{mois}}",
             "Nombre de jours : {{jours}}",
             "Taux : {{taux}}",
-            "TVA : {{taux_tva}}",
+            "TVA ({{taux_tva}} %) : {{montant_tva}}",
             "Numero : {{numero}}",
             "Total HT : {{montant_ht}}",
-            "TVA montant : {{montant_tva}}",
             "Total TTC : {{montant_ttc}}",
             "En lettres : {{montant_en_lettres}}"
         );
@@ -671,10 +688,9 @@ class AtelierServiceTest {
             "Mois : novembre 2026",
             "Nombre de jours : 19",
             "Taux : 3000",
-            "TVA : 20",
+            "TVA (20 %) : 11400.00",
             "Numero : FAC-2026-0001",
             "Total HT : 57000.00",
-            "TVA montant : 11400.00",
             "Total TTC : 68400.00",
             "En lettres : soixante-huit mille quatre cents dirhams"
         );

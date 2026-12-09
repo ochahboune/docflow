@@ -148,6 +148,9 @@
     return document.querySelector('meta[name="_csrf"]')?.content || '';
   }
 
+  // ── Doc-drop state: FROM_A keys are only sent after a doc is dropped ────
+  let docDropped = false;
+
   // ── Live recompute: debounced on every input change ──────────────────────
   let debounceTimer = null;
   function scheduleGenerate() {
@@ -186,6 +189,7 @@
         zone.innerHTML = '<div style="color:#dc2626">Erreur : ' + values.error + '</div>';
         return;
       }
+      docDropped = true;
       zone.innerHTML = '<div style="color:#15803d;font-size:1.2rem">&#x2713;</div><div>' + file.name + ' — extrait</div>';
       zone.classList.add('has-file');
       // Pre-fill form fields
@@ -210,7 +214,12 @@
   function collectFieldValues() {
     const inputs = document.querySelectorAll('#fields-form .field-input');
     const values = {};
-    inputs.forEach(el => { if (el.name) values[el.name] = el.value; });
+    inputs.forEach(el => {
+      if (!el.name) return;
+      // FROM_A fields are only included after a doc has been dropped (blank key = not found)
+      if (el.dataset.source === 'from_a' && !docDropped) return;
+      values[el.name] = el.value;
+    });
     return values;
   }
 

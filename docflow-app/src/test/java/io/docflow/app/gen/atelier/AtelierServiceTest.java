@@ -1,0 +1,383 @@
+package io.docflow.app.gen.atelier;
+
+import io.docflow.core.gen.model.FieldSource;
+import io.docflow.core.gen.model.FieldType;
+import io.docflow.core.gen.reader.ReaderDef;
+import io.docflow.core.gen.reader.ReaderWhere;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.ByteArrayOutputStream;
+import java.math.BigDecimal;
+import java.nio.file.Path;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.*;
+
+class AtelierServiceTest {
+
+    @TempDir Path tempDir;
+    AtelierService service;
+
+    @BeforeEach
+    void setUp() { service = new AtelierService(tempDir); }
+
+    // ---- 1. good config → all tests pass → export enabled ------------------
+
+    @Test
+    void goodConfig_allTestsPass_exportEnabled() throws Exception {
+        // Doc A: "Nombre de jours : 19\nTaux journalier : 3000"
+        byte[] docA = docxWithLines("Nombre de jours : 19", "Taux journalier : 3000");
+
+        String logicYaml = """
+            version: "1"
+            name: "Test"
+            fields:
+              - name: jours
+                type: number
+                source: from_a
+              - name: taux
+                type: amount
+                source: from_a
+              - name: montant_ht
+                type: amount
+                source: formula
+                formula: "jours * taux"
+            checks: []
+            """;
+
+        String customerYaml = """
+            version: "1"
+            readers:
+              - field: jours
+                label: "Nombre de jours"
+                where: same_line
+                type: number
+              - field: taux
+                label: "Taux journalier"
+                where: same_line
+                type: amount
+            collection_readers: []
+            """;
+
+        // Expected B values (what we claim B contains)
+        // 19 * 3000 = 57000.00
+        service.loadDocumentA(docA, "cra.docx");
+        service.updateLogicYaml(logicYaml);
+        service.updateCustomerYaml(customerYaml);
+        service.setExpectedValue("montant_ht", new BigDecimal("57000.00"));
+
+        TestReport report = service.runTest();
+
+        assertThat(report.allPassed()).isTrue();
+        assertThat(report.exportEnabled()).isTrue();
+        assertThat(report.fieldResult("montant_ht").matched()).isTrue();
+    }
+
+    // ---- 2. wrong formula → test fails → export disabled -------------------
+
+    @Test
+    void badFormula_testFails_exportDisabled() throws Exception {
+        byte[] docA = docxWithLines("Nombre de jours : 19");
+
+        String logicYaml = """
+            version: "1"
+            name: "Test"
+            fields:
+              - name: jours
+                type: number
+                source: from_a
+              - name: montant_ht
+                type: amount
+                source: formula
+                formula: "jours * undefined_field"
+            checks: []
+            """;
+
+        String customerYaml = """
+            version: "1"
+            readers:
+              - field: jours
+                label: "Nombre de jours"
+                where: same_line
+                type: number
+            collection_readers: []
+            """;
+
+        service.loadDocumentA(docA, "cra.docx");
+        service.updateLogicYaml(logicYaml);
+        service.updateCustomerYaml(customerYaml);
+        service.setExpectedValue("montant_ht", new BigDecimal("57000.00"));
+
+        TestReport report = service.runTest();
+
+        assertThat(report.allPassed()).isFalse();
+        assertThat(report.exportEnabled()).isFalse();
+    }
+
+    // ---- 3. schema error → French message with line number -----------------
+
+    @Test
+    void badYaml_frenchErrorWithLineNumber() {
+        String badYaml = """
+            version: "1"
+            fields:
+              - name: test
+                type: [invalid list here
+            """;
+
+        assertThatThrownBy(() -> service.updateLogicYaml(badYaml))
+            .isInstanceOf(AtelierException.class)
+            .hasMessageContaining("YAML")
+            .hasMessageContaining("ligne");
+    }
+
+    // ---- 4. click-to-map creates a working reader --------------------------
+
+    @Test
+    void clickToMap_createsWorkingReader() throws Exception {
+        byte[] docA = docxWithLines("Nombre de jours : 19");
+        service.loadDocumentA(docA, "cra.docx");
+
+        // Simulate user clicking "19" on line "Nombre de jours : 19"
+        ReaderDef reader = service.createReaderFromClick(
+            "jours",
+            "Nombre de jours : 19",  // full line text
+            "19"                      // clicked text
+        );
+
+        assertThat(reader.getLabel()).isEqualTo("Nombre de jours");
+        assertThat(reader.getWhere()).isEqualTo(ReaderWhere.SAME_LINE);
+        assertThat(reader.getType()).isIn(FieldType.NUMBER, FieldType.AMOUNT);
+
+        // Verify the reader actually extracts the right value from doc A
+        service.updateCustomerYaml("""
+            version: "1"
+            readers:
+              - field: jours
+                label: "%s"
+                where: %s
+                type: %s
+            collection_readers: []
+            """.formatted(
+                reader.getLabel(),
+                reader.getWhere().name().toLowerCase(),
+                reader.getType().name().toLowerCase()
+            ));
+        service.updateLogicYaml("""
+            version: "1"
+            name: "t"
+            fields:
+              - name: jours
+                type: number
+                source: from_a
+            checks: []
+            """);
+
+        TestReport report = service.runTest();
+        Object extracted = report.extractedValues().get("jours");
+        assertThat(extracted).isNotNull();
+        // Should have extracted something ≈ 19
+        assertThat(extracted.toString()).contains("19");
+    }
+
+    // ---- 5. addExample → second example auto-computed -----------------------
+
+    @Test
+    void addExample_secondExample_appearsInList() throws Exception {
+        byte[] docA1 = docxWithLines("Nombre de jours : 19", "Taux journalier : 3000");
+        byte[] docA2 = docxWithLines("Nombre de jours : 10", "Taux journalier : 3000");
+
+        String logicYaml = """
+            version: "1"
+            name: "CRA → Facture"
+            fields:
+              - name: jours
+                type: number
+                source: from_a
+              - name: taux
+                type: amount
+                source: from_a
+              - name: montant_ht
+                type: amount
+                source: formula
+                formula: "jours * taux"
+            checks: []
+            """;
+        String customerYaml = """
+            version: "1"
+            readers:
+              - field: jours
+                label: "Nombre de jours"
+                where: same_line
+                type: number
+              - field: taux
+                label: "Taux journalier"
+                where: same_line
+                type: amount
+            collection_readers: []
+            """;
+
+        service.loadDocumentA(docA1, "cra1.docx");
+        service.updateLogicYaml(logicYaml);
+        service.updateCustomerYaml(customerYaml);
+        service.setExpectedValue("montant_ht", new BigDecimal("57000.00")); // 19*3000
+
+        service.addExample(docA2, "cra2.docx"); // 10*3000 = 30000, auto-computed
+
+        assertThat(service.listExamples()).containsExactly("ex-01", "ex-02");
+    }
+
+    // ---- 6. runAllTests → all pass, export enabled --------------------------
+
+    @Test
+    void runAllTests_allPass_exportEnabled() throws Exception {
+        byte[] docA1 = docxWithLines("Nombre de jours : 19", "Taux journalier : 3000");
+        byte[] docA2 = docxWithLines("Nombre de jours : 10", "Taux journalier : 3000");
+
+        String logicYaml = """
+            version: "1"
+            name: "CRA → Facture"
+            fields:
+              - name: jours
+                type: number
+                source: from_a
+              - name: taux
+                type: amount
+                source: from_a
+              - name: montant_ht
+                type: amount
+                source: formula
+                formula: "jours * taux"
+            checks: []
+            """;
+        String customerYaml = """
+            version: "1"
+            readers:
+              - field: jours
+                label: "Nombre de jours"
+                where: same_line
+                type: number
+              - field: taux
+                label: "Taux journalier"
+                where: same_line
+                type: amount
+            collection_readers: []
+            """;
+
+        service.loadDocumentA(docA1, "cra1.docx");
+        service.updateLogicYaml(logicYaml);
+        service.updateCustomerYaml(customerYaml);
+        service.setExpectedValue("montant_ht", new BigDecimal("57000.00"));
+        service.addExample(docA2, "cra2.docx");
+
+        var reports = service.runAllTests();
+        assertThat(reports).hasSize(2);
+        assertThat(reports.stream().allMatch(TestReport::allPassed)).isTrue();
+    }
+
+    // ---- 7. wrong expected in ex-02 → not all pass → export blocked ---------
+
+    @Test
+    void runAllTests_oneFails_exportBlocked() throws Exception {
+        byte[] docA1 = docxWithLines("Nombre de jours : 19", "Taux journalier : 3000");
+        byte[] docA2 = docxWithLines("Nombre de jours : 10", "Taux journalier : 3000");
+
+        String logicYaml = """
+            version: "1"
+            name: "CRA → Facture"
+            fields:
+              - name: jours
+                type: number
+                source: from_a
+              - name: taux
+                type: amount
+                source: from_a
+              - name: montant_ht
+                type: amount
+                source: formula
+                formula: "jours * taux"
+            checks: []
+            """;
+        String customerYaml = """
+            version: "1"
+            readers:
+              - field: jours
+                label: "Nombre de jours"
+                where: same_line
+                type: number
+              - field: taux
+                label: "Taux journalier"
+                where: same_line
+                type: amount
+            collection_readers: []
+            """;
+
+        service.loadDocumentA(docA1, "cra1.docx");
+        service.updateLogicYaml(logicYaml);
+        service.updateCustomerYaml(customerYaml);
+        service.setExpectedValue("montant_ht", new BigDecimal("57000.00"));
+        service.addExample(docA2, "cra2.docx");
+        // Override ex-02 expected to wrong value
+        service.setExpectedValue("ex-02", "montant_ht", new BigDecimal("99999.00"));
+
+        var reports = service.runAllTests();
+        assertThat(reports.stream().anyMatch(r -> !r.allPassed())).isTrue();
+        assertThatThrownBy(service::exportPackage)
+            .isInstanceOf(AtelierException.class)
+            .hasMessageContaining("Export impossible");
+    }
+
+    // ---- 5. no expected values → test fails, export disabled (bug 4) ----------
+
+    @Test
+    void runTest_emptyExpected_failsWithAttenduMessage() throws Exception {
+        byte[] docA = docxWithLines("Nombre de jours : 19", "Taux journalier : 3000");
+
+        String logicYaml = """
+            version: "1"
+            name: "Test"
+            fields:
+              - name: jours
+                type: number
+                source: from_a
+              - name: montant_ht
+                type: amount
+                source: formula
+                formula: "jours * 3000"
+            checks: []
+            """;
+        String customerYaml = """
+            version: "1"
+            readers:
+              - field: jours
+                label: "Nombre de jours"
+                where: same_line
+                type: number
+            collection_readers: []
+            """;
+
+        service.loadDocumentA(docA, "cra.docx");
+        service.updateLogicYaml(logicYaml);
+        service.updateCustomerYaml(customerYaml);
+        // No expected values set at all
+
+        TestReport report = service.runTest();
+
+        assertThat(report.allPassed()).isFalse();
+        assertThat(report.exportEnabled()).isFalse();
+        assertThat(report.fields()).anyMatch(f -> f.error() != null && f.error().contains("attendu"));
+    }
+
+    // helpers
+    private byte[] docxWithLines(String... lines) throws Exception {
+        try (XWPFDocument doc = new XWPFDocument()) {
+            for (String line : lines) doc.createParagraph().createRun().setText(line);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            doc.write(out);
+            return out.toByteArray();
+        }
+    }
+}

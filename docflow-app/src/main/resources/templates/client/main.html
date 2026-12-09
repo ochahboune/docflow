@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="_csrf" th:content="${_csrf != null ? _csrf.token : ''}">
+  <title>Client Docflow</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; margin: 0; background: #f5f5f5; }
+    .toolbar { background: #0f766e; color: white; padding: .75rem 1rem; display: flex; gap: .5rem; align-items: center; }
+    .toolbar h1 { margin: 0; font-size: 1.1rem; flex: 1; }
+    button { padding: .4rem .8rem; border: none; border-radius: 4px; cursor: pointer; font-size: .85rem; }
+    .btn-primary { background: #3b82f6; color: white; }
+    .content { padding: 1.5rem; max-width: 900px; }
+    .drop-zone { border: 2px dashed #94a3b8; border-radius: 8px; padding: 2rem; text-align: center; color: #64748b; cursor: pointer; background: white; transition: border-color .2s; }
+    .drop-zone:hover, .drop-zone.drag-over { border-color: #0f766e; color: #0f766e; }
+    .model-list { margin-top: 1.5rem; }
+    .model-card { background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem; margin-bottom: .75rem; display: flex; align-items: center; gap: 1rem; }
+    .model-name { font-weight: 600; flex: 1; }
+    .model-meta { font-size: .8rem; color: #64748b; }
+    input[type=file] { display: none; }
+    .status-msg { margin-top: .5rem; font-size: .85rem; min-height: 1.2em; }
+    .status-msg.error { color: #dc2626; }
+    .status-msg.ok { color: #16a34a; }
+  </style>
+</head>
+<body>
+<div class="toolbar">
+  <h1>Client Docflow</h1>
+  <a href="/atelier" style="color:white;font-size:.85rem;text-decoration:none">&#8592; Atelier</a>
+</div>
+
+<div class="content">
+  <h2 style="margin:0 0 1rem;font-size:1.1rem">Importer un paquet</h2>
+
+  <label>
+    <div class="drop-zone" id="drop-zone"
+         ondragover="event.preventDefault();this.classList.add('drag-over')"
+         ondragleave="this.classList.remove('drag-over')"
+         ondrop="handleDrop(event)">
+      <div style="font-size:2rem;margin-bottom:.5rem">&#x1F4E6;</div>
+      <div>Glissez un fichier <strong>.dfpkg</strong> ici</div>
+      <div style="margin-top:.25rem;font-size:.8rem">ou cliquez pour sélectionner</div>
+    </div>
+    <input type="file" id="pkg-input" accept=".dfpkg" onchange="importFile(this.files[0])">
+  </label>
+  <div class="status-msg" id="import-status"></div>
+
+  <div class="model-list">
+    <h2 style="margin:1rem 0 .5rem;font-size:1.1rem">Mod&egrave;les import&eacute;s</h2>
+    <div id="model-list-container">
+      <div th:each="pkg : ${packages}" class="model-card">
+        <div>
+          <div class="model-name" th:text="${pkg.name()}">Nom</div>
+          <div class="model-meta" th:text="${pkg.exampleCount()} + ' exemple(s)'">0 exemple(s)</div>
+        </div>
+        <div style="font-size:.75rem;color:#94a3b8;font-family:monospace" th:text="${pkg.id().substring(0,8)}">id</div>
+      </div>
+      <p th:if="${#lists.isEmpty(packages)}" style="color:#94a3b8;font-style:italic">
+        Aucun mod&egrave;le import&eacute; pour l'instant.
+      </p>
+    </div>
+  </div>
+</div>
+
+<script>
+  function getToken() {
+    const meta = document.querySelector('meta[name="_csrf"]');
+    return meta && meta.content ? meta.content : '';
+  }
+
+  function handleDrop(event) {
+    event.preventDefault();
+    document.getElementById('drop-zone').classList.remove('drag-over');
+    const file = event.dataTransfer.files[0];
+    if (file) importFile(file);
+  }
+
+  function importFile(file) {
+    if (!file) return;
+    const statusEl = document.getElementById('import-status');
+    statusEl.className = 'status-msg'; statusEl.textContent = 'Import en cours…';
+    const fd = new FormData(); fd.append('file', file);
+    fetch('/client/import', {method: 'POST', body: fd, headers: {'X-XSRF-TOKEN': getToken()}})
+      .then(r => { const ok = r.ok; return r.json().then(d => ({ok, d})); })
+      .then(({ok, d}) => {
+        if (ok) {
+          statusEl.className = 'status-msg ok';
+          statusEl.textContent = 'Import réussi (id: ' + d.id.substring(0,8) + '…)';
+          refreshModelList(d.packages || []);
+        } else {
+          statusEl.className = 'status-msg error';
+          statusEl.textContent = d.error || 'Erreur inconnue.';
+        }
+      })
+      .catch(err => { statusEl.className = 'status-msg error'; statusEl.textContent = String(err); });
+    document.getElementById('pkg-input').value = '';
+  }
+
+  function refreshModelList(packages) {
+    const container = document.getElementById('model-list-container');
+    if (!packages.length) {
+      container.innerHTML = '<p style="color:#94a3b8;font-style:italic">Aucun modèle importé.</p>';
+      return;
+    }
+    container.innerHTML = packages.map(pkg =>
+      '<div class="model-card">' +
+        '<div><div class="model-name">' + pkg.name + '</div>' +
+        '<div class="model-meta">' + pkg.exampleCount + ' exemple(s)</div></div>' +
+        '<div style="font-size:.75rem;color:#94a3b8;font-family:monospace">' + pkg.id.substring(0,8) + '</div>' +
+      '</div>'
+    ).join('');
+  }
+
+  document.getElementById('drop-zone').addEventListener('click', () => {
+    document.getElementById('pkg-input').click();
+  });
+</script>
+</body>
+</html>

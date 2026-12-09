@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="_csrf" th:content="${_csrf != null ? _csrf.token : ''}">
+  <meta name="_csrf_header" th:content="${_csrf != null ? _csrf.headerName : 'X-CSRF-TOKEN'}">
+  <title>Atelier Docflow</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; margin: 0; background: #f5f5f5; }
+    .toolbar { background: #1e293b; color: white; padding: .75rem 1rem; display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+    .toolbar h1 { margin: 0; font-size: 1.1rem; flex: 1; }
+    button { padding: .4rem .8rem; border: none; border-radius: 4px; cursor: pointer; font-size: .85rem; }
+    .btn-primary { background: #3b82f6; color: white; }
+    .btn-success { background: #22c55e; color: white; }
+    .btn-danger  { background: #ef4444; color: white; }
+    .btn-secondary { background: #64748b; color: white; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .main-layout { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; padding: 1rem 1rem 0; height: calc(100vh - 44px - 48px - 2rem - 300px); }
+    .panel { background: white; border-radius: 8px; overflow: auto; border: 1px solid #e2e8f0; }
+    .panel-header { padding: .5rem 1rem; background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-weight: 600; font-size: .85rem; display: flex; align-items: center; gap: .5rem; }
+    .panel-body { padding: 1rem; height: calc(100% - 40px); overflow: auto; }
+    .doc-view { font-family: monospace; font-size: .8rem; white-space: pre-wrap; }
+    .doc-para { margin: 2px 0; }
+    .doc-span { cursor: pointer; padding: 1px; border-radius: 2px; }
+    .doc-span:hover { background: #dbeafe; }
+    .doc-span.selected { background: #93c5fd; }
+    .doc-table { border-collapse: collapse; width: 100%; }
+    .doc-table td { border: 1px solid #e2e8f0; padding: .25rem .5rem; cursor: pointer; font-size: .8rem; }
+    .doc-table td:hover { background: #dbeafe; }
+    .examples-bar { display: flex; align-items: center; gap: .5rem; padding: .5rem 1rem; background: white; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; font-size: .8rem; flex-wrap: wrap; }
+    .examples-bar strong { margin-right: .25rem; }
+    .ex-chip { display: inline-flex; align-items: center; gap: .25rem; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 12px; padding: .15rem .5rem; font-size: .75rem; }
+    .ex-chip.pass { border-color: #86efac; background: #f0fdf4; }
+    .ex-chip.fail { border-color: #fca5a5; background: #fef2f2; }
+    .bottom-panels { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; padding: .5rem 1rem 1rem; height: 300px; }
+    .yaml-panel textarea { width: 100%; height: calc(100% - 60px); font-family: monospace; font-size: .75rem; border: 1px solid #e2e8f0; padding: .5rem; resize: none; }
+    .yaml-status { font-size: .75rem; padding: .25rem 0; color: #64748b; min-height: 1.2em; }
+    .yaml-status.error { color: #ef4444; }
+    .test-results { overflow: auto; }
+    .field-row { display: flex; align-items: center; gap: .5rem; padding: .2rem 0; border-bottom: 1px solid #f1f5f9; font-size: .8rem; }
+    .badge-pass { color: #16a34a; font-weight: bold; }
+    .badge-fail { color: #dc2626; font-weight: bold; }
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 100; align-items: center; justify-content: center; }
+    .modal-overlay.open { display: flex; }
+    .modal-box { background: white; border-radius: 8px; padding: 1.5rem; min-width: 320px; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+    .modal-box h3 { margin: 0 0 1rem; }
+    .modal-box input { width: 100%; padding: .5rem; border: 1px solid #e2e8f0; border-radius: 4px; font-size: 1rem; }
+    .modal-actions { margin-top: 1rem; display: flex; gap: .5rem; justify-content: flex-end; }
+    input[type=file] { display: none; }
+    .empty-doc { color: #94a3b8; font-style: italic; padding: 2rem; text-align: center; }
+  </style>
+</head>
+<body>
+
+<div class="toolbar">
+  <h1>Atelier Docflow</h1>
+  <label class="btn-secondary" style="display:inline-block;padding:.4rem .8rem;border-radius:4px;cursor:pointer;font-size:.85rem;color:white;background:#64748b">
+    Document A (ex-01)
+    <input type="file" accept=".docx,.xlsx,.pdf" onchange="uploadDoc(this,'a')">
+  </label>
+  <label class="btn-secondary" style="display:inline-block;padding:.4rem .8rem;border-radius:4px;cursor:pointer;font-size:.85rem;color:white;background:#64748b">
+    Document B attendu
+    <input type="file" accept=".docx,.xlsx,.pdf" onchange="uploadDoc(this,'b-expected')">
+  </label>
+  <label class="btn-secondary" style="display:inline-block;padding:.4rem .8rem;border-radius:4px;cursor:pointer;font-size:.85rem;color:white;background:#64748b">
+    Mod&#232;le Word
+    <input type="file" accept=".docx,.xlsx,.pdf" onchange="uploadDoc(this,'b')">
+  </label>
+  <label class="btn-secondary" style="display:inline-block;padding:.4rem .8rem;border-radius:4px;cursor:pointer;font-size:.85rem;color:white;background:#0f766e">
+    + Exemple suppl.
+    <input type="file" accept=".docx,.xlsx,.pdf" onchange="addExample(this)">
+  </label>
+  <button class="btn-primary" onclick="runAllTests()">&#x25BA; Tester tout</button>
+  <button class="btn-success" id="export-btn" disabled onclick="exportPackage()">&#x2193; Exporter .dfpkg</button>
+</div>
+
+<!-- Examples status bar -->
+<div class="examples-bar" id="examples-bar">
+  <strong>Exemples :</strong>
+  <span th:each="ex : ${examples}" class="ex-chip" th:text="${ex}">ex-01</span>
+  <span th:if="${#lists.isEmpty(examples)}" style="color:#94a3b8;font-style:italic">Aucun exemple — chargez un document A.</span>
+</div>
+
+<div class="main-layout">
+  <div class="panel">
+    <div class="panel-header">
+      Document A (ex-01)
+      <span style="font-weight:normal;color:#64748b;font-size:.75rem">(cliquez une valeur pour cr&eacute;er un lecteur)</span>
+    </div>
+    <div class="panel-body" id="doc-a-panel">
+      <div th:utext="${docAHtml}">Aucun document A charg&eacute;.</div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-header">
+      Document B attendu
+      <span style="font-weight:normal;color:#64748b;font-size:.75rem">(r&eacute;f&eacute;rence pour le test)</span>
+    </div>
+    <div class="panel-body" id="doc-b-expected-panel">
+      <div th:utext="${docBExpectedHtml}">Aucun document B attendu.</div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-header">
+      Mod&egrave;le Word
+      <span style="font-weight:normal;color:#64748b;font-size:.75rem">(cliquez une valeur pour nommer un champ)</span>
+    </div>
+    <div class="panel-body" id="doc-b-panel">
+      <div th:utext="${docBHtml}">Aucun mod&egrave;le charg&eacute;.</div>
+    </div>
+  </div>
+</div>
+
+<div class="bottom-panels">
+  <div class="panel yaml-panel">
+    <div class="panel-header">logic.yaml <button class="btn-secondary" style="margin-left:auto;font-size:.7rem" onclick="saveYaml('logic')">Sauvegarder</button></div>
+    <div id="logic-yaml-status" class="yaml-status"></div>
+    <textarea id="logic-yaml-editor" th:text="${logicYaml}" placeholder="# logic.yaml&#10;version: &quot;1&quot;&#10;name: ...&#10;fields: []&#10;checks: []"></textarea>
+  </div>
+  <div class="panel yaml-panel">
+    <div class="panel-header">customer.yaml <button class="btn-secondary" style="margin-left:auto;font-size:.7rem" onclick="saveYaml('customer')">Sauvegarder</button></div>
+    <div id="customer-yaml-status" class="yaml-status"></div>
+    <textarea id="customer-yaml-editor" th:text="${customerYaml}" placeholder="# customer.yaml&#10;version: &quot;1&quot;&#10;readers: []&#10;collection_readers: []"></textarea>
+  </div>
+  <div class="panel test-results">
+    <div class="panel-header">R&eacute;sultats du test</div>
+    <div class="panel-body" id="test-results-panel">
+      <p style="color:#94a3b8;font-size:.8rem">Lancez le test pour voir les r&eacute;sultats.</p>
+    </div>
+  </div>
+</div>
+
+<!-- Modal for B-side field naming -->
+<div class="modal-overlay" id="field-name-modal">
+  <div class="modal-box">
+    <h3>Nommer ce champ</h3>
+    <p id="modal-value-preview" style="font-family:monospace;background:#f8fafc;padding:.5rem;border-radius:4px;font-size:.85rem"></p>
+    <label style="font-size:.85rem;display:block;margin-bottom:.5rem">Nom du champ :</label>
+    <input type="text" id="field-name-input" placeholder="ex: montant_ttc" autocomplete="off">
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal()">Annuler</button>
+      <button class="btn-primary" onclick="confirmFieldName()">Confirmer</button>
+    </div>
+  </div>
+</div>
+
+<input type="hidden" id="modal-clicked-text">
+<input type="hidden" id="modal-line-text">
+<input type="hidden" id="modal-side">
+
+<script th:inline="javascript">
+  function getToken() {
+    const meta = document.querySelector('meta[name="_csrf"]');
+    if (meta && meta.content) return meta.content;
+    const cookie = document.cookie.split('; ').find(r => r.startsWith('XSRF-TOKEN='));
+    return cookie ? decodeURIComponent(cookie.split('=')[1]) : '';
+  }
+  function getTokenHeader() {
+    return document.querySelector('meta[name="_csrf_header"]')?.content || 'X-CSRF-TOKEN';
+  }
+
+  function handleDocSpanClick(el) {
+    const side = el.closest('#doc-a-panel') ? 'a' : 'b';
+    const text = el.dataset.text || el.textContent.trim();
+    const lineText = el.dataset.linetext || '';
+    if (side === 'b') {
+      document.getElementById('modal-clicked-text').value = text;
+      document.getElementById('modal-line-text').value = lineText;
+      document.getElementById('modal-side').value = 'b';
+      document.getElementById('modal-value-preview').textContent = '"' + text + '"';
+      document.getElementById('field-name-input').value = '';
+      document.getElementById('field-name-modal').classList.add('open');
+      setTimeout(() => document.getElementById('field-name-input').focus(), 50);
+    } else {
+      const fieldName = window.prompt('Nom du champ dans le document A :');
+      if (!fieldName) return;
+      fetch('/atelier/click-a', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded', [getTokenHeader()]: getToken()},
+        body: new URLSearchParams({fieldName, lineText, clickedText: text})
+      }).then(r => r.json()).then(data => {
+        if (data.error) { showNotification('Erreur : ' + data.error); return; }
+        showNotification('Lecteur : ' + data.field + ' &#x2190; label="' + data.label + '", ' + data.where + ', ' + data.type);
+      });
+    }
+  }
+
+  function closeModal() { document.getElementById('field-name-modal').classList.remove('open'); }
+
+  function confirmFieldName() {
+    const fieldName = document.getElementById('field-name-input').value.trim();
+    if (!fieldName) return;
+    const clickedText = document.getElementById('modal-clicked-text').value;
+    closeModal();
+    fetch('/atelier/click-b', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/x-www-form-urlencoded', [getTokenHeader()]: getToken()},
+      body: new URLSearchParams({fieldName, clickedText, expectedValue: clickedText})
+    }).then(r => r.text()).then(msg => showNotification(msg));
+  }
+
+  function uploadDoc(input, side) {
+    const file = input.files[0]; if (!file) return;
+    const fd = new FormData(); fd.append('file', file);
+    fetch('/atelier/upload-' + side, {method: 'POST', body: fd, headers: {[getTokenHeader()]: getToken()}})
+      .then(r => r.text()).then(html => {
+        const panelId = side === 'b-expected' ? 'doc-b-expected-panel' : 'doc-' + side + '-panel';
+        document.getElementById(panelId).innerHTML = html;
+      });
+    if (side === 'a') refreshExamplesBar();
+    input.value = '';
+  }
+
+  function addExample(input) {
+    const file = input.files[0]; if (!file) return;
+    const fd = new FormData(); fd.append('file', file);
+    fetch('/atelier/examples/add', {method: 'POST', body: fd, headers: {[getTokenHeader()]: getToken()}})
+      .then(r => r.json()).then(data => {
+        if (data.error) { showNotification('Erreur : ' + data.error); return; }
+        showNotification('Exemple ajouté. Passé : ' + (data.passed ? 'oui' : 'non'));
+        refreshExamplesBar();
+      });
+    input.value = '';
+  }
+
+  function refreshExamplesBar() {
+    fetch('/atelier/examples').then(r => r.json()).then(list => {
+      const bar = document.getElementById('examples-bar');
+      let html = '<strong>Exemples :</strong>';
+      if (list.length === 0) {
+        html += '<span style="color:#94a3b8;font-style:italic">Aucun exemple.</span>';
+      } else {
+        for (const ex of list) html += '<span class="ex-chip" id="chip-' + ex + '">' + ex + '</span>';
+      }
+      bar.innerHTML = html;
+    });
+  }
+
+  function saveYaml(which) {
+    const content = document.getElementById(which + '-yaml-editor').value;
+    const statusEl = document.getElementById(which + '-yaml-status');
+    fetch('/atelier/' + which + '-yaml', {
+      method: 'POST',
+      headers: {'Content-Type': 'text/plain', [getTokenHeader()]: getToken()},
+      body: content
+    }).then(r => { const ok = r.ok; return r.text().then(t => ({ok, t})); })
+      .then(({ok, t}) => { statusEl.textContent = t; statusEl.className = 'yaml-status' + (ok ? '' : ' error'); });
+  }
+
+  function runAllTests() {
+    document.getElementById('test-results-panel').innerHTML =
+      '<p style="color:#64748b;font-size:.8rem">Test en cours...</p>';
+    fetch('/atelier/test-all', {method: 'POST', headers: {[getTokenHeader()]: getToken()}})
+      .then(r => r.json()).then(data => {
+        if (data.error) {
+          document.getElementById('test-results-panel').innerHTML =
+            '<p class="badge-fail">Erreur : ' + data.error + '</p>';
+          return;
+        }
+        // Update export button
+        document.getElementById('export-btn').disabled = !data.exportEnabled;
+
+        // Update chips
+        if (data.examples) {
+          data.examples.forEach((ex, i) => {
+            const chip = document.getElementById('chip-ex-' + String(i+1).padStart(2,'0'));
+            if (chip) { chip.className = 'ex-chip ' + (ex.passed ? 'pass' : 'fail'); }
+          });
+        }
+
+        // Build results HTML
+        let html = data.allPassed
+          ? '<p class="badge-pass">&#x2713; Tous les exemples correspondent. Export activé.</p>'
+          : '<p class="badge-fail">&#x2717; Certains exemples échouent. Corrigez avant d\'exporter.</p>';
+
+        const examples = data.examples || [];
+        for (let ei = 0; ei < examples.length; ei++) {
+          const ex = examples[ei];
+          const exName = 'ex-' + String(ei+1).padStart(2,'0');
+          const hdr = ex.passed ? '&#x2713;' : '&#x2717;';
+          const cls = ex.passed ? 'badge-pass' : 'badge-fail';
+          html += '<div style="margin-top:.5rem"><strong class="' + cls + '">' + hdr + ' ' + exName + '</strong>';
+          html += '<div style="padding-left:.5rem">';
+          for (const f of ex.fields) {
+            const icon = f.matched ? '&#x2713;' : '&#x2717;';
+            const fcls = f.matched ? 'badge-pass' : 'badge-fail';
+            html += '<div class="field-row"><span class="' + fcls + '">' + icon + '</span>';
+            html += '<strong>' + f.name + '</strong>';
+            html += '<span style="color:#64748b;font-size:.75rem">[' + f.source + ']</span>';
+            if (f.computed) html += '<span>calculé: <code>' + f.computed + '</code></span>';
+            if (f.expected) html += '<span>attendu: <code>' + f.expected + '</code></span>';
+            if (f.error) html += '<span style="color:#dc2626">' + f.error + '</span>';
+            html += '</div>';
+          }
+          html += '</div></div>';
+        }
+        document.getElementById('test-results-panel').innerHTML = html;
+      });
+  }
+
+  function exportPackage() { window.location.href = '/atelier/export'; }
+
+  function showNotification(msg) {
+    const n = document.createElement('div');
+    n.style.cssText = 'position:fixed;bottom:1rem;right:1rem;background:#1e293b;color:white;padding:.75rem 1rem;border-radius:6px;font-size:.85rem;z-index:200;max-width:400px';
+    n.innerHTML = msg;
+    document.body.appendChild(n);
+    setTimeout(() => n.remove(), 4000);
+  }
+
+  document.getElementById('field-name-modal').addEventListener('click', e => {
+    if (e.target === e.currentTarget) closeModal();
+  });
+  document.getElementById('field-name-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') confirmFieldName();
+    if (e.key === 'Escape') closeModal();
+  });
+</script>
+</body>
+</html>

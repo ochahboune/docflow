@@ -1,0 +1,320 @@
+package io.docflow.app.gen.client;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.docflow.app.gen.pkg.PackageStore;
+import io.docflow.core.gen.engine.TransformEngine;
+import io.docflow.core.gen.model.*;
+import io.docflow.core.gen.pkg.DfpkgContents;
+import io.docflow.core.gen.reader.*;
+import io.docflow.core.gen.render.CollectionRenderConfig;
+import io.docflow.core.gen.render.GenDocxRenderer;
+import io.docflow.core.gen.render.GenPdfConverter;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.nio.file.*;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+@Service
+public class ClientRunService {
+
+    private final Path dataDir;
+    private final PackageStore packageStore;
+    private final ObjectMapper json = new ObjectMapper();
+    private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
+    public ClientRunService(
+            @Value("${docflow.data-dir:./docflow-data}") String dataDirStr,
+            PackageStore packageStore) throws IOException {
+        this.dataDir = Path.of(dataDirStr);
+        this.packageStore = packageStore;
+        Files.createDirectories(dataDir.resolve("client").resolve("history"));
+    }
+
+    // ---- field metadata for the run screen ---------------------------------
+
+    public List<FieldInfo> prepareFields(String packageId) throws Exception {
+        DfpkgContents contents = packageStore.loadPackage(packageId);
+        TransformLogic logic = TransformLogic.parse(contents.logicYaml());
+        CustomerConfig config = contents.customerYaml() != null
+            ? CustomerConfig.parse(contents.customerYaml()) : new CustomerConfig();
+
+        Map<String, String> labels = new HashMap<>();
+        for (ReaderDef r : config.getReaders()) {
+            if (r.getField() != null && r.getLabel() != null) labels.put(r.getField(), r.getLabel());
+        }
+
+        return logic.getFields().stream()
+            .filter(f -> !f.isCollection()
+                      && f.getSource() != FieldSource.FORMULA
+                      && f.getSource() != FieldSource.SEQUENCE)
+            .map(f -> new FieldInfo(
+                f.getName(),
+                f.getType() != null ? f.getType().name().toLowerCase() : "text",
+                f.getSource() != null ? f.getSource().name().toLowerCase() : "input",
+                f.getDefaultValue() != null ? f.getDefaultValue() : "",
+                labels.getOrDefault(f.getName(), f.getName())
+            ))
+            .toList();
+    }
+
+    // ---- extract from document A -------------------------------------------
+
+    public Map<String, String> extract(String packageId, byte[] docABytes, String ext) throws Exception {
+        DfpkgContents contents = packageStore.loadPackage(packageId);
+        CustomerConfig config = contents.customerYaml() != null
+            ? CustomerConfig.parse(contents.customerYaml()) : new CustomerConfig();
+        ReadResult readResult = switch (ext.toLowerCase()) {
+            case "docx" -> DocxExtractor.extract(docABytes, config);
+            case "xlsx" -> XlsxExtractor.extract(docABytes, config);
+            case "pdf"  -> PdfExtractor.extract(docABytes, config);
+            default     -> DocxExtractor.extract(docABytes, config);
+        };
+        Map<String, String> result = new LinkedHashMap<>();
+        readResult.scalars().forEach((k, v) -> result.put(k, v != null ? v.toString() : ""));
+        return result;
+    }
+
+    // ---- generate (run the engine) -----------------------------------------
+
+    public ClientRunResult generate(String packageId, Map<String, String> fieldInputs) throws Exception {
+        DfpkgContents contents = packageStore.loadPackage(packageId);
+        TransformLogic logic = TransformLogic.parse(contents.logicYaml());
+        TransformEngine engine = TransformEngine.load(logic);
+        CustomerConfig config = contents.customerYaml() != null
+            ? CustomerConfig.parse(contents.customerYaml()) : new CustomerConfig();
+
+        // Build provided values: defaults < fieldInputs
+        Map<String, Object> provided = new LinkedHashMap<>(config.getDefaults());
+        provided.putAll(fieldInputs);
+
+        // Inject SEQUENCE field values using peeked (not yet committed) sequence number
+        boolean hasSeqFields = logic.getFields().stream()
+            .anyMatch(f -> f.getSource() == FieldSource.SEQUENCE);
+        int peekedSeq = hasSeqFields ? peekNextSequence(packageId) : 0;
+        for (FieldDef f : logic.getFields()) {
+            if (f.getSource() == FieldSource.SEQUENCE) {
+                provided.put(f.getName(), formatSequence(
+                    f.getFormat() != null ? f.getFormat() : "{seq}", peekedSeq));
+            }
+        }
+
+        EvalResult evalResult = engine.evaluate(provided, Map.of());
+
+        List<Map<String, String>> errors = evalResult.errors().stream()
+            .map(e -> Map.of("field", e.fieldName(), "message", e.message()))
+            .toList();
+        boolean allPassed = errors.isEmpty();
+
+        // Convert computed values to string map, applying fr-MA format for amounts
+        Map<String, String> computed = new LinkedHashMap<>();
+        for (FieldDef f : logic.getFields()) {
+            Object v = evalResult.values().get(f.getName());
+            if (v == null) continue;
+            String formatted = (f.getType() == FieldType.AMOUNT || f.getType() == FieldType.PERCENT)
+                ? formatAmount(v, f.getFormat())
+                : v.toString();
+            computed.put(f.getName(), formatted);
+        }
+        // Also include any extra values not in logic fields (e.g. input pass-through)
+        evalResult.values().forEach((k, v) -> computed.putIfAbsent(k, v != null ? v.toString() : ""));
+
+        // Render DOCX + store run on success
+        boolean docxReady = false;
+        int sequence = 0;
+        if (allPassed) {
+            sequence = hasSeqFields ? commitSequence(packageId, peekedSeq) : consumeNextSequence(packageId);
+            if (contents.templateDocx() != null) {
+                try {
+                    // Build a render-values map with fr-MA formatted amounts
+                    Map<String, Object> renderValues = new LinkedHashMap<>(evalResult.values());
+                    for (FieldDef f : logic.getFields()) {
+                        Object v = renderValues.get(f.getName());
+                        if (v instanceof BigDecimal bd
+                                && (f.getType() == FieldType.AMOUNT || f.getType() == FieldType.PERCENT)) {
+                            renderValues.put(f.getName(), formatAmount(bd, f.getFormat()));
+                        }
+                    }
+                    List<CollectionRenderConfig> configs = buildCollectionConfigs(logic);
+                    byte[] docx = GenDocxRenderer.render(
+                        contents.templateDocx(),
+                        renderValues,
+                        evalResult.computedCollections(),
+                        configs);
+                    if (docx != null) {
+                        storeFile(packageId, sequence, "docx", docx);
+                        docxReady = true;
+                    }
+                } catch (Exception ignored) {}
+            }
+            storeRunRecord(packageId, sequence, computed, allPassed);
+        }
+
+        return new ClientRunResult(sequence, computed, errors, allPassed, docxReady);
+    }
+
+    // ---- downloads ---------------------------------------------------------
+
+    public byte[] downloadDocx(String packageId, int sequence) throws IOException {
+        return loadFile(packageId, sequence, "docx");
+    }
+
+    public byte[] downloadPdf(String packageId, int sequence) throws Exception {
+        byte[] docx = loadFile(packageId, sequence, "docx");
+        if (docx == null) return null;
+        Path cached = runFilePath(packageId, sequence, "pdf");
+        if (Files.exists(cached)) return Files.readAllBytes(cached);
+        byte[] pdf = GenPdfConverter.convert(docx);
+        if (pdf != null) Files.write(cached, pdf);
+        return pdf;
+    }
+
+    /** Returns the sequence number of the latest run, or 0 if none. */
+    public int latestSequence(String packageId) {
+        try {
+            Path p = historyDir(packageId).resolve("latest.txt");
+            if (!Files.exists(p)) return 0;
+            return Integer.parseInt(Files.readString(p).trim());
+        } catch (Exception e) { return 0; }
+    }
+
+    // ---- history -----------------------------------------------------------
+
+    public List<RunSummary> getHistory(String packageId) {
+        Path dir = historyDir(packageId);
+        if (!Files.exists(dir)) return List.of();
+        try (Stream<Path> s = Files.list(dir)) {
+            List<Path> jsonFiles = s
+                .filter(p -> p.getFileName().toString().matches("run-\\d{4}\\.json"))
+                .sorted(Comparator.reverseOrder())
+                .limit(10)
+                .toList();
+            List<RunSummary> result = new ArrayList<>();
+            for (Path p : jsonFiles) {
+                try {
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> record = json.readValue(p.toFile(), Map.class);
+                    int seq = (int) record.getOrDefault("sequence", 0);
+                    String ts = (String) record.getOrDefault("timestamp", "");
+                    boolean passed = Boolean.TRUE.equals(record.get("allPassed"));
+                    boolean docx = Files.exists(runFilePath(packageId, seq, "docx"));
+                    result.add(new RunSummary(seq, ts, passed, docx));
+                } catch (Exception ignored) {}
+            }
+            return result;
+        } catch (IOException e) { return List.of(); }
+    }
+
+    // ---- private helpers ---------------------------------------------------
+
+    private int peekNextSequence(String packageId) throws IOException {
+        Path counter = historyDir(packageId).resolve("counter.txt");
+        if (!Files.exists(counter)) return 1;
+        try { return Integer.parseInt(Files.readString(counter).trim()) + 1; }
+        catch (NumberFormatException ignored) { return 1; }
+    }
+
+    private int commitSequence(String packageId, int seq) throws IOException {
+        Path dir = historyDir(packageId);
+        Files.createDirectories(dir);
+        Files.writeString(dir.resolve("counter.txt"), String.valueOf(seq));
+        Files.writeString(dir.resolve("latest.txt"), String.valueOf(seq));
+        return seq;
+    }
+
+    private int consumeNextSequence(String packageId) throws IOException {
+        return commitSequence(packageId, peekNextSequence(packageId));
+    }
+
+    private static final Pattern SEQ_PLACEHOLDER = Pattern.compile("\\{seq:(\\d+)\\}");
+
+    static String formatSequence(String format, int seq) {
+        int year = LocalDate.now().getYear();
+        String result = format
+            .replace("{yyyy}", String.valueOf(year))
+            .replace("{yy}",   String.format("%02d", year % 100))
+            .replace("{seq}",  String.valueOf(seq));
+        Matcher m = SEQ_PLACEHOLDER.matcher(result);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) {
+            int width = Integer.parseInt(m.group(1));
+            m.appendReplacement(sb, String.format("%0" + width + "d", seq));
+        }
+        m.appendTail(sb);
+        return sb.toString();
+    }
+
+    static String formatAmount(Object v, String format) {
+        if (v == null) return "";
+        BigDecimal bd;
+        try {
+            bd = (v instanceof BigDecimal b) ? b : new BigDecimal(v.toString());
+        } catch (NumberFormatException e) {
+            return v.toString();
+        }
+        // Format: "#,##0.00 DH" or null → default fr-MA
+        String pattern = "#,##0.00";
+        String suffix  = "";
+        if (format != null && !format.isBlank()) {
+            int lastSpace = format.lastIndexOf(' ');
+            if (lastSpace > 0 && !Character.isDigit(format.charAt(lastSpace + 1))) {
+                pattern = format.substring(0, lastSpace);
+                suffix  = format.substring(lastSpace); // includes the space
+            } else {
+                pattern = format;
+            }
+        }
+        DecimalFormatSymbols sym = new DecimalFormatSymbols();
+        sym.setGroupingSeparator(' '); // narrow no-break space
+        sym.setDecimalSeparator(',');
+        return new DecimalFormat(pattern, sym).format(bd) + suffix;
+    }
+
+    private void storeFile(String packageId, int seq, String ext, byte[] bytes) throws IOException {
+        Files.createDirectories(historyDir(packageId));
+        Files.write(runFilePath(packageId, seq, ext), bytes);
+    }
+
+    private byte[] loadFile(String packageId, int seq, String ext) throws IOException {
+        Path p = runFilePath(packageId, seq, ext);
+        return Files.exists(p) ? Files.readAllBytes(p) : null;
+    }
+
+    private void storeRunRecord(String packageId, int seq,
+                                Map<String, String> computed, boolean allPassed) throws IOException {
+        Map<String, Object> record = new LinkedHashMap<>();
+        record.put("sequence", seq);
+        record.put("timestamp", LocalDateTime.now().format(TS));
+        record.put("allPassed", allPassed);
+        record.put("computedValues", computed);
+        Files.createDirectories(historyDir(packageId));
+        json.writeValue(runFilePath(packageId, seq, "json").toFile(), record);
+    }
+
+    private Path historyDir(String packageId) {
+        return dataDir.resolve("client").resolve("history").resolve(packageId);
+    }
+
+    private Path runFilePath(String packageId, int seq, String ext) {
+        return historyDir(packageId).resolve(String.format("run-%04d.%s", seq, ext));
+    }
+
+    private static List<CollectionRenderConfig> buildCollectionConfigs(TransformLogic logic) {
+        return logic.getFields().stream()
+            .filter(FieldDef::isCollection)
+            .map(col -> new CollectionRenderConfig(
+                col.getName(),
+                col.getFields().stream().map(FieldDef::getName).toList()))
+            .toList();
+    }
+}

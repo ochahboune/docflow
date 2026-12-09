@@ -1,0 +1,453 @@
+package io.docflow.app.gen.atelier;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.docflow.app.gen.signing.SigningService;
+import io.docflow.core.gen.engine.TransformEngine;
+import io.docflow.core.gen.model.*;
+import io.docflow.core.gen.pkg.*;
+import io.docflow.core.gen.reader.*;
+import io.docflow.core.values.ValueParser;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import java.io.*;
+import java.math.BigDecimal;
+import java.nio.file.*;
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+@Service
+public class AtelierService {
+
+    private final Path workspaceDir;
+    private final ObjectMapper jsonMapper = new ObjectMapper();
+    private SigningService signingService; // null in tests
+
+    // For tests: inject workspace directly (no Spring, no signing)
+    public AtelierService(Path workspaceDir) {
+        this.workspaceDir = workspaceDir;
+        try { Files.createDirectories(workspaceDir); } catch (IOException e) { throw new UncheckedIOException(e); }
+    }
+
+    // For Spring injection
+    @Autowired
+    public AtelierService(@Value("${docflow.data-dir:./docflow-data}") String dataDir,
+                          SigningService signingService) {
+        this(Path.of(dataDir, "atelier", "workspace"));
+        this.signingService = signingService;
+    }
+
+    // ---- document loading --------------------------------------------------
+
+    /** Loads doc A as example ex-01 (creates or replaces). */
+    public void loadDocumentA(byte[] bytes, String filename) throws IOException {
+        Path exDir = exampleDir("ex-01");
+        Files.createDirectories(exDir);
+        Files.write(exDir.resolve("doc-a-name.txt"), filename.getBytes());
+        Files.write(exDir.resolve("doc-a" + ext(filename)), bytes);
+    }
+
+    /** Loads the Word template (with {{placeholders}}). */
+    public void loadDocumentB(byte[] bytes, String filename) throws IOException {
+        Files.write(workspaceDir.resolve("doc-b-name.txt"), filename.getBytes());
+        Files.write(workspaceDir.resolve("doc-b" + ext(filename)), bytes);
+        Files.write(workspaceDir.resolve("template.docx"), bytes);
+    }
+
+    /** Loads the expected (filled) document B and extracts its values as expected.json for ex-01. */
+    public void loadDocumentBExpected(byte[] bytes, String filename) throws Exception {
+        Files.write(workspaceDir.resolve("doc-b-expected-name.txt"), filename.getBytes());
+        Files.write(workspaceDir.resolve("doc-b-expected" + ext(filename)), bytes);
+
+        // Extract values from expected B using the customer config (best effort)
+        String customerYaml = getCustomerYaml();
+        if (!customerYaml.isBlank()) {
+            try {
+                CustomerConfig config = CustomerConfig.parse(customerYaml);
+                ReadResult readResult = "xlsx".equals(ext(filename).replace(".", ""))
+                    ? XlsxExtractor.extract(bytes, config)
+                    : DocxExtractor.extract(bytes, config);
+                Map<String, Object> expected = new LinkedHashMap<>();
+                readResult.scalars().forEach((k, v) -> {
+                    if (v != null) expected.put(k, v instanceof java.math.BigDecimal bd
+                        ? bd.toPlainString() : v.toString());
+                });
+                if (!expected.isEmpty()) saveExpectedFor("ex-01", expected);
+            } catch (Exception ignored) {}
+        }
+    }
+
+    public String getDocumentBExpectedHtml() throws Exception {
+        Path namePath = workspaceDir.resolve("doc-b-expected-name.txt");
+        if (!Files.exists(namePath)) return "<p class=\"empty-doc\">Aucun document B attendu charg&eacute;.</p>";
+        String name = Files.readString(namePath);
+        byte[] bytes = Files.readAllBytes(workspaceDir.resolve("doc-b-expected" + ext(name)));
+        return name.endsWith(".pdf") ? DocumentHtmlRenderer.renderPdf(bytes) : DocumentHtmlRenderer.renderDocx(bytes);
+    }
+
+    // ---- multi-example management ------------------------------------------
+
+    /** Adds a new example (ex-02, ex-03, …), runs the engine, stores computed values as expected. */
+    public TestReport addExample(byte[] bytes, String filename) throws Exception {
+        int next = listExamplesInternal().size() + 1;
+        String exName = String.format("ex-%02d", next);
+        Path exDir = exampleDir(exName);
+        Files.createDirectories(exDir);
+        Files.write(exDir.resolve("doc-a-name.txt"), filename.getBytes());
+        Files.write(exDir.resolve("doc-a" + ext(filename)), bytes);
+
+        // Auto-compute expected values
+        TestReport report = runTestFor(exName);
+        // Store computed (non-null) values as expected
+        Map<String, Object> expected = new LinkedHashMap<>();
+        for (FieldResult fr : report.fields()) {
+            if (fr.computedValue() != null) {
+                Object v = fr.computedValue();
+                expected.put(fr.fieldName(), v instanceof BigDecimal bd ? bd.toPlainString() : v.toString());
+            }
+        }
+        jsonMapper.writeValue(exDir.resolve("expected.json").toFile(), expected);
+        return report;
+    }
+
+    public List<String> listExamples() { return listExamplesInternal(); }
+
+    public void removeExample(String exName) throws IOException {
+        Path exDir = exampleDir(exName);
+        if (Files.exists(exDir)) deleteRecursive(exDir);
+    }
+
+    // ---- YAML editors -------------------------------------------------------
+
+    public void updateLogicYaml(String yaml) {
+        try { TransformLogic.parse(yaml); }
+        catch (IllegalArgumentException e) { throw new AtelierException(frenchYamlError(e.getMessage()), e); }
+        try { Files.writeString(workspaceDir.resolve("logic.yaml"), yaml); }
+        catch (IOException e) { throw new UncheckedIOException(e); }
+    }
+
+    public void updateCustomerYaml(String yaml) {
+        try { CustomerConfig.parse(yaml); }
+        catch (IllegalArgumentException e) { throw new AtelierException(frenchYamlError(e.getMessage()), e); }
+        try { Files.writeString(workspaceDir.resolve("customer.yaml"), yaml); }
+        catch (IOException e) { throw new UncheckedIOException(e); }
+    }
+
+    public String getLogicYaml() {
+        Path p = workspaceDir.resolve("logic.yaml");
+        try { return Files.exists(p) ? Files.readString(p) : ""; } catch (IOException e) { return ""; }
+    }
+
+    public String getCustomerYaml() {
+        Path p = workspaceDir.resolve("customer.yaml");
+        try { return Files.exists(p) ? Files.readString(p) : ""; } catch (IOException e) { return ""; }
+    }
+
+    // ---- expected values (from B) ------------------------------------------
+
+    public void setExpectedValue(String field, Object value) { setExpectedValue("ex-01", field, value); }
+
+    public void setExpectedValue(String exName, String field, Object value) {
+        Map<String, Object> expected = loadExpectedFor(exName);
+        expected.put(field, value instanceof BigDecimal bd ? bd.toPlainString() : value.toString());
+        saveExpectedFor(exName, expected);
+    }
+
+    // ---- click-to-map ------------------------------------------------------
+
+    public ReaderDef createReaderFromClick(String fieldName, String lineText, String clickedText) {
+        String label = extractLabel(lineText, clickedText);
+        FieldType type = guessType(clickedText);
+        ReaderDef def = new ReaderDef();
+        def.setField(fieldName);
+        def.setLabel(label);
+        def.setWhere(ReaderWhere.SAME_LINE);
+        def.setType(type);
+        def.setSource(FieldSource.FROM_A);
+        return def;
+    }
+
+    private String extractLabel(String lineText, String clickedText) {
+        int idx = lineText.indexOf(clickedText);
+        if (idx <= 0) return lineText.trim();
+        return lineText.substring(0, idx).trim().replaceAll("[:\\s]+$", "").trim();
+    }
+
+    private FieldType guessType(String text) {
+        text = text.trim();
+        if (ValueParser.parseDate(text) != null) return FieldType.DATE;
+        BigDecimal num = ValueParser.parseNumber(text);
+        if (num != null) {
+            if (text.contains(",") || text.contains(".") || text.contains(" ")) return FieldType.AMOUNT;
+            return FieldType.NUMBER;
+        }
+        if (text.matches("[A-Z]{2,10}-\\d{4}-\\d{2,6}")) return FieldType.ID;
+        if (text.contains("@")) return FieldType.EMAIL;
+        return FieldType.TEXT;
+    }
+
+    // ---- template modification (B-side click) ------------------------------
+
+    public void insertPlaceholderInTemplate(String fieldName, String originalText,
+                                            Object expectedValue) throws Exception {
+        Path templatePath = workspaceDir.resolve("template.docx");
+        if (!Files.exists(templatePath)) return;
+        byte[] modified = TemplateModifier.insertPlaceholder(
+            Files.readAllBytes(templatePath), originalText, fieldName);
+        Files.write(templatePath, modified);
+        setExpectedValue(fieldName, expectedValue != null ? expectedValue : originalText);
+    }
+
+    // ---- test runners -------------------------------------------------------
+
+    /** Runs the test for ex-01 (backward-compat single-example mode). */
+    public TestReport runTest() throws Exception { return runTestFor("ex-01"); }
+
+    /** Runs tests for all examples; returns one TestReport per example (in name order). */
+    public List<TestReport> runAllTests() throws Exception {
+        List<TestReport> reports = new ArrayList<>();
+        for (String exName : listExamplesInternal()) {
+            reports.add(runTestFor(exName));
+        }
+        return reports;
+    }
+
+    private TestReport runTestFor(String exName) throws Exception {
+        String logicYaml    = getLogicYaml();
+        String customerYaml = getCustomerYaml();
+        if (logicYaml.isBlank() || customerYaml.isBlank()) {
+            return new TestReport(List.of(), Map.of(), false, false);
+        }
+
+        TransformLogic logic = TransformLogic.parse(logicYaml);
+        CustomerConfig customerConfig = CustomerConfig.parse(customerYaml);
+
+        byte[] docABytes = loadDocAFor(exName);
+        if (docABytes == null) return new TestReport(List.of(), Map.of(), false, false);
+
+        ReadResult readResult = extractDocAFor(exName, docABytes, customerConfig);
+
+        Map<String, Object> provided = new LinkedHashMap<>(readResult.scalars());
+        customerConfig.getDefaults().forEach(provided::putIfAbsent);
+
+        TransformEngine engine;
+        try { engine = TransformEngine.load(logic); }
+        catch (IllegalArgumentException e) {
+            return new TestReport(
+                List.of(new FieldResult("_logic", "formula", null, null, false, e.getMessage())),
+                readResult.scalars(), false, false);
+        }
+
+        EvalResult evalResult = engine.evaluate(provided, readResult.collections());
+        Map<String, Object> expected = loadExpectedFor(exName);
+
+        List<FieldResult> results = new ArrayList<>();
+        for (FieldDef fieldDef : logic.getFields()) {
+            if (fieldDef.isCollection()) continue;
+            String name = fieldDef.getName();
+            Object computed = evalResult.value(name);
+            Object exp = expected.get(name);
+
+            String evalError = evalResult.errors().stream()
+                .filter(e -> name.equals(e.fieldName()))
+                .map(EvalError::message).findFirst().orElse(null);
+
+            boolean matched;
+            String error = null;
+            if (evalError != null) { matched = false; error = evalError; }
+            else if (exp == null)  { matched = computed != null; }
+            else                   { matched = valuesMatch(computed, exp); }
+
+            results.add(new FieldResult(
+                name,
+                fieldDef.getSource() != null ? fieldDef.getSource().name().toLowerCase() : "from_a",
+                computed, exp, matched, error));
+        }
+
+        for (EvalError err : evalResult.errors()) {
+            if (results.stream().noneMatch(r -> err.fieldName().equals(r.fieldName()))) {
+                results.add(new FieldResult(err.fieldName(), "?", null, null, false, err.message()));
+            }
+        }
+
+        // Bug 4: if no expected values are set at all, block export
+        if (expected.isEmpty()) {
+            results.add(new FieldResult("_attendu", "?", null, null, false,
+                "Aucune valeur attendue définie. Chargez un document B attendu ou définissez les valeurs."));
+        }
+
+        boolean allPassed = results.stream().allMatch(FieldResult::matched);
+        return new TestReport(results, readResult.scalars(), allPassed, allPassed);
+    }
+
+    // ---- document display --------------------------------------------------
+
+    public String getDocumentAHtml() throws Exception {
+        byte[] bytes = loadDocAFor("ex-01");
+        if (bytes == null) return "<p class=\"empty-doc\">Aucun document A charg&eacute;.</p>";
+        Path namePath = exampleDir("ex-01").resolve("doc-a-name.txt");
+        String name = Files.exists(namePath) ? Files.readString(namePath) : "doc.docx";
+        return name.endsWith(".pdf") ? DocumentHtmlRenderer.renderPdf(bytes) : DocumentHtmlRenderer.renderDocx(bytes);
+    }
+
+    public String getDocumentBHtml() throws Exception {
+        Path namePath = workspaceDir.resolve("doc-b-name.txt");
+        if (!Files.exists(namePath)) return "<p class=\"empty-doc\">Aucun document B charg&eacute;.</p>";
+        String name = Files.readString(namePath);
+        byte[] bytes = Files.readAllBytes(workspaceDir.resolve("doc-b" + ext(name)));
+        return name.endsWith(".pdf") ? DocumentHtmlRenderer.renderPdf(bytes) : DocumentHtmlRenderer.renderDocx(bytes);
+    }
+
+    // ---- export ------------------------------------------------------------
+
+    public byte[] exportPackage() throws Exception {
+        List<TestReport> reports = runAllTests();
+        boolean allPassed = reports.stream().allMatch(TestReport::allPassed);
+        if (!allPassed) {
+            List<String> failing = reports.stream()
+                .flatMap(r -> r.fields().stream().filter(f -> !f.matched()).map(FieldResult::fieldName))
+                .distinct().toList();
+            throw new AtelierException("Export impossible : " + failing + " ne correspondent pas.");
+        }
+
+        // Build contents
+        List<ExamplePair> examples = new ArrayList<>();
+        for (String exName : listExamplesInternal()) {
+            byte[] docABytes = loadDocAFor(exName);
+            String docExt = docAExtFor(exName);
+            Map<String, Object> expected = loadExpectedFor(exName);
+            if (docABytes != null) examples.add(new ExamplePair(exName, docABytes, docExt, expected));
+        }
+
+        byte[] templateDocx = null;
+        Path tp = workspaceDir.resolve("template.docx");
+        if (Files.exists(tp)) templateDocx = Files.readAllBytes(tp);
+
+        DfpkgContents contents = new DfpkgContents(
+            getLogicYaml(), getCustomerYaml(), templateDocx, examples);
+
+        String packageName = extractNameFromLogic(getLogicYaml());
+        java.security.PrivateKey pk = signingService != null ? signingService.privateKey() : null;
+        String pubBase64 = signingService != null ? signingService.publicKeyBase64() : null;
+
+        return DfpkgWriter.write(contents, packageName, "1.0.0", pk, pubBase64);
+    }
+
+    // ---- private helpers ---------------------------------------------------
+
+    private Path exampleDir(String exName) { return workspaceDir.resolve("examples").resolve(exName); }
+
+    private List<String> listExamplesInternal() {
+        Path examplesRoot = workspaceDir.resolve("examples");
+        if (!Files.exists(examplesRoot)) return List.of();
+        try (Stream<Path> s = Files.list(examplesRoot)) {
+            return s.filter(Files::isDirectory)
+                .map(p -> p.getFileName().toString())
+                .sorted()
+                .toList();
+        } catch (IOException e) { return List.of(); }
+    }
+
+    private byte[] loadDocAFor(String exName) {
+        try {
+            Path exDir = exampleDir(exName);
+            Path namePath = exDir.resolve("doc-a-name.txt");
+            if (!Files.exists(namePath)) return null;
+            String name = Files.readString(namePath);
+            Path docPath = exDir.resolve("doc-a" + ext(name));
+            return Files.exists(docPath) ? Files.readAllBytes(docPath) : null;
+        } catch (IOException e) { return null; }
+    }
+
+    private String docAExtFor(String exName) {
+        try {
+            Path namePath = exampleDir(exName).resolve("doc-a-name.txt");
+            if (!Files.exists(namePath)) return "docx";
+            String name = Files.readString(namePath);
+            int dot = name.lastIndexOf('.');
+            return dot >= 0 ? name.substring(dot + 1).toLowerCase() : "docx";
+        } catch (IOException e) { return "docx"; }
+    }
+
+    private ReadResult extractDocAFor(String exName, byte[] bytes, CustomerConfig config) throws Exception {
+        String e = ext(docANameFor(exName));
+        return switch (e) {
+            case ".docx" -> DocxExtractor.extract(bytes, config);
+            case ".xlsx" -> XlsxExtractor.extract(bytes, config);
+            case ".pdf"  -> PdfExtractor.extract(bytes, config);
+            default      -> DocxExtractor.extract(bytes, config);
+        };
+    }
+
+    private String docANameFor(String exName) {
+        try {
+            Path np = exampleDir(exName).resolve("doc-a-name.txt");
+            return Files.exists(np) ? Files.readString(np) : "doc.docx";
+        } catch (IOException e) { return "doc.docx"; }
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> loadExpectedFor(String exName) {
+        Path p = exampleDir(exName).resolve("expected.json");
+        try {
+            if (!Files.exists(p)) return new LinkedHashMap<>();
+            return jsonMapper.readValue(p.toFile(), LinkedHashMap.class);
+        } catch (IOException e) { return new LinkedHashMap<>(); }
+    }
+
+    private void saveExpectedFor(String exName, Map<String, Object> expected) {
+        try {
+            Path exDir = exampleDir(exName);
+            Files.createDirectories(exDir);
+            jsonMapper.writeValue(exDir.resolve("expected.json").toFile(), expected);
+        } catch (IOException e) { throw new UncheckedIOException(e); }
+    }
+
+    private boolean valuesMatch(Object computed, Object expected) {
+        if (computed == null && expected == null) return true;
+        if (computed == null || expected == null) return false;
+        try {
+            BigDecimal bdC = new BigDecimal(computed.toString());
+            BigDecimal bdE = new BigDecimal(expected.toString());
+            return bdC.compareTo(bdE) == 0;
+        } catch (NumberFormatException ignored) {}
+        return computed.toString().equals(expected.toString());
+    }
+
+    private String ext(String filename) {
+        if (filename == null) return ".docx";
+        int dot = filename.lastIndexOf('.');
+        return dot >= 0 ? filename.substring(dot).toLowerCase() : ".docx";
+    }
+
+    private static String frenchYamlError(String msg) {
+        Matcher m = Pattern.compile("line[:\\s]+(\\d+)", Pattern.CASE_INSENSITIVE).matcher(msg);
+        if (m.find()) return "Erreur YAML à la ligne " + m.group(1) + " : " + simplifyMsg(msg);
+        return "YAML invalide (ligne inconnue) : " + simplifyMsg(msg);
+    }
+
+    private static String simplifyMsg(String msg) {
+        int max = 150;
+        return msg.length() > max ? msg.substring(0, max) + "…" : msg;
+    }
+
+    private static String extractNameFromLogic(String yaml) {
+        for (String line : yaml.split("\n")) {
+            String t = line.trim();
+            if (t.startsWith("name:")) return t.substring(5).trim().replace("\"","").replace("'","");
+        }
+        return "package";
+    }
+
+    private static void deleteRecursive(Path path) throws IOException {
+        if (Files.isDirectory(path)) {
+            try (Stream<Path> s = Files.list(path)) {
+                for (Path child : s.toList()) deleteRecursive(child);
+            }
+        }
+        Files.deleteIfExists(path);
+    }
+}

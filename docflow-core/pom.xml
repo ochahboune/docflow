@@ -22,6 +22,17 @@
       <artifactId>pdfbox</artifactId>
     </dependency>
 
+    <!-- DOCX/XLSX reading -->
+    <dependency>
+      <groupId>org.apache.poi</groupId>
+      <artifactId>poi-ooxml</artifactId>
+    </dependency>
+    <!-- Template rendering -->
+    <dependency>
+      <groupId>com.deepoove</groupId>
+      <artifactId>poi-tl</artifactId>
+    </dependency>
+
     <!-- JSON (schema, oracle, API responses) -->
     <dependency>
       <groupId>com.fasterxml.jackson.core</groupId>

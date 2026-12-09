@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="_csrf"        th:content="${_csrf != null ? _csrf.token : ''}">
+  <meta name="_csrf_header" th:content="${_csrf != null ? _csrf.headerName : 'X-CSRF-TOKEN'}">
+  <title th:text="${packageName} + ' — Docflow Client'">Docflow Client</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; margin: 0; background: #f5f5f5; }
+    .toolbar { background: #0f766e; color: white; padding: .75rem 1rem; display: flex; gap: 1rem; align-items: center; }
+    .toolbar h1 { margin: 0; font-size: 1.1rem; flex: 1; }
+    .toolbar a { color: rgba(255,255,255,.8); text-decoration: none; font-size: .85rem; }
+    .toolbar a:hover { color: white; }
+    .layout { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; padding: 1rem; }
+    .panel { background: white; border-radius: 8px; border: 1px solid #e2e8f0; overflow: hidden; }
+    .panel-header { padding: .6rem 1rem; background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-weight: 600; font-size: .9rem; display: flex; align-items: center; gap: .5rem; }
+    .panel-body { padding: 1rem; }
+    .form-group { margin-bottom: .75rem; }
+    label.field-label { display: block; font-size: .8rem; font-weight: 500; color: #374151; margin-bottom: .25rem; }
+    .source-badge { display: inline-block; font-size: .65rem; padding: .1rem .3rem; border-radius: 3px; margin-left: .25rem; vertical-align: middle; }
+    .source-from_a { background: #dbeafe; color: #1d4ed8; }
+    .source-input   { background: #dcfce7; color: #15803d; }
+    input.field-input { width: 100%; padding: .4rem .6rem; border: 1px solid #d1d5db; border-radius: 4px; font-size: .9rem; }
+    input.field-input:focus { outline: none; border-color: #0f766e; box-shadow: 0 0 0 2px rgba(15,118,110,.15); }
+    input.field-input.not-found { border-color: #ef4444; background: #fef2f2; }
+    .doc-upload { border: 2px dashed #94a3b8; border-radius: 6px; padding: 1rem; text-align: center; color: #64748b; cursor: pointer; font-size: .85rem; margin-bottom: 1rem; transition: border-color .2s; }
+    .doc-upload:hover { border-color: #0f766e; color: #0f766e; }
+    .doc-upload.has-file { border-color: #22c55e; color: #15803d; }
+    button { padding: .45rem .9rem; border: none; border-radius: 4px; cursor: pointer; font-size: .9rem; font-weight: 500; }
+    .btn-generate { background: #0f766e; color: white; width: 100%; margin-top: .5rem; }
+    .btn-generate:hover { background: #0d6660; }
+    .btn-generate:disabled { opacity: .5; cursor: not-allowed; }
+    .btn-download { background: #1e293b; color: white; }
+    .btn-download:disabled { opacity: .4; cursor: not-allowed; }
+    .result-row { display: flex; justify-content: space-between; padding: .3rem 0; border-bottom: 1px solid #f1f5f9; font-size: .85rem; }
+    .result-key { color: #64748b; font-family: monospace; }
+    .result-val { font-weight: 500; }
+    .check-pass { color: #16a34a; }
+    .check-fail { color: #dc2626; }
+    .history-table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+    .history-table th { text-align: left; padding: .4rem .6rem; background: #f8fafc; border-bottom: 1px solid #e2e8f0; }
+    .history-table td { padding: .4rem .6rem; border-bottom: 1px solid #f1f5f9; }
+    .seq-badge { background: #e2e8f0; color: #374151; padding: .15rem .4rem; border-radius: 10px; font-family: monospace; font-size: .75rem; }
+    .status-pass { color: #16a34a; font-weight: bold; }
+    .status-fail { color: #dc2626; font-weight: bold; }
+    input[type=file] { display: none; }
+    .empty-state { text-align: center; color: #94a3b8; font-style: italic; padding: 2rem; font-size: .85rem; }
+    .computing { text-align: center; color: #64748b; font-size: .85rem; padding: 1rem; }
+  </style>
+</head>
+<body>
+<div class="toolbar">
+  <h1 th:text="${packageName}">Modèle</h1>
+  <a href="/client">&#8592; Modèles</a>
+</div>
+
+<div class="layout">
+  <!-- Left: Input form -->
+  <div class="panel">
+    <div class="panel-header">
+      &#x270F; Saisie
+    </div>
+    <div class="panel-body">
+      <!-- Optional doc A upload -->
+      <label>
+        <div class="doc-upload" id="doc-upload-zone">
+          <div style="font-size:1.5rem;margin-bottom:.25rem">&#x1F4C4;</div>
+          <div>Glissez un document A pour extraction automatique</div>
+          <div style="font-size:.75rem;margin-top:.15rem">(facultatif — vous pouvez aussi saisir manuellement)</div>
+        </div>
+        <input type="file" id="doc-a-input" accept=".docx,.xlsx,.pdf" onchange="extractFromDoc(this)">
+      </label>
+
+      <!-- Field inputs -->
+      <div id="fields-form">
+        <div th:each="f : ${fields}" class="form-group">
+          <label class="field-label"
+                 th:title="${f.source() == 'from_a' ? 'Extrait du document A' : f.source() == 'input' ? 'Valeur saisie manuellement' : ''}">
+            <span th:text="${f.label()}">Label</span>
+            <span class="source-badge" th:classappend="'source-' + ${f.source()}"
+                  th:text="${f.source()}">source</span>
+          </label>
+          <input class="field-input"
+                 type="text"
+                 th:id="'field-' + ${f.name()}"
+                 th:name="${f.name()}"
+                 th:data-source="${f.source()}"
+                 th:value="${f.defaultValue()}"
+                 th:placeholder="${f.hint() != '' ? f.hint() : f.typeName()}">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Results (live-recomputed) -->
+  <div class="panel">
+    <div class="panel-header">
+      &#x1F4CA; Résultats
+      <div style="margin-left:auto;display:flex;gap:.5rem">
+        <button class="btn-download" id="download-docx-btn" disabled
+                onclick="downloadDocx()">&#x2B07; DOCX</button>
+        <button class="btn-download" id="download-pdf-btn" disabled
+                onclick="downloadPdf()">&#x2B07; PDF</button>
+      </div>
+    </div>
+    <div class="panel-body" id="results-panel">
+      <p class="empty-state">Remplissez les champs pour voir les résultats.</p>
+    </div>
+  </div>
+</div>
+
+<!-- History -->
+<div style="padding: 0 1rem 1rem">
+  <div class="panel">
+    <div class="panel-header">&#x1F4DC; Historique</div>
+    <div class="panel-body" id="history-panel">
+      <table class="history-table" th:if="${not #lists.isEmpty(history)}">
+        <thead><tr><th>N°</th><th>Horodatage</th><th>Statut</th><th>Télécharger</th></tr></thead>
+        <tbody>
+          <tr th:each="run : ${history}">
+            <td><span class="seq-badge" th:text="'#' + ${run.sequence()}">-</span></td>
+            <td th:text="${run.timestamp()}">-</td>
+            <td>
+              <span th:if="${run.allPassed()}" class="status-pass">&#x2713; OK</span>
+              <span th:unless="${run.allPassed()}" class="status-fail">&#x2717; Erreurs</span>
+            </td>
+            <td>
+              <a th:if="${run.docxReady()}"
+                 th:href="'/client/run/' + ${packageId} + '/download/docx?seq=' + ${run.sequence()}"
+                 style="font-size:.8rem;color:#0f766e">DOCX</a>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p th:if="${#lists.isEmpty(history)}" class="empty-state">Aucune génération pour ce modèle.</p>
+    </div>
+  </div>
+</div>
+
+<script th:inline="javascript">
+  const packageId = /*[[${packageId}]]*/ '';
+
+  function getTokenHeader() {
+    return document.querySelector('meta[name="_csrf_header"]')?.content || 'X-CSRF-TOKEN';
+  }
+  function getToken() {
+    return document.querySelector('meta[name="_csrf"]')?.content || '';
+  }
+
+  // ── Live recompute: debounced on every input change ──────────────────────
+  let debounceTimer = null;
+  function scheduleGenerate() {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(generate, 350);
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('#fields-form .field-input').forEach(el => {
+      el.addEventListener('input', scheduleGenerate);
+    });
+    // Initial compute if any default values
+    const hasDefaults = [...document.querySelectorAll('#fields-form .field-input')]
+      .some(el => el.value.trim() !== '');
+    if (hasDefaults) scheduleGenerate();
+  });
+
+  // ── Doc A extraction ─────────────────────────────────────────────────────
+  function extractFromDoc(input) {
+    const file = input.files[0]; if (!file) return;
+    const zone = document.getElementById('doc-upload-zone');
+    zone.innerHTML = '<div style="font-size:1.5rem;margin-bottom:.25rem">&#x23F3;</div><div>Extraction en cours…</div>';
+
+    // Bug 2 fix: reset all from_a fields before repopulating
+    document.querySelectorAll('.field-input[data-source="from_a"]').forEach(el => {
+      el.value = '';
+      el.classList.remove('not-found');
+      el.title = '';
+    });
+
+    const fd = new FormData(); fd.append('file', file);
+    fetch('/client/run/' + packageId + '/extract', {
+      method: 'POST', body: fd, headers: {[getTokenHeader()]: getToken()}
+    }).then(r => r.json()).then(values => {
+      if (values.error) {
+        zone.innerHTML = '<div style="color:#dc2626">Erreur : ' + values.error + '</div>';
+        return;
+      }
+      zone.innerHTML = '<div style="color:#15803d;font-size:1.2rem">&#x2713;</div><div>' + file.name + ' — extrait</div>';
+      zone.classList.add('has-file');
+      // Pre-fill form fields
+      for (const [name, value] of Object.entries(values)) {
+        const el = document.getElementById('field-' + name);
+        if (el && value) el.value = value;
+      }
+      // Mark from_a fields that were NOT found
+      document.querySelectorAll('.field-input[data-source="from_a"]').forEach(el => {
+        if (!el.value) {
+          el.classList.add('not-found');
+          el.title = 'Non trouvé dans le document';
+        }
+      });
+      scheduleGenerate();
+    }).catch(err => {
+      zone.innerHTML = '<div style="color:#dc2626">Erreur : ' + err + '</div>';
+    });
+    input.value = '';
+  }
+
+  function collectFieldValues() {
+    const inputs = document.querySelectorAll('#fields-form .field-input');
+    const values = {};
+    inputs.forEach(el => { if (el.name) values[el.name] = el.value; });
+    return values;
+  }
+
+  // ── Generate (called automatically on change) ────────────────────────────
+  function generate() {
+    document.getElementById('results-panel').innerHTML =
+      '<p class="computing">&#x23F3; Calcul en cours…</p>';
+    document.getElementById('download-docx-btn').disabled = true;
+    document.getElementById('download-pdf-btn').disabled = true;
+
+    const values = collectFieldValues();
+    fetch('/client/run/' + packageId + '/generate', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', [getTokenHeader()]: getToken()},
+      body: JSON.stringify(values)
+    }).then(r => r.json()).then(result => {
+      renderResults(result);
+      refreshHistory();
+    }).catch(err => {
+      document.getElementById('results-panel').innerHTML =
+        '<p style="color:#dc2626">Erreur réseau : ' + err + '</p>';
+    });
+  }
+
+  function renderResults(result) {
+    const panel = document.getElementById('results-panel');
+    let html = '';
+
+    // Bug 10: clear previous error state on success
+    if (result.allPassed) {
+      html += '<p class="check-pass" style="margin:0 0 .75rem;font-size:.9rem">&#x2713; Tous les contrôles passent — Document #' + String(result.sequence).padStart(4,'0') + '</p>';
+      document.getElementById('download-docx-btn').disabled = !result.docxReady;
+      document.getElementById('download-pdf-btn').disabled = !result.docxReady;
+      window._lastSeq = result.sequence;
+    } else {
+      html += '<p class="check-fail" style="margin:0 0 .75rem;font-size:.9rem">&#x2717; ' + result.errors.length + ' contrôle(s) échoué(s)</p>';
+      html += '<div style="margin-bottom:.75rem">';
+      for (const e of result.errors) {
+        html += '<div class="check-fail" style="font-size:.8rem;padding:.2rem 0">&#x2717; <strong>' + e.field + '</strong> — ' + e.message + '</div>';
+      }
+      html += '</div>';
+      // Clear download buttons on failure
+      document.getElementById('download-docx-btn').disabled = true;
+      document.getElementById('download-pdf-btn').disabled = true;
+    }
+
+    if (Object.keys(result.computedValues).length > 0) {
+      html += '<h4 style="margin:.5rem 0 .4rem;font-size:.8rem;color:#64748b;text-transform:uppercase;letter-spacing:.05em">Champs calculés</h4>';
+      html += '<div>';
+      for (const [k, v] of Object.entries(result.computedValues)) {
+        if (v) {
+          html += '<div class="result-row"><span class="result-key">' + k + '</span><span class="result-val">' + v + '</span></div>';
+        }
+      }
+      html += '</div>';
+    }
+
+    panel.innerHTML = html;
+  }
+
+  function downloadDocx() {
+    const seq = window._lastSeq || 0;
+    window.location.href = '/client/run/' + packageId + '/download/docx?seq=' + seq;
+  }
+
+  function downloadPdf() {
+    const seq = window._lastSeq || 0;
+    window.location.href = '/client/run/' + packageId + '/download/pdf?seq=' + seq;
+  }
+
+  function refreshHistory() {
+    fetch('/client/run/' + packageId + '/history')
+      .then(r => r.json()).then(history => {
+        const panel = document.getElementById('history-panel');
+        if (!history.length) {
+          panel.innerHTML = '<p class="empty-state">Aucune génération pour ce modèle.</p>';
+          return;
+        }
+        let html = '<table class="history-table"><thead><tr><th>N°</th><th>Horodatage</th><th>Statut</th><th>Télécharger</th></tr></thead><tbody>';
+        for (const run of history) {
+          const seqFmt = '#' + String(run.sequence).padStart(4, '0');
+          const status = run.allPassed
+            ? '<span class="status-pass">&#x2713; OK</span>'
+            : '<span class="status-fail">&#x2717; Erreurs</span>';
+          const dl = run.docxReady
+            ? '<a href="/client/run/' + packageId + '/download/docx?seq=' + run.sequence + '" style="font-size:.8rem;color:#0f766e">DOCX</a>'
+            : '';
+          html += '<tr><td><span class="seq-badge">' + seqFmt + '</span></td><td>' + run.timestamp + '</td><td>' + status + '</td><td>' + dl + '</td></tr>';
+        }
+        html += '</tbody></table>';
+        panel.innerHTML = html;
+      });
+  }
+
+  // Drop zone click
+  document.getElementById('doc-upload-zone').addEventListener('click', () => {
+    document.getElementById('doc-a-input').click();
+  });
+</script>
+</body>
+</html>

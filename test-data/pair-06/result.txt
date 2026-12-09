@@ -1,0 +1,9 @@
+fournisseur: IMPRIMERIE LEDOUX & FILS
+numero_facture: ILF-2024-1143
+date_facture: 20 novembre 2024
+client: Aryamind SARL
+montant_ht: 138,00 €
+tva: 27,60 €
+montant_ttc: 165,60 €
+iban: FR76 3000 3030 0001 0071 2345 678
+bic: SOGEFRPP

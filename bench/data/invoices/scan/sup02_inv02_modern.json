@@ -1,0 +1,37 @@
+{
+  "vendor": "ATLAS INDUSTRIES SA",
+  "vendor_ice": "987654321000002",
+  "invoice_number": "FACT/2024/0002",
+  "date": "03/11/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 3963.69,
+  "tax": 675.13,
+  "total": 4638.82,
+  "lines": [
+    {
+      "description": "Fournitures de bureau",
+      "qty": 18,
+      "unit_price": 113.71,
+      "amount": 2046.78
+    },
+    {
+      "description": "Produits alimentaires",
+      "qty": 19,
+      "unit_price": 34.56,
+      "amount": 656.64
+    },
+    {
+      "description": "Équipement informatique",
+      "qty": 1,
+      "unit_price": 658.63,
+      "amount": 658.63
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 4,
+      "unit_price": 150.41,
+      "amount": 601.64
+    }
+  ]
+}

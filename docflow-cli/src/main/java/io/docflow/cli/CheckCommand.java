@@ -1,8 +1,8 @@
 package io.docflow.cli;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.docflow.core.anonymise.Anonymiser;
-import io.docflow.core.anonymise.AnonymisedText;
+import io.docflow.core.legacy.anonymise.Anonymiser;
+import io.docflow.core.legacy.anonymise.AnonymisedText;
 import io.docflow.core.document.DocumentText;
 import io.docflow.core.document.PdfTextExtractor;
 import picocli.CommandLine.Command;

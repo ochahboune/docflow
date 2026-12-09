@@ -140,4 +140,50 @@ class MappingExtractorTest {
 
         assertThat(result.fields().get("client").rawText()).isEqualTo("Acme Corp");
     }
+
+    // ── Item 4: NEXT_LINE/BLOCK stop at gap ≥2 spaces or URL ─────────────────
+
+    @Test
+    void next_line_stops_before_url() {
+        // "Pino Bluebird www.tabletcenter.nl" — the name is before the URL
+        MappingField field = new MappingField(
+            "klant", "Leverancier", MappingField.PositionRule.NEXT_LINE, null, "string", false);
+        MappingDefinition mapping = new MappingDefinition(null, null, List.of(field), null);
+
+        ExtractionResult result = extractor.extract(mapping,
+            doc("Leverancier", "Pino Bluebird www.tabletcenter.nl", "other"));
+
+        assertThat(result.fields().get("klant").asString())
+            .as("value must stop before the URL")
+            .isEqualTo("Pino Bluebird");
+    }
+
+    @Test
+    void next_line_stops_at_double_space() {
+        // Double space separates the meaningful value from trailing context
+        MappingField field = new MappingField(
+            "client", "Klant", MappingField.PositionRule.NEXT_LINE, null, "string", false);
+        MappingDefinition mapping = new MappingDefinition(null, null, List.of(field), null);
+
+        ExtractionResult result = extractor.extract(mapping,
+            doc("Klant", "Pino Bluebird  Registered NL", "other"));
+
+        assertThat(result.fields().get("client").asString())
+            .as("value must stop at double-space gap")
+            .isEqualTo("Pino Bluebird");
+    }
+
+    @Test
+    void block_stops_before_url_in_first_line() {
+        MappingField field = new MappingField(
+            "naam", "Naam", MappingField.PositionRule.BLOCK, null, "string", false);
+        MappingDefinition mapping = new MappingDefinition(null, null, List.of(field), null);
+
+        ExtractionResult result = extractor.extract(mapping,
+            doc("Naam", "Pino Bluebird https://example.com", ""));
+
+        assertThat(result.fields().get("naam").asString())
+            .as("block first line must stop before URL")
+            .isEqualTo("Pino Bluebird");
+    }
 }

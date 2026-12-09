@@ -68,7 +68,8 @@ class RecordApiTest {
         record.setDocument(doc);
         record.setStatus("REVIEW");
         record.setDataJson("{\"vendor\":\"ACME\"}");
-        record.setChecksJson("[]");
+        // Non-empty checksJson: one check ran and passed — approve is safe
+        record.setChecksJson("[{\"id\":\"evidence\",\"passed\":true,\"message\":\"\"}]");
         record.setPath("AI");
         record.setCreatedAt(LocalDateTime.now());
         record = recordRepository.save(record);
@@ -116,5 +117,36 @@ class RecordApiTest {
     void get_record_for_nonexistent_document_returns_404() throws Exception {
         mockMvc.perform(get("/api/v1/documents/99999/record"))
             .andExpect(status().isNotFound());
+    }
+
+    // D-3: review tab must use /api/v1/projects/{id}/records?status=REVIEW
+    @Test
+    void list_project_records_by_status_returns_review_records() throws Exception {
+        // The setUp inserts a REVIEW record; query must find it
+        WorkspaceEntity ws = workspaceRepository.findAll().get(0);
+        ProjectEntity project = projectRepository.findAll().stream()
+            .filter(p -> "RecordTest".equals(p.getName()))
+            .findFirst().orElseThrow();
+
+        mockMvc.perform(get("/api/v1/projects/{id}/records", project.getId())
+                .param("status", "REVIEW"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$").isArray())
+            .andExpect(jsonPath("$[0].status").value("REVIEW"))
+            .andExpect(jsonPath("$[0].fileName").value("test.pdf"));
+    }
+
+    @Test
+    void list_project_records_excludes_other_statuses() throws Exception {
+        ProjectEntity project = projectRepository.findAll().stream()
+            .filter(p -> "RecordTest".equals(p.getName()))
+            .findFirst().orElseThrow();
+
+        // Querying for ACCEPTED should return empty (only a REVIEW record exists)
+        mockMvc.perform(get("/api/v1/projects/{id}/records", project.getId())
+                .param("status", "ACCEPTED"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$").isArray())
+            .andExpect(jsonPath("$").isEmpty());
     }
 }

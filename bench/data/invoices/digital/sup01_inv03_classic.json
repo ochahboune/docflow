@@ -1,0 +1,25 @@
+{
+  "vendor": "ACME MAROC SARL",
+  "vendor_ice": "123456789000001",
+  "invoice_number": "FC-2024-0003",
+  "date": "05/05/2024",
+  "bill_to": "ATLANTIQUE COMMERCE SA",
+  "client_ice": "777888999000033",
+  "subtotal": 22010.79,
+  "tax": 4303.89,
+  "total": 26314.68,
+  "lines": [
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 3,
+      "unit_price": 251.97,
+      "amount": 755.91
+    },
+    {
+      "description": "Équipement informatique",
+      "qty": 12,
+      "unit_price": 1771.24,
+      "amount": 21254.88
+    }
+  ]
+}

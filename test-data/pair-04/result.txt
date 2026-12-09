@@ -1,0 +1,9 @@
+fournisseur: ELECTRO MATÉRIAUX PROVENCE
+numero_facture: 2024-EMP-02214
+date_facture: 02/12/2024
+date_echeance: 02/01/2025
+client: Aryamind SARL
+montant_ht: 639,80 €
+tva: 127,96 €
+montant_ttc: 767,76 €
+iban: FR76 1820 6004 7900 0101 4710 066

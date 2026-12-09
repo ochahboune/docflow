@@ -41,3 +41,19 @@ Full specification: DOCFLOW_SPEC.md.
 ## Reference
 - The Python prototype in ./reference/docextract is the behaviour oracle: port its test
   cases and fixtures; its golden results must be reproduced.
+
+## Docflow V2 — règles non-négociables (remplacent les anciennes)
+1. Aucune IA nulle part. Aucun appel réseau sortant dans les deux profils.
+2. Moteur statique : écrit à la main, fully tested. Une transformation = configuration seulement, jamais du code.
+3. Chaque valeur de B est prouvée : lue depuis A, saisie par l'utilisateur, ou calculée par formule. Sinon le document est bloqué.
+4. Aucun téléchargement tant qu'une vérification échoue. Une vérification non évaluable échoue.
+5. Monnaie = BigDecimal, arrondi explicite au centime. Dates parsées et normalisées par le code.
+6. La mise en page Word du client est préservée : on remplit son template, on ne reconstruit jamais le document.
+7. Logique de transformation, configuration client et template Word sont stockés séparément.
+8. Un paquet est exportable seulement quand chaque champ de B est reproduit exactement sur chaque exemple.
+9. Conserver la pile existante (Java 21, Spring Boot, Thymeleaf + HTMX, poi-tl, H2/PostgreSQL, Flyway). Étendre seulement.
+10. L'ancien code extraction/IA gelé derrière le flag "legacy-extraction", OFF par défaut.
+
+## Structure V2
+Nouveau moteur : io.docflow.core.gen.*  (sans Spring, sans IA, sans réseau)
+Ancien moteur : io.docflow.core.*       (gelé, ne pas modifier)

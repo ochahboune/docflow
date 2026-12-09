@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<head th:replace="~{layout :: head('Page introuvable')}">
+    <title>Page introuvable</title>
+</head>
+<body>
+<nav th:replace="~{layout :: nav}"></nav>
+<main>
+    <div class="card" style="text-align:center; padding:3rem;">
+        <div style="font-size:4rem; font-weight:700; color:#d1d5db;">404</div>
+        <h1 style="margin:0.5rem 0 1rem;">Page introuvable</h1>
+        <p style="color:#6b7280; margin-bottom:1.5rem;">
+            La page <code th:text="${path}" th:if="${path != null and !path.isEmpty()}"></code>
+            n'existe pas ou a été déplacée.
+        </p>
+        <a th:href="@{/ui/projects}" class="btn btn-primary">Retour aux projets</a>
+    </div>
+</main>
+</body>
+</html>

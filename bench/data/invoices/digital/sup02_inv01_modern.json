@@ -1,0 +1,31 @@
+{
+  "vendor": "ATLAS INDUSTRIES SA",
+  "vendor_ice": "987654321000002",
+  "invoice_number": "FACT/2024/0001",
+  "date": "20/11/2024",
+  "bill_to": "ATLANTIQUE COMMERCE SA",
+  "client_ice": "777888999000033",
+  "subtotal": 22760.1,
+  "tax": 4552.02,
+  "total": 27312.12,
+  "lines": [
+    {
+      "description": "Matériel électrique",
+      "qty": 2,
+      "unit_price": 225.48,
+      "amount": 450.96
+    },
+    {
+      "description": "Pièces détachées auto",
+      "qty": 10,
+      "unit_price": 791.13,
+      "amount": 7911.3
+    },
+    {
+      "description": "Équipement informatique",
+      "qty": 8,
+      "unit_price": 1799.73,
+      "amount": 14397.84
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+INVOICE
+
+From:
+  Nexus Consulting Ltd
+  14 Canary Wharf, Level 8
+  London E14 5AB, United Kingdom
+  VAT: GB 294 8821 73
+
+To:
+  Aryamind SARL
+  8 avenue des Innovateurs
+  69003 Lyon, France
+
+Invoice Number:   NXC-INV-4412
+Issue Date:       November 28, 2024
+Payment Due:      December 28, 2024
+Currency:         EUR
+
+-------------------------------------------------------------
+Description                           Hours    Rate      Amount
+-------------------------------------------------------------
+AI strategy consulting                   12   250.00   3,000.00
+Data pipeline architecture review         8   250.00   2,000.00
+Technical documentation (deliverable)     1   800.00     800.00
+-------------------------------------------------------------
+                               Subtotal            5,800.00 EUR
+                               VAT (0% — reverse charge)  0.00
+                               Total Due           5,800.00 EUR
+-------------------------------------------------------------
+
+Payment instructions:
+  Bank: Barclays Business
+  Account name: Nexus Consulting Ltd
+  IBAN: GB29 NWBK 6016 1331 9268 19
+  BIC: NWBKGB2L
+  Reference: NXC-INV-4412
+
+Please include invoice reference in payment details.
+Reverse charge: VAT/TVA to be accounted for by the recipient.

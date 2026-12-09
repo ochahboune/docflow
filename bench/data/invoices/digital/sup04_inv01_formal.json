@@ -1,0 +1,37 @@
+{
+  "vendor": "NORD AFRIQUE SERVICES",
+  "vendor_ice": "556677889000004",
+  "invoice_number": "F20240001",
+  "date": "17/11/2024",
+  "bill_to": "ATLANTIQUE COMMERCE SA",
+  "client_ice": "777888999000033",
+  "subtotal": 11233.0,
+  "tax": 1649.48,
+  "total": 12882.48,
+  "lines": [
+    {
+      "description": "Pièces détachées auto",
+      "qty": 6,
+      "unit_price": 523.63,
+      "amount": 3141.78
+    },
+    {
+      "description": "Fournitures de bureau",
+      "qty": 17,
+      "unit_price": 187.77,
+      "amount": 3192.09
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 20,
+      "unit_price": 229.66,
+      "amount": 4593.2
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 1,
+      "unit_price": 305.93,
+      "amount": 305.93
+    }
+  ]
+}

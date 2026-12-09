@@ -256,6 +256,28 @@
   </build>
 
   <profiles>
+    <!-- mvn package -Pclient  → omits legacy + atelier; ships /client only -->
+    <profile>
+      <id>client</id>
+      <properties>
+        <maven.test.skip>true</maven.test.skip>
+      </properties>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-compiler-plugin</artifactId>
+            <configuration>
+              <excludes>
+                <exclude>io/docflow/app/legacy/**</exclude>
+                <exclude>io/docflow/app/gen/atelier/**</exclude>
+              </excludes>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+
     <!-- mvn verify -Pacceptance  → runs AcceptanceIT -->
     <profile>
       <id>acceptance</id>

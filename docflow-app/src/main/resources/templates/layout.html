@@ -21,6 +21,8 @@
         .btn-primary { background: #1a56db; color: white; }
         .btn-secondary { background: #e5e7eb; color: #333; }
         .btn:hover { opacity: 0.85; }
+        .btn:disabled, button:disabled { opacity: 0.45; cursor: not-allowed; }
+        .btn:disabled:hover, button:disabled:hover { opacity: 0.45; }
         table { width: 100%; border-collapse: collapse; }
         th, td { text-align: left; padding: 0.65rem 0.75rem; border-bottom: 1px solid #e5e7eb; }
         th { background: #f9fafb; font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: .04em; }
@@ -34,9 +36,8 @@
 </head>
 <body>
 <nav th:fragment="nav">
-    <a th:href="@{/ui/projects}" th:text="#{app.name}">Docflow</a>
-    <a th:href="@{/ui/projects}" th:text="#{nav.projects}">Projets</a>
-    <a th:href="@{/ui/inbox}" th:text="#{nav.inbox}">Boîte de réception</a>
+    <a th:href="@{/atelier}">Atelier</a>
+    <a th:href="@{/client}">Client</a>
     <span class="spacer"></span>
     <span class="user" sec:authentication="name">utilisateur</span>
     &nbsp;|&nbsp;

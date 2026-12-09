@@ -1,0 +1,29 @@
+IMPRIMERIE LEDOUX & FILS
+Impression offset, numérique et grand format
+17 rue Gutenberg — 44000 Nantes
+SIRET : 322 149 876 00028
+TVA intracommunautaire : FR22 322 149 876
+
+                    F A C T U R E
+
+N° : ILF-2024-1143          Le : 20 novembre 2024
+Bon de commande : BC-ARI-2024-0045
+
+FACTURER A :                    LIVRER A :
+Aryamind SARL                   Aryamind SARL
+8 av. Innovateurs               Même adresse
+69003 Lyon
+
+REF          DESIGNATION                    QTE   UNIT   HT UNIT   TOTAL HT
+IMP-NUM-A4   Impression recto/verso A4       500   feuil    0,08 €    40,00 €
+IMP-NUM-A3   Impression recto couleur A3     200   feuil    0,22 €    44,00 €
+REL-SPIR     Reliure spirale A4               20   unit     1,80 €    36,00 €
+LIVR-EXP     Livraison express J+1             1   forfait 18,00 €    18,00 €
+
+                                       TOTAL HT          138,00 €
+                                       TVA (20%)          27,60 €
+                                       TOTAL TTC         165,60 €
+
+Règlement à 30 jours — Pénalités de retard : taux BCE + 10 points
+Pas d'escompte pour règlement anticipé
+RIB : IBAN FR76 3000 3030 0001 0071 2345 678 — BIC SOGEFRPP

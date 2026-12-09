@@ -1,0 +1,31 @@
+{
+  "vendor": "MAGHREB TECH SARL",
+  "vendor_ice": "112233445000003",
+  "invoice_number": "INV-2024-001",
+  "date": "08/05/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 8263.01,
+  "tax": 1652.6,
+  "total": 9915.61,
+  "lines": [
+    {
+      "description": "Pièces détachées auto",
+      "qty": 13,
+      "unit_price": 334.92,
+      "amount": 4353.96
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 15,
+      "unit_price": 190.31,
+      "amount": 2854.65
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 4,
+      "unit_price": 263.6,
+      "amount": 1054.4
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "vendor": "NORD AFRIQUE SERVICES",
+  "vendor_ice": "556677889000004",
+  "invoice_number": "F20240001",
+  "date": "23/08/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 9828.2,
+  "tax": 950.27,
+  "total": 10778.47,
+  "lines": [
+    {
+      "description": "Fournitures de bureau",
+      "qty": 1,
+      "unit_price": 159.44,
+      "amount": 159.44
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 16,
+      "unit_price": 488.16,
+      "amount": 7810.56
+    },
+    {
+      "description": "Pièces détachées auto",
+      "qty": 5,
+      "unit_price": 371.64,
+      "amount": 1858.2
+    }
+  ]
+}

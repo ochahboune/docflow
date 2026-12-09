@@ -3,6 +3,7 @@ package io.docflow.app.storage.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import io.docflow.app.storage.entity.DocumentEntity;
+import io.docflow.app.storage.entity.LayoutEntity;
 import io.docflow.app.storage.entity.RecordEntity;
 import io.docflow.app.storage.entity.TransformationEntity;
 import io.docflow.app.storage.repository.DocumentRepository;
@@ -11,7 +12,10 @@ import io.docflow.app.storage.repository.MappingRepository;
 import io.docflow.app.storage.repository.RecordRepository;
 import io.docflow.app.storage.repository.TransformationRepository;
 import io.docflow.core.check.*;
+import io.docflow.core.document.PdfTextExtractor;
 import io.docflow.core.document.DocumentText;
+import io.docflow.core.layout.LabelFingerprint;
+import io.docflow.core.layout.LayoutIdentifier;
 import io.docflow.core.model.CheckResult;
 import io.docflow.core.mapping.MappingDefinition;
 import io.docflow.core.mapping.MappingExtractor;
@@ -23,8 +27,12 @@ import io.docflow.core.record.RecordResult;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.Objects;
 
 @Service
 public class DocumentProcessingService {
@@ -34,18 +42,21 @@ public class DocumentProcessingService {
     private final LayoutRepository layoutRepository;
     private final MappingRepository mappingRepository;
     private final RecordRepository recordRepository;
+    private final FileStorageService fileStorageService;
     private final ObjectMapper yamlMapper = new ObjectMapper(new YAMLFactory());
 
     public DocumentProcessingService(DocumentRepository documentRepository,
                                      TransformationRepository transformationRepository,
                                      LayoutRepository layoutRepository,
                                      MappingRepository mappingRepository,
-                                     RecordRepository recordRepository) {
+                                     RecordRepository recordRepository,
+                                     FileStorageService fileStorageService) {
         this.documentRepository = documentRepository;
         this.transformationRepository = transformationRepository;
         this.layoutRepository = layoutRepository;
         this.mappingRepository = mappingRepository;
         this.recordRepository = recordRepository;
+        this.fileStorageService = fileStorageService;
     }
 
     @Transactional
@@ -54,26 +65,27 @@ public class DocumentProcessingService {
             .orElseThrow(() -> new IllegalArgumentException("Document not found: " + documentId));
 
         if (doc.getTextContent() == null || doc.getTextContent().isBlank()) {
-            throw new IllegalStateException("Document " + documentId + " has no text content to process");
+            // P-2: document was uploaded before text extraction was added — try re-extracting from stored file
+            String reextracted = tryReextract(doc);
+            if (reextracted == null || reextracted.isBlank()) {
+                throw new IllegalStateException("Document " + documentId + " has no text content to process");
+            }
+            doc.setTextContent(reextracted);
+            doc.setTextSource("TEXT_LAYER");
+            documentRepository.save(doc);
         }
 
         TransformationEntity transformation = transformationRepository.findById(transformationId)
             .orElseThrow(() -> new IllegalArgumentException("Transformation not found: " + transformationId));
 
-        // Build DocumentText from stored text content
-        DocumentText documentText = DocumentText.of(doc.getTextContent(),
-                DocumentText.TextSource.TEXT_LAYER, 1);
+        // AR12: honour the document's actual text source (OCR vs TEXT_LAYER)
+        DocumentText.TextSource textSource = "OCR".equalsIgnoreCase(doc.getTextSource())
+                ? DocumentText.TextSource.OCR
+                : DocumentText.TextSource.TEXT_LAYER;
+        DocumentText documentText = DocumentText.of(doc.getTextContent(), textSource, 1);
 
-        // Find validated mapping for this transformation
-        MappingDefinition mappingDef = loadValidatedMapping(transformationId);
-
-        // Extract fields using mapping
-        ExtractionResult extraction;
-        if (mappingDef != null) {
-            extraction = new MappingExtractor().extract(mappingDef, documentText);
-        } else {
-            extraction = new ExtractionResult(Map.of(), List.of("no_validated_mapping"), ProcessingPath.MAPPING);
-        }
+        ExtractionResult extraction = selectByLayoutIdentity(
+                transformationId, documentText, transformation.getDefinition());
 
         // Build checks from transformation definition YAML
         List<Check> checks = parseChecks(transformation.getDefinition());
@@ -86,9 +98,18 @@ public class DocumentProcessingService {
         record.setDocument(doc);
         record.setStatus(result.status().name());
         record.setDataJson(serializeFields(extraction));
-        record.setChecksJson(serializeChecks(result));
+        String checksJson = serializeChecks(result);
+        record.setChecksJson(checksJson);
         record.setPath(result.path() != null ? result.path().name() : "MAPPING");
         record.setCreatedAt(LocalDateTime.now());
+
+        // Safety invariant: ACCEPTED requires all checks passed and at least one result.
+        // This should always hold given RecordBuilder logic, but assert explicitly to
+        // catch any future regression that bypasses the builder.
+        if ("ACCEPTED".equals(record.getStatus())) {
+            assertAllChecksPassed(checksJson);
+        }
+
         RecordEntity saved = recordRepository.save(record);
 
         doc.setTransformation(transformation);
@@ -98,13 +119,136 @@ public class DocumentProcessingService {
         return saved;
     }
 
-    private MappingDefinition loadValidatedMapping(Long transformationId) {
-        return layoutRepository.findByTransformationId(transformationId).stream()
-            .flatMap(layout -> mappingRepository.findByLayoutId(layout.getId()).stream())
-            .filter(m -> "VALIDATED".equals(m.getState()))
-            .findFirst()
-            .map(m -> parseMappingDefinition(m.getDefinition()))
-            .orElse(null);
+    private String tryReextract(DocumentEntity doc) {
+        byte[] bytes = fileStorageService.load(doc.getFileHash()).orElse(null);
+        if (bytes == null) return null;
+        String name = doc.getFileName() != null ? doc.getFileName().toLowerCase() : "";
+        try {
+            if (name.endsWith(".pdf")) {
+                File tmp = File.createTempFile("docflow-reex-", ".pdf");
+                try {
+                    Files.write(tmp.toPath(), bytes);
+                    return PdfTextExtractor.extractRaw(tmp);
+                } finally { tmp.delete(); }
+            } else if (name.endsWith(".docx")) {
+                try (org.apache.poi.xwpf.usermodel.XWPFDocument xd =
+                         new org.apache.poi.xwpf.usermodel.XWPFDocument(new java.io.ByteArrayInputStream(bytes));
+                     org.apache.poi.xwpf.extractor.XWPFWordExtractor ex =
+                         new org.apache.poi.xwpf.extractor.XWPFWordExtractor(xd)) {
+                    return ex.getText();
+                }
+            } else {
+                return new String(bytes, StandardCharsets.UTF_8);
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    /**
+     * Selects the validated layout whose identity matches the document, then extracts fields.
+     *
+     * <p>Layout selection rules (in priority order):
+     * <ol>
+     *   <li>If any layout has a non-null {@code identityKey}: run {@link LayoutIdentifier} with
+     *       the transformation's {@code identity_rule} (default "ice") against the document and
+     *       keep only layouts whose key equals the extracted value.
+     *       0 matches → AI path; 2+ matches → REVIEW (ambiguous_identity).</li>
+     *   <li>If all layouts have null identity keys: label-fingerprint fallback — compute the
+     *       Jaccard similarity between the mapping's anchor labels and the document's label lines.
+     *       Layouts whose similarity ≥ {@code identity_threshold} (default 0.8) are candidates.
+     *       0 candidates → AI path; 1 candidate → extract; 2+ → REVIEW (ambiguous_fingerprint).</li>
+     * </ol>
+     */
+    private ExtractionResult selectByLayoutIdentity(Long transformationId,
+                                                     DocumentText documentText,
+                                                     String transformDef) {
+        List<LayoutEntity> allLayouts = layoutRepository.findByTransformationId(transformationId);
+
+        List<LayoutEntity> withKey = allLayouts.stream()
+                .filter(l -> l.getIdentityKey() != null)
+                .filter(this::hasValidatedMapping)
+                .toList();
+        List<LayoutEntity> nullKey = allLayouts.stream()
+                .filter(l -> l.getIdentityKey() == null)
+                .filter(this::hasValidatedMapping)
+                .toList();
+
+        if (!withKey.isEmpty()) {
+            String rule = parseIdentityRule(transformDef);
+            String docKey = new LayoutIdentifier(rule).identify(documentText).orElse(null);
+            List<LayoutEntity> matches = withKey.stream()
+                    .filter(l -> l.getIdentityKey().equals(docKey))
+                    .toList();
+            if (matches.size() == 1) return extractFromLayout(matches.get(0), documentText);
+            if (matches.size() > 1)
+                return new ExtractionResult(Map.of(), List.of("ambiguous_identity"), ProcessingPath.MAPPING);
+            return new ExtractionResult(Map.of(), List.of("no_identity_match"), ProcessingPath.AI);
+        }
+
+        // All layouts have null identity key — label-fingerprint fallback
+        if (nullKey.isEmpty())
+            return new ExtractionResult(Map.of(), List.of("no_validated_mapping"), ProcessingPath.MAPPING);
+
+        Set<String> docLabels = LabelFingerprint.fromDocument(documentText);
+        double threshold = parseIdentityThreshold(transformDef);
+
+        List<LayoutEntity> fingerprintMatches = nullKey.stream()
+                .filter(l -> LabelFingerprint.matches(layoutAnchorFingerprint(l), docLabels, threshold))
+                .toList();
+
+        if (fingerprintMatches.size() == 1) return extractFromLayout(fingerprintMatches.get(0), documentText);
+        if (fingerprintMatches.size() > 1)
+            return new ExtractionResult(Map.of(), List.of("ambiguous_fingerprint"), ProcessingPath.MAPPING);
+        return new ExtractionResult(Map.of(), List.of("no_fingerprint_match"), ProcessingPath.AI);
+    }
+
+    private Set<String> layoutAnchorFingerprint(LayoutEntity layout) {
+        return mappingRepository.findByLayoutId(layout.getId()).stream()
+                .filter(m -> "VALIDATED".equals(m.getState()))
+                .map(m -> parseMappingDefinition(m.getDefinition()))
+                .filter(Objects::nonNull)
+                .findFirst()
+                .map(md -> LabelFingerprint.fromAnchors(md.getFields()))
+                .orElse(Set.of());
+    }
+
+    private double parseIdentityThreshold(String yaml) {
+        if (yaml == null || yaml.isBlank()) return LabelFingerprint.DEFAULT_THRESHOLD;
+        try {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> raw = yamlMapper.readValue(yaml, Map.class);
+            Object t = raw.get("identity_threshold");
+            if (t instanceof Number n) return n.doubleValue();
+        } catch (Exception ignored) {}
+        return LabelFingerprint.DEFAULT_THRESHOLD;
+    }
+
+    private boolean hasValidatedMapping(LayoutEntity layout) {
+        return mappingRepository.findByLayoutId(layout.getId()).stream()
+                .anyMatch(m -> "VALIDATED".equals(m.getState()));
+    }
+
+    private ExtractionResult extractFromLayout(LayoutEntity layout, DocumentText documentText) {
+        return mappingRepository.findByLayoutId(layout.getId()).stream()
+                .filter(m -> "VALIDATED".equals(m.getState()))
+                .map(m -> parseMappingDefinition(m.getDefinition()))
+                .filter(Objects::nonNull)
+                .map(md -> new MappingExtractor().extract(md, documentText))
+                .findFirst()
+                .orElse(new ExtractionResult(Map.of(), List.of("no_validated_mapping"),
+                        ProcessingPath.MAPPING));
+    }
+
+    private String parseIdentityRule(String yaml) {
+        if (yaml == null || yaml.isBlank()) return "ice";
+        try {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> raw = yamlMapper.readValue(yaml, Map.class);
+            Object rule = raw.get("identity_rule");
+            return rule != null ? rule.toString() : "ice";
+        } catch (Exception e) {
+            return "ice";
+        }
     }
 
     @SuppressWarnings("unchecked")
@@ -156,7 +300,7 @@ public class DocumentProcessingService {
                     @Override public String id() { return "system"; }
                     @Override public CheckResult evaluate(io.docflow.core.model.ExtractionResult extraction, io.docflow.core.document.DocumentText document) {
                         return CheckResult.fail("system",
-                            "no domain checks defined — transformation cannot safely accept documents");
+                            "Aucune vérification définie — la transformation ne peut pas accepter de document en sécurité.");
                     }
                 });
             }
@@ -196,6 +340,10 @@ public class DocumentProcessingService {
                 List<String> fields = (List<String>) rule.getOrDefault("fields", List.of());
                 yield fields.size() >= 2 ? new DistinctFieldsCheck(id, fields) : null;
             }
+            case "scan_policy" -> {
+                String policy = str(rule, "policy") != null ? str(rule, "policy") : "review";
+                yield new ScanPolicyCheck(id, policy);
+            }
             default -> null;
         };
     }
@@ -227,6 +375,28 @@ public class DocumentProcessingService {
             return new ObjectMapper().writeValueAsString(list);
         } catch (Exception e) {
             return "[]";
+        }
+    }
+
+    private void assertAllChecksPassed(String checksJson) {
+        if (checksJson == null || checksJson.isBlank() || "[]".equals(checksJson.strip())) {
+            throw new IllegalStateException(
+                "ACCEPTED status requires at least one check result — no checks were recorded");
+        }
+        try {
+            var list = new ObjectMapper().readValue(checksJson, new com.fasterxml.jackson.core.type.TypeReference<List<Map<String, Object>>>() {});
+            for (var c : list) {
+                Object passed = c.get("passed");
+                if (!Boolean.TRUE.equals(passed)) {
+                    throw new IllegalStateException(
+                        "ACCEPTED status requires all checks to have passed=true; check '"
+                        + c.get("id") + "' has passed=" + passed);
+                }
+            }
+        } catch (IllegalStateException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException("ACCEPTED status: cannot parse checksJson to verify invariant", e);
         }
     }
 }

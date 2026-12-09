@@ -1,0 +1,25 @@
+{
+  "vendor": "MAGHREB TECH SARL",
+  "vendor_ice": "112233445000003",
+  "invoice_number": "INV-2024-002",
+  "date": "08/06/2024",
+  "bill_to": "MEDINA TRADING SARL",
+  "client_ice": "333444555000044",
+  "subtotal": 2993.8,
+  "tax": 524.15,
+  "total": 3517.95,
+  "lines": [
+    {
+      "description": "Transport et logistique",
+      "qty": 3,
+      "unit_price": 414.52,
+      "amount": 1243.56
+    },
+    {
+      "description": "Services informatiques",
+      "qty": 4,
+      "unit_price": 437.56,
+      "amount": 1750.24
+    }
+  ]
+}

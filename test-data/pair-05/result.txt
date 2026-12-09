@@ -1,0 +1,8 @@
+fournisseur: CloudStack SaaS
+numero_facture: CS-REC-20250101-8821
+date_facture: 01/01/2025
+client: aryamind@gmail.com
+montant_ht: 1 296,00 €
+tva: 259,20 €
+montant_ttc: 1 555,20 €
+mode_paiement: Visa **** 4921

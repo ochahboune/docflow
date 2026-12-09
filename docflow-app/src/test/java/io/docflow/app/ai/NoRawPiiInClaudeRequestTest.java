@@ -1,5 +1,6 @@
 package io.docflow.app.ai;
 
+import io.docflow.app.legacy.ai.ClaudeMappingWriter;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

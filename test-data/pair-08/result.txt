@@ -1,0 +1,8 @@
+fournisseur: FRESHBOX TRAITEUR
+numero_facture: FB-20241128-0094
+date_facture: 28/11/2024
+client: ARYAMIND
+montant_ht: 230,00 €
+tva: 23,00 €
+montant_ttc: 253,00 €
+mode_paiement: virement reçu

@@ -1,0 +1,25 @@
+{
+  "vendor": "MAGHREB TECH SARL",
+  "vendor_ice": "112233445000003",
+  "invoice_number": "INV-2024-004",
+  "date": "23/03/2024",
+  "bill_to": "GRAND SUD DISTRIBUTION",
+  "client_ice": "666777888000055",
+  "subtotal": 4250.64,
+  "tax": 850.13,
+  "total": 5100.77,
+  "lines": [
+    {
+      "description": "Pièces détachées auto",
+      "qty": 2,
+      "unit_price": 254.44,
+      "amount": 508.88
+    },
+    {
+      "description": "Matériel électrique",
+      "qty": 16,
+      "unit_price": 233.86,
+      "amount": 3741.76
+    }
+  ]
+}

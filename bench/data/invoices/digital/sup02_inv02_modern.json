@@ -1,0 +1,31 @@
+{
+  "vendor": "ATLAS INDUSTRIES SA",
+  "vendor_ice": "987654321000002",
+  "invoice_number": "FACT/2024/0002",
+  "date": "21/08/2024",
+  "bill_to": "ATLANTIQUE COMMERCE SA",
+  "client_ice": "777888999000033",
+  "subtotal": 4106.36,
+  "tax": 565.95,
+  "total": 4672.31,
+  "lines": [
+    {
+      "description": "Fournitures de bureau",
+      "qty": 7,
+      "unit_price": 150.53,
+      "amount": 1053.71
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 3,
+      "unit_price": 343.65,
+      "amount": 1030.95
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 6,
+      "unit_price": 336.95,
+      "amount": 2021.7
+    }
+  ]
+}

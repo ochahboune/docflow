@@ -1,8 +1,9 @@
 package io.docflow.app.ai;
 
+import io.docflow.app.legacy.ai.ClaudeExtractor;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
-import io.docflow.core.ai.ApiCallLog;
-import io.docflow.core.ai.ApiCallLogger;
+import io.docflow.core.legacy.ai.ApiCallLog;
+import io.docflow.core.legacy.ai.ApiCallLogger;
 import io.docflow.core.model.ExtractionResult;
 import io.docflow.core.model.ProcessingPath;
 import io.docflow.core.model.TransformationDefinition;

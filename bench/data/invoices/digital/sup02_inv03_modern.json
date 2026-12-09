@@ -1,0 +1,31 @@
+{
+  "vendor": "ATLAS INDUSTRIES SA",
+  "vendor_ice": "987654321000002",
+  "invoice_number": "FACT/2024/0003",
+  "date": "15/03/2024",
+  "bill_to": "NORD IMPORT SARL",
+  "client_ice": "444555666000022",
+  "subtotal": 3268.94,
+  "tax": 539.62,
+  "total": 3808.56,
+  "lines": [
+    {
+      "description": "Produits alimentaires",
+      "qty": 11,
+      "unit_price": 131.14,
+      "amount": 1442.54
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 2,
+      "unit_price": 230.17,
+      "amount": 460.34
+    },
+    {
+      "description": "Pièces détachées auto",
+      "qty": 2,
+      "unit_price": 683.03,
+      "amount": 1366.06
+    }
+  ]
+}

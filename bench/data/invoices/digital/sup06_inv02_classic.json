@@ -1,0 +1,31 @@
+{
+  "vendor": "CASABLANCA SUPPLY CO",
+  "vendor_ice": "334455667000006",
+  "invoice_number": "FC-2024-0002",
+  "date": "10/08/2024",
+  "bill_to": "ATLANTIQUE COMMERCE SA",
+  "client_ice": "777888999000033",
+  "subtotal": 4483.99,
+  "tax": 790.18,
+  "total": 5274.17,
+  "lines": [
+    {
+      "description": "Transport et logistique",
+      "qty": 7,
+      "unit_price": 253.85,
+      "amount": 1776.95
+    },
+    {
+      "description": "Services informatiques",
+      "qty": 2,
+      "unit_price": 821.26,
+      "amount": 1642.52
+    },
+    {
+      "description": "Fournitures de bureau",
+      "qty": 18,
+      "unit_price": 59.14,
+      "amount": 1064.52
+    }
+  ]
+}

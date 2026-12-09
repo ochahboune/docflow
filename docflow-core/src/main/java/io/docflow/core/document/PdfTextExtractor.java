@@ -30,11 +30,31 @@ public final class PdfTextExtractor {
             stripper.setSortByPosition(true);
             String text = stripper.getText(doc);
 
-            DocumentText dt = DocumentText.of(text.trim(),
+            DocumentText dt = DocumentText.of(joinSplitLetters(text.trim()),
                     DocumentText.TextSource.TEXT_LAYER, pageCount);
             if (!dt.isSane(MIN_TEXT_LAYER_CHARS)) {
                 log.debug("PDF {} text layer failed sanity check ({} chars)",
                         pdfFile.getName(), text.length());
+                return null;
+            }
+            return dt;
+        }
+    }
+
+    /**
+     * Extract text from PDF bytes (e.g. from MultipartFile).
+     * Returns null if the text layer fails the sanity check.
+     */
+    public static DocumentText extract(byte[] bytes) throws IOException {
+        try (PDDocument doc = org.apache.pdfbox.Loader.loadPDF(bytes)) {
+            int pageCount = doc.getNumberOfPages();
+            PDFTextStripper stripper = new PDFTextStripper();
+            stripper.setSortByPosition(true);
+            String text = stripper.getText(doc);
+            DocumentText dt = DocumentText.of(joinSplitLetters(text.trim()),
+                    DocumentText.TextSource.TEXT_LAYER, pageCount);
+            if (!dt.isSane(MIN_TEXT_LAYER_CHARS)) {
+                log.debug("PDF bytes text layer failed sanity check ({} chars)", text.length());
                 return null;
             }
             return dt;
@@ -48,7 +68,23 @@ public final class PdfTextExtractor {
         try (PDDocument doc = Loader.loadPDF(pdfFile)) {
             PDFTextStripper stripper = new PDFTextStripper();
             stripper.setSortByPosition(true);
-            return stripper.getText(doc).trim();
+            return joinSplitLetters(stripper.getText(doc).trim());
         }
+    }
+
+    /**
+     * Fix font-kerning artefacts where a single uppercase letter is separated from the rest
+     * of its word by 2–4 spaces: "F  actuurnummer" → "Factuurnummer".
+     * Only joins when the uppercase letter is NOT preceded by another uppercase letter
+     * (so abbreviations like "BTW" are left intact).
+     */
+    static String joinSplitLetters(String text) {
+        String[] lines = text.split("\n", -1);
+        StringBuilder sb = new StringBuilder(text.length());
+        for (int i = 0; i < lines.length; i++) {
+            if (i > 0) sb.append('\n');
+            sb.append(lines[i].replaceAll("(?<![A-Z])([A-Z]) {2,4}([a-z])", "$1$2"));
+        }
+        return sb.toString();
     }
 }

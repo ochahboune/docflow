@@ -1,7 +1,8 @@
 package io.docflow.app.ai;
 
+import io.docflow.app.legacy.ai.ClaudeMappingWriter;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
-import io.docflow.core.ai.MappingWriter;
+import io.docflow.core.legacy.ai.MappingWriter;
 import io.docflow.core.mapping.MappingDefinition;
 import io.docflow.core.mapping.MappingField;
 import io.docflow.core.model.TransformationDefinition;
@@ -130,5 +131,28 @@ class ClaudeMappingWriterTest {
 
         verify(postRequestedFor(urlEqualTo("/v1/messages"))
             .withRequestBody(containing("date")));
+    }
+
+    // ── Item 2: static instruction text must not contain fixture values ───────
+
+    @Test
+    void generate_prompt_does_not_contain_coolblue_fixture_invoice_number() throws Exception {
+        stubFor(post(urlEqualTo("/v1/messages"))
+            .willReturn(aResponse()
+                .withStatus(200)
+                .withHeader("Content-Type", "application/json")
+                .withBody(VALID_CLAUDE_RESPONSE)));
+
+        List<Map<String, Object>> anonExamples = List.of(
+            Map.of("text", "Factuurnummer: NUM_1 IBAN IBAN_1",
+                   "expected", Map.of("factuurnummer", "NUM_1"))
+        );
+
+        writer.generate(anonExamples, definition);
+
+        // "993548900" is the real coolblue1 invoice number; it must never appear in
+        // the static instruction text that is sent to Claude.
+        verify(postRequestedFor(urlEqualTo("/v1/messages"))
+            .withRequestBody(notMatching(".*993548900.*")));
     }
 }

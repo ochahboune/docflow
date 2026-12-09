@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<head th:replace="~{layout :: head('Erreur serveur')}">
+    <title>Erreur serveur</title>
+</head>
+<body>
+<nav th:replace="~{layout :: nav}"></nav>
+<main>
+    <div class="card" style="text-align:center; padding:3rem;">
+        <div style="font-size:4rem; font-weight:700; color:#d1d5db;" th:text="${status}">500</div>
+        <h1 style="margin:0.5rem 0 1rem;">Erreur serveur</h1>
+        <p style="color:#6b7280; margin-bottom:1.5rem;">
+            Une erreur inattendue s'est produite. Veuillez réessayer ou contacter l'administrateur.
+        </p>
+        <a th:href="@{/ui/projects}" class="btn btn-primary">Retour aux projets</a>
+    </div>
+</main>
+</body>
+</html>

@@ -558,3 +558,31 @@ Total: 401 tests, 0 failures, BUILD SUCCESS
 New tests added this session:
 - `MappingAnonymiserTest` (15 tests): A-2 AMOUNT fix, Phase-2 BIC/company/serial/postcode, extractResultValues, full coolblue-style PII strip
 - `NoRawPiiInClaudeRequestTest` (1 test): A-1 HTTP spy — asserts Coolblue B.V., Pino Bluebird, Sessamestreet, INGBNL2A, SDMPP373MPP15, NL50INGB absent from every outbound request body
+
+---
+
+## Security + Quality Fixes B-1..B-3 (2026-12-07)
+
+Second browser retest revealed further PII leaks in generate/refine requests and mapping quality issues.
+
+| # | Item | Test that covers it | Ran (surefire)? | Status |
+|---|---|---|---|---|
+| B-1 | Raw PII still leaked in generate/refine requests (MappingController step 2 used base `Anonymiser`, not `MappingAnonymiser`); word-level replacement missing ("Coolblue" in "Mijn Coolblue-account"); 5+ digit IDs (993548900, 24330087) not tokenised; Phase-2 BIC/SERIAL types not propagated to generate/refine | `NoRawPiiInClaudeRequestTest` (WireMock HTTP spy); `MappingAnonymiserTest` (28 tests) | YES | **PASS** — `Anonymiser.DIGIT_ID` = `\b\d{5,}\b` → `ID_n`; `MappingAnonymiser.anonymise()` expands every knownName with its individual words ≥2 chars (letters); Phase-2 token types renamed: BIC→`BIC_n`, NL_POSTCODE→`ADDRESS_n` (with optional city), SERIAL→`CODE_n`; `MappingController` step 2 (both endpoints) replaced `new Anonymiser(knownValues)` with `MappingAnonymiser.anonymisePii(text, knownValues)`; leak check upgraded to `MappingAnonymiser.checkLeak()` returning set of leaked type names |
+| B-2 | Target field names lost — CSV header "fournisseur,tva_fournisseur,…" tokenised as NAME_1; Claude invents names, maps only 4/9 fields | `MappingAnonymiserTest.{extract_target_fields_from_key_value_format, extract_target_fields_from_csv_header, extract_result_values_csv_skips_header_row}` | YES | **PASS** — `MappingAnonymiser.extractTargetFieldNames()` extracts field names from CSV header or key:value keys; `stripCsvHeader()` removes the CSV header row before anonymisation; `deduceExpected()` sends "Target fields: f1, f2, …" and instructs Claude to use them exactly as JSON keys |
+| B-3a | Model still `claude-sonnet-4-6` after user requested `claude-sonnet-5-5` | — | — | **DONE** — `application.properties`: `docflow.claude.mapping-model=claude-sonnet-5-5` |
+| B-3b | Persistent session — login required after every restart | — | — | **DONE** — `SecurityConfig.rememberMe(key=…, tokenValiditySeconds=30d)`; login form checkbox "Se souvenir de moi (30 jours)" sends `remember-me` parameter |
+
+**B-1 root cause explanation:**
+1. **Word-level gap**: `Anonymiser.anonymise()` replaces known names by exact string match. "Coolblue B.V." → `NAME_n` but "Coolblue" (a word inside "Mijn Coolblue-account") was not in knownNames. Fix: `MappingAnonymiser.expandWithWords()` splits each known name on whitespace/punctuation and adds every word ≥2 chars containing ≥1 letter to the expanded knownNames set before passing to Anonymiser.
+2. **5+ digit IDs**: numeric IDs like KvK numbers, customer IDs, order numbers had no pattern. Fix: `Anonymiser.DIGIT_ID = \b\d{5,}\b` → `ID_n`, added after `ICE` in PATTERNS list (ICE = 15 digits, wins at ties).
+3. **MappingController step 2**: Both `/generate-mapping` and `/generate-mapping-from-docs` step 2 used `new Anonymiser(knownValues)` (Phase 1 only). Generate and refine prompts thus contained raw BIC codes and serial numbers. Fix: both replaced with `MappingAnonymiser.anonymisePii(text, knownValues)`.
+
+**Test suite evidence (2026-12-07, post B-1..B-3):**
+```
+docflow-core: AnonymiserTest 18 + MappingAnonymiserTest 28 = 46 tests, 0 failures
+docflow-app:  NoRawPiiInClaudeRequestTest 1 + ClaudeMappingWriterTest 3 + MappingApiTest 9
+              + GenerateMappingCorrectionTest 3 + MappingStaleStateTest 3 = 19 tests, 0 failures
+```
+Tests upgraded this session:
+- `MappingAnonymiserTest`: 15 → 28 tests (added DIGIT_ID, word expansion, NL postcode city, CSV format, extractTargetFieldNames, checkLeak)
+- `NoRawPiiInClaudeRequestTest`: stub response unchanged, existing PII spy assertions still pass with expanded anonymiser

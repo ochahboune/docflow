@@ -129,9 +129,9 @@ public final class ValueParser {
 
     // ---- date parsing ---------------------------------------------------------
 
-    // Output format is always DD/MM/YYYY
+    // Output format is always ISO 8601: yyyy-MM-dd
     public static final DateTimeFormatter OUTPUT_DATE_FMT =
-            DateTimeFormatter.ofPattern("dd/MM/yyyy");
+            DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
     // Maps of month names to month numbers (1-12)
     private static final Map<String, Integer> MONTH_NAMES = buildMonthMap();
@@ -219,7 +219,7 @@ public final class ValueParser {
             int year = Integer.parseInt(lm.group(3));
             Integer month = MONTH_NAMES.get(monthStr);
             if (month != null && day >= 1 && day <= 31 && year >= 1900 && year <= 2100) {
-                return String.format("%02d/%02d/%04d", day, month, year);
+                return String.format("%04d-%02d-%02d", year, month, day);
             }
         }
 

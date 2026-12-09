@@ -1,0 +1,31 @@
+ELECTRO MATÉRIAUX PROVENCE
+895 chemin des Oliviers — 13300 Salon-de-Provence
+SIRET 581 294 003 00047 — APE 4669B
+Tél. 04 90 56 12 33
+
+________________________________________
+FACTURE N°  2024-EMP-02214
+________________________________________
+Date        : 02/12/2024
+Echéance    : 02/01/2025
+Votre réf.  : DEVIS-ARI-0094
+________________________________________
+
+Destinataire :
+Aryamind SARL — Service Technique
+8 av. des Innovateurs — 69003 LYON
+
+________________________________________
+Qté    Ref.          Désignation              PU HT      Total HT
+  4    CAB-RJ45-5E   Câble réseau RJ45 5m      3,20 €      12,80 €
+  2    SW-8P-GBT     Switch 8 ports Gigabit   45,00 €      90,00 €
+ 10    PRISE-RJ45    Prise murale RJ45 Cat6    2,80 €      28,00 €
+  1    BAIE-9U       Baie de brassage 9U      189,00 €     189,00 €
+  1    INSTALL       Pose et câblage (forfait) 320,00 €    320,00 €
+________________________________________
+                       Sous-total HT    639,80 €
+                       TVA 20 %         127,96 €
+                       Total TTC        767,76 €
+________________________________________
+Paiement : virement 30 jours fin de mois
+IBAN : FR76 1820 6004 7900 0101 4710 066

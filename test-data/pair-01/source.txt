@@ -1,0 +1,37 @@
+                        TECHPRO SOLUTIONS SAS
+                   12 rue de la Paix, 75002 Paris
+                     SIRET : 492 183 647 00031
+                       contact@techpro.fr
+
+================================================================================
+                              FACTURE
+================================================================================
+
+Numéro de facture  : FAC-2024-00187
+Date d'émission    : 14/11/2024
+Date d'échéance    : 14/12/2024
+
+--------------------------------------------------------------------------------
+Client :
+  Aryamind SARL
+  8 avenue des Innovateurs
+  69003 Lyon
+  SIRET client : 831 294 756 00012
+--------------------------------------------------------------------------------
+
+DÉSIGNATION                              QTÉ    P.U. HT      TOTAL HT
+------------------------------------------------------------------------
+Licence logiciel DocManager Pro           1    850,00 €      850,00 €
+Maintenance annuelle (12 mois)            1    240,00 €      240,00 €
+Formation utilisateurs (1 jour)           2    320,00 €      640,00 €
+------------------------------------------------------------------------
+
+                                         Sous-total HT :    1 730,00 €
+                                         TVA 20 %      :      346,00 €
+                                         TOTAL TTC     :    2 076,00 €
+
+Mode de paiement : Virement bancaire
+IBAN : FR76 3000 4028 3700 0100 0765 943
+BIC  : BNPAFRPPXXX
+
+Mentions légales : TVA non récupérable — Pénalités de retard : 3× taux légal

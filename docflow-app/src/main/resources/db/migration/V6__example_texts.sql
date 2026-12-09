@@ -1,0 +1,4 @@
+ALTER TABLE example ADD COLUMN IF NOT EXISTS source_texts_json TEXT;
+ALTER TABLE example ADD COLUMN IF NOT EXISTS result_text TEXT;
+ALTER TABLE example ADD COLUMN IF NOT EXISTS source_file_names_json VARCHAR(2000);
+ALTER TABLE example ADD COLUMN IF NOT EXISTS result_file_name VARCHAR(500);

@@ -1,0 +1,11 @@
+fournisseur: BUREAU DIRECT
+numero_facture: BD/2024/9902
+date_facture: 06 décembre 2024
+date_echeance: 06 janvier 2025
+client: DUPONT & ASSOCIES
+montant_ht: 254,90 €
+remise: -12,75 €
+net_ht: 242,15 €
+tva: 48,43 €
+montant_ttc: 290,58 €
+iban: FR89 2004 1010 0505 0013 355 90

@@ -38,10 +38,10 @@ public record DocumentText(
         if (text.length() < minChars) return false;
         // 15-digit ID pattern (Moroccan ICE, etc.)
         if (text.matches("(?s).*\\b\\d{15}\\b.*")) return true;
-        // Amount near financial keyword
+        // Amount near financial keyword (EN/FR/NL/AR)
         return text.matches(
-            "(?si).*(total|subtotal|montant|amount|invoice|facture|" +
-            "tax|tva|ttc|ht|net|balance|due|solde).*\\d[\\d.,\\s]+.*");
+            "(?si).*(total|subtotal|montant|amount|invoice|facture|factuur|" +
+            "tax|tva|btw|ttc|ht|net|balance|due|solde|totaal|bedrag|subtotaal).*\\d[\\d.,\\s]+.*");
     }
 
     public static DocumentText of(String text, TextSource source, int pageCount) {

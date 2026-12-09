@@ -80,6 +80,7 @@ class PackageApiTest {
         rec.setDocument(doc);
         rec.setStatus("ACCEPTED");
         rec.setDataJson("{\"total\":500}");
+        rec.setChecksJson("[{\"id\":\"total_check\",\"passed\":true,\"message\":\"ok\"}]");
         rec.setPath("MAPPING");
         rec.setCreatedAt(LocalDateTime.now());
         recordRepository.save(rec);

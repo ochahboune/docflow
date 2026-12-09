@@ -9,4 +9,5 @@ import java.util.List;
 @Repository
 public interface ExampleRepository extends JpaRepository<ExampleEntity, Long> {
     List<ExampleEntity> findByTransformationId(Long transformationId);
+    long countByTransformationId(Long transformationId);
 }

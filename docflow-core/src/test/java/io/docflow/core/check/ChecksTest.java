@@ -419,6 +419,15 @@ class ChecksTest {
         assertThat(check.evaluate(ext, doc).passed()).isTrue();
     }
 
+    // A2: European dot-thousands + comma-decimal (e.g. "4.053,67") must match amount 4053.67
+    @Test
+    void evidenceCheck_amount_european_dot_thousands_passes() {
+        var check = new EvidenceCheck();
+        var ext = extraction(fvNum("total_ht", "4053.67", 1));
+        var doc = textOf("Exclusief BTW € 4.053,67 Subtotaal € 4.904,94");
+        assertThat(check.evaluate(ext, doc).passed()).isTrue();
+    }
+
     // ---- DistinctFieldsCheck (CLAUDE.md Rule 4) ------------------------------
 
     @Test

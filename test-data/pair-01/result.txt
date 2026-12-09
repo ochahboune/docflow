@@ -1,0 +1,10 @@
+fournisseur: TECHPRO SOLUTIONS SAS
+numero_facture: FAC-2024-00187
+date_facture: 14/11/2024
+date_echeance: 14/12/2024
+client: Aryamind SARL
+montant_ht: 1 730,00 €
+tva: 346,00 €
+montant_ttc: 2 076,00 €
+mode_paiement: Virement bancaire
+iban: FR76 3000 4028 3700 0100 0765 943

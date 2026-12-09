@@ -1,0 +1,37 @@
+{
+  "vendor": "CASABLANCA SUPPLY CO",
+  "vendor_ice": "334455667000006",
+  "invoice_number": "FC-2024-0004",
+  "date": "19/04/2024",
+  "bill_to": "GRAND SUD DISTRIBUTION",
+  "client_ice": "666777888000055",
+  "subtotal": 32164.8,
+  "tax": 6153.44,
+  "total": 38318.24,
+  "lines": [
+    {
+      "description": "Matériaux de construction",
+      "qty": 19,
+      "unit_price": 263.05,
+      "amount": 4997.95
+    },
+    {
+      "description": "Équipement informatique",
+      "qty": 11,
+      "unit_price": 1902.06,
+      "amount": 20922.66
+    },
+    {
+      "description": "Travaux d'installation",
+      "qty": 7,
+      "unit_price": 584.86,
+      "amount": 4094.02
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 11,
+      "unit_price": 195.47,
+      "amount": 2150.17
+    }
+  ]
+}

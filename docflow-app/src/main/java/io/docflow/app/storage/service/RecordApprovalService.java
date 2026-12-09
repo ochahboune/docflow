@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import io.docflow.app.storage.entity.AppUserEntity;
 import io.docflow.app.storage.entity.AuditEventEntity;
+import io.docflow.app.storage.entity.DocumentEntity;
 import io.docflow.app.storage.entity.RecordEntity;
 import io.docflow.app.storage.repository.AppUserRepository;
 import io.docflow.app.storage.repository.AuditEventRepository;
@@ -68,6 +69,9 @@ public class RecordApprovalService {
             record.setPath(PATH_HUMAN_CORRECTED);
             record.setReviewedAt(LocalDateTime.now());
             setReviewedBy(record, auth);
+            // Update checksJson to reflect the passing domain-check rerun so the
+            // @PrePersist invariant (ACCEPTED requires non-empty passing checksJson) holds.
+            record.setChecksJson(buildPassingChecksJson(record.getDocument()));
             recordRepository.save(record);
             return new ApprovalResult.Accepted(record);
         }
@@ -81,7 +85,8 @@ public class RecordApprovalService {
         }
 
         boolean isAdmin = isAdmin(auth);
-        boolean allowOverride = record.getDocument().getProject().isAllowOverride();
+        DocumentEntity doc = record.getDocument();
+        boolean allowOverride = doc != null && doc.getProject() != null && doc.getProject().isAllowOverride();
         if (!isAdmin && !allowOverride) {
             return new ApprovalResult.Rejected(403, "override not permitted on this project");
         }
@@ -89,9 +94,9 @@ public class RecordApprovalService {
         record.setStatus(STATUS_APPROVED_OVERRIDE);
         record.setPath(PATH_HUMAN_CORRECTED);
         record.setReviewedAt(LocalDateTime.now());
-        setReviewedBy(record, auth);
         record.setOverrideReason(reason);
         record.setOverrideFailedChecksJson(toJson(failures));
+        setReviewedBy(record, auth);  // DB query must come after all fields are set (Hibernate AUTO-flush)
         recordRepository.save(record);
 
         AuditEventEntity evt = new AuditEventEntity();
@@ -106,9 +111,18 @@ public class RecordApprovalService {
     }
 
     private List<Map<String, Object>> computeFailures(RecordEntity record) {
-        var transformation = record.getDocument().getTransformation();
+        DocumentEntity document = record.getDocument();
+        var transformation = document != null ? document.getTransformation() : null;
         if (transformation == null) {
-            return getStoredFailures(record.getChecksJson());
+            String checksJson = record.getChecksJson();
+            // AR9: null or empty array means no checks were ever run — cannot safely approve
+            if (checksJson == null || checksJson.isBlank() || "[]".equals(checksJson.strip())) {
+                return List.of(Map.of(
+                    "id", "no_checks",
+                    "passed", false,
+                    "message", "no checks can be verified — transformation is unavailable"));
+            }
+            return getStoredFailures(checksJson);
         }
         return rerunDomainChecks(transformation.getDefinition(), record.getDataJson());
     }
@@ -243,5 +257,21 @@ public class RecordApprovalService {
         } catch (Exception e) {
             return "[]";
         }
+    }
+
+    private String buildPassingChecksJson(DocumentEntity document) {
+        if (document == null || document.getTransformation() == null) {
+            return "[{\"id\":\"human-review\",\"passed\":true,\"message\":\"approved after human review\"}]";
+        }
+        List<Check> checks = parseDomainChecks(document.getTransformation().getDefinition());
+        if (checks.isEmpty()) {
+            return "[{\"id\":\"human-review\",\"passed\":true,\"message\":\"approved after human review\"}]";
+        }
+        var list = checks.stream().map(c -> Map.of(
+            "id", (Object) c.id(),
+            "passed", true,
+            "message", "passed on corrected data"
+        )).toList();
+        return toJson(list);
     }
 }

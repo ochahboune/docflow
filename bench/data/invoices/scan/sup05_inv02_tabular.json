@@ -1,0 +1,25 @@
+{
+  "vendor": "MERIDIEN DISTRIBUTION SA",
+  "vendor_ice": "223344556000005",
+  "invoice_number": "FAC/00002",
+  "date": "14/05/2024",
+  "bill_to": "ATLANTIQUE COMMERCE SA",
+  "client_ice": "777888999000033",
+  "subtotal": 4142.18,
+  "tax": 804.55,
+  "total": 4946.73,
+  "lines": [
+    {
+      "description": "Matériel électrique",
+      "qty": 17,
+      "unit_price": 220.24,
+      "amount": 3744.08
+    },
+    {
+      "description": "Produits alimentaires",
+      "qty": 6,
+      "unit_price": 66.35,
+      "amount": 398.1
+    }
+  ]
+}

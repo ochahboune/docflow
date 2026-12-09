@@ -1,0 +1,30 @@
+FRESHBOX TRAITEUR
+Livraison de plateaux repas entreprises
+3 impasse des Maraîchers — 69007 Lyon
+Tél : 04 72 60 44 20 — SIRET 490 827 136 00011
+
+TICKET DE CAISSE / REÇU
+========================
+Ticket N°    : FB-20241128-0094
+Date         : 28/11/2024  12:47
+Commande     : PLATEAU-REPAS-ARI-NOV28
+Client réf.  : ARYAMIND / Mme Benali
+
+------------------------
+CONTENU DE LA COMMANDE
+------------------------
+10x Plateau végétarien    @ 11,50 €    115,00 €
+ 5x Plateau viande        @ 13,00 €     65,00 €
+ 2x Plateau vegan         @ 12,00 €     24,00 €
+ 1x Supplément desserts   @ 18,00 €     18,00 €
+ 1x Livraison             @  8,00 €      8,00 €
+------------------------
+SOUS-TOTAL HT                          230,00 €
+TVA 10% (restauration)                  23,00 €
+TOTAL TTC                              253,00 €
+------------------------
+Payé par : virement reçu
+Réf. paiement : VIR-20241127-ARI
+
+Merci de votre confiance !
+Prochaine commande : freshbox.fr/commande

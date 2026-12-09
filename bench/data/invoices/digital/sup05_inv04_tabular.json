@@ -1,0 +1,37 @@
+{
+  "vendor": "MERIDIEN DISTRIBUTION SA",
+  "vendor_ice": "223344556000005",
+  "invoice_number": "FAC/00004",
+  "date": "13/01/2024",
+  "bill_to": "SOCIÉTÉ IMPORT EXPORT SARL",
+  "client_ice": "111222333000011",
+  "subtotal": 13079.19,
+  "tax": 2274.72,
+  "total": 15353.91,
+  "lines": [
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 7,
+      "unit_price": 314.51,
+      "amount": 2201.57
+    },
+    {
+      "description": "Équipement informatique",
+      "qty": 5,
+      "unit_price": 1132.82,
+      "amount": 5664.1
+    },
+    {
+      "description": "Pièces détachées auto",
+      "qty": 9,
+      "unit_price": 477.58,
+      "amount": 4298.22
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 3,
+      "unit_price": 305.1,
+      "amount": 915.3
+    }
+  ]
+}

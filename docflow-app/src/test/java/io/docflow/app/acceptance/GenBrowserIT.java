@@ -171,7 +171,7 @@ class GenBrowserIT {
         page.fill("input[name='username']", "admin");
         page.fill("input[name='password']", "changeme");
         page.click("button[type='submit']");
-        page.waitForURL("**/ui/**");
+        page.waitForURL(u -> !u.contains("/ui/login"));
         page.navigate("http://localhost:" + port + path);
         page.waitForLoadState(LoadState.NETWORKIDLE);
         return page;

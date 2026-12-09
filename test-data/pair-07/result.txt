@@ -1,0 +1,10 @@
+fournisseur: KAIROS RH CONSEIL
+numero_facture: NH-KRH-2024-0068
+date_facture: 29 novembre 2024
+date_echeance: 29 décembre 2024
+client: ARYAMIND SARL
+montant_ht: 7 200,00 €
+tva: 1 440,00 €
+montant_ttc: 8 640,00 €
+iban: FR76 1027 8060 2800 0200 7020 004
+bic: CMCIFR2A

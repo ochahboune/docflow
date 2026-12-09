@@ -34,9 +34,11 @@ public class LayoutIdentifier {
             case "ice" -> findVendorIce(document);
             default -> {
                 if (rule.startsWith("pattern:")) {
-                    yield applyPattern(text, rule.substring(8));
+                    String regex = rule.substring(8).trim();
+                    yield regex.isEmpty() ? Optional.empty() : applyPattern(text, regex);
                 } else if (rule.startsWith("label:")) {
-                    yield findByLabel(text, rule.substring(6));
+                    String label = rule.substring(6).trim();
+                    yield label.isEmpty() ? Optional.empty() : findByLabel(text, label);
                 }
                 yield Optional.empty();
             }

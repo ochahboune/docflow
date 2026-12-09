@@ -1,0 +1,446 @@
+[
+  {
+    "file": "sup01_inv01_classic",
+    "supplier_idx": 0,
+    "supplier_name": "ACME MAROC SARL",
+    "supplier_ice": "123456789000001",
+    "layout": "classic",
+    "defects": [
+      "missing_client_ice"
+    ],
+    "scan": false
+  },
+  {
+    "file": "sup01_inv02_classic",
+    "supplier_idx": 0,
+    "supplier_name": "ACME MAROC SARL",
+    "supplier_ice": "123456789000001",
+    "layout": "classic",
+    "defects": [],
+    "scan": false
+  },
+  {
+    "file": "sup01_inv03_classic",
+    "supplier_idx": 0,
+    "supplier_name": "ACME MAROC SARL",
+    "supplier_ice": "123456789000001",
+    "layout": "classic",
+    "defects": [],
+    "scan": false
+  },
+  {
+    "file": "sup01_inv04_classic",
+    "supplier_idx": 0,
+    "supplier_name": "ACME MAROC SARL",
+    "supplier_ice": "123456789000001",
+    "layout": "classic",
+    "defects": [],
+    "scan": false
+  },
+  {
+    "file": "sup02_inv01_modern",
+    "supplier_idx": 1,
+    "supplier_name": "ATLAS INDUSTRIES SA",
+    "supplier_ice": "987654321000002",
+    "layout": "modern",
+    "defects": [
+      "wrong_total"
+    ],
+    "scan": false
+  },
+  {
+    "file": "sup02_inv02_modern",
+    "supplier_idx": 1,
+    "supplier_name": "ATLAS INDUSTRIES SA",
+    "supplier_ice": "987654321000002",
+    "layout": "modern",
+    "defects": [],
+    "scan": false
+  },
+  {
+    "file": "sup02_inv03_modern",
+    "supplier_idx": 1,
+    "supplier_name": "ATLAS INDUSTRIES SA",
+    "supplier_ice": "987654321000002",
+    "layout": "modern",
+    "defects": [],
+    "scan": false
+  },
+  {
+    "file": "sup02_inv04_modern",
+    "supplier_idx": 1,
+    "supplier_name": "ATLAS INDUSTRIES SA",
+    "supplier_ice": "987654321000002",
+    "layout": "modern",
+    "defects": [],
+    "scan": false
+  },
+  {
+    "file": "sup03_inv01_bilingual",
+    "supplier_idx": 2,
+    "supplier_name": "MAGHREB TECH SARL",
+    "supplier_ice": "112233445000003",
+    "layout": "bilingual",
+    "defects": [
+      "missing_if"
+    ],
+    "scan": false
+  },
+  {
+    "file": "sup03_inv02_bilingual",
+    "supplier_idx": 2,
+    "supplier_name": "MAGHREB TECH SARL",
+    "supplier_ice": "112233445000003",
+    "layout": "bilingual",
+    "defects": [],
+    "scan": false
+  },
+  {
+    "file": "sup03_inv03_bilingual",
+    "supplier_idx": 2,
+    "supplier_name": "MAGHREB TECH SARL",
+    "supplier_ice": "112233445000003",
+    "layout": "bilingual",
+    "defects": [],
+    "scan": false
+  },
+  {
+    "file": "sup03_inv04_bilingual",
+    "supplier_idx": 2,
+    "supplier_name": "MAGHREB TECH SARL",
+    "supplier_ice": "112233445000003",
+    "layout": "bilingual",
+    "defects": [],
+    "scan": false
+  },
+  {
+    "file": "sup04_inv01_formal",
+    "supplier_idx": 3,
+    "supplier_name": "NORD AFRIQUE SERVICES",
+    "supplier_ice": "556677889000004",
+    "layout": "formal",
+    "defects": [
+      "wrong_total"
+    ],
+    "scan": false
+  },
+  {
+    "file": "sup04_inv02_formal",
+    "supplier_idx": 3,
+    "supplier_name": "NORD AFRIQUE SERVICES",
+    "supplier_ice": "556677889000004",
+    "layout": "formal",
+    "defects": [],
+    "scan": false
+  },
+  {
+    "file": "sup04_inv03_formal",
+    "supplier_idx": 3,
+    "supplier_name": "NORD AFRIQUE SERVICES",
+    "supplier_ice": "556677889000004",
+    "layout": "formal",
+    "defects": [],
+    "scan": false
+  },
+  {
+    "file": "sup04_inv04_formal",
+    "supplier_idx": 3,
+    "supplier_name": "NORD AFRIQUE SERVICES",
+    "supplier_ice": "556677889000004",
+    "layout": "formal",
+    "defects": [],
+    "scan": false
+  },
+  {
+    "file": "sup05_inv01_tabular",
+    "supplier_idx": 4,
+    "supplier_name": "MERIDIEN DISTRIBUTION SA",
+    "supplier_ice": "223344556000005",
+    "layout": "tabular",
+    "defects": [
+      "missing_client_ice"
+    ],
+    "scan": false
+  },
+  {
+    "file": "sup05_inv02_tabular",
+    "supplier_idx": 4,
+    "supplier_name": "MERIDIEN DISTRIBUTION SA",
+    "supplier_ice": "223344556000005",
+    "layout": "tabular",
+    "defects": [],
+    "scan": false
+  },
+  {
+    "file": "sup05_inv03_tabular",
+    "supplier_idx": 4,
+    "supplier_name": "MERIDIEN DISTRIBUTION SA",
+    "supplier_ice": "223344556000005",
+    "layout": "tabular",
+    "defects": [],
+    "scan": false
+  },
+  {
+    "file": "sup05_inv04_tabular",
+    "supplier_idx": 4,
+    "supplier_name": "MERIDIEN DISTRIBUTION SA",
+    "supplier_ice": "223344556000005",
+    "layout": "tabular",
+    "defects": [],
+    "scan": false
+  },
+  {
+    "file": "sup06_inv01_classic",
+    "supplier_idx": 5,
+    "supplier_name": "CASABLANCA SUPPLY CO",
+    "supplier_ice": "334455667000006",
+    "layout": "classic",
+    "defects": [
+      "wrong_total"
+    ],
+    "scan": false
+  },
+  {
+    "file": "sup06_inv02_classic",
+    "supplier_idx": 5,
+    "supplier_name": "CASABLANCA SUPPLY CO",
+    "supplier_ice": "334455667000006",
+    "layout": "classic",
+    "defects": [],
+    "scan": false
+  },
+  {
+    "file": "sup06_inv03_classic",
+    "supplier_idx": 5,
+    "supplier_name": "CASABLANCA SUPPLY CO",
+    "supplier_ice": "334455667000006",
+    "layout": "classic",
+    "defects": [],
+    "scan": false
+  },
+  {
+    "file": "sup06_inv04_classic",
+    "supplier_idx": 5,
+    "supplier_name": "CASABLANCA SUPPLY CO",
+    "supplier_ice": "334455667000006",
+    "layout": "classic",
+    "defects": [],
+    "scan": false
+  },
+  {
+    "file": "sup01_inv01_classic",
+    "supplier_idx": 0,
+    "supplier_name": "ACME MAROC SARL",
+    "supplier_ice": "123456789000001",
+    "layout": "classic",
+    "defects": [],
+    "scan": true
+  },
+  {
+    "file": "sup01_inv02_classic",
+    "supplier_idx": 0,
+    "supplier_name": "ACME MAROC SARL",
+    "supplier_ice": "123456789000001",
+    "layout": "classic",
+    "defects": [],
+    "scan": true
+  },
+  {
+    "file": "sup01_inv03_classic",
+    "supplier_idx": 0,
+    "supplier_name": "ACME MAROC SARL",
+    "supplier_ice": "123456789000001",
+    "layout": "classic",
+    "defects": [],
+    "scan": true
+  },
+  {
+    "file": "sup01_inv04_classic",
+    "supplier_idx": 0,
+    "supplier_name": "ACME MAROC SARL",
+    "supplier_ice": "123456789000001",
+    "layout": "classic",
+    "defects": [],
+    "scan": true
+  },
+  {
+    "file": "sup02_inv01_modern",
+    "supplier_idx": 1,
+    "supplier_name": "ATLAS INDUSTRIES SA",
+    "supplier_ice": "987654321000002",
+    "layout": "modern",
+    "defects": [],
+    "scan": true
+  },
+  {
+    "file": "sup02_inv02_modern",
+    "supplier_idx": 1,
+    "supplier_name": "ATLAS INDUSTRIES SA",
+    "supplier_ice": "987654321000002",
+    "layout": "modern",
+    "defects": [],
+    "scan": true
+  },
+  {
+    "file": "sup02_inv03_modern",
+    "supplier_idx": 1,
+    "supplier_name": "ATLAS INDUSTRIES SA",
+    "supplier_ice": "987654321000002",
+    "layout": "modern",
+    "defects": [],
+    "scan": true
+  },
+  {
+    "file": "sup02_inv04_modern",
+    "supplier_idx": 1,
+    "supplier_name": "ATLAS INDUSTRIES SA",
+    "supplier_ice": "987654321000002",
+    "layout": "modern",
+    "defects": [],
+    "scan": true
+  },
+  {
+    "file": "sup03_inv01_bilingual",
+    "supplier_idx": 2,
+    "supplier_name": "MAGHREB TECH SARL",
+    "supplier_ice": "112233445000003",
+    "layout": "bilingual",
+    "defects": [],
+    "scan": true
+  },
+  {
+    "file": "sup03_inv02_bilingual",
+    "supplier_idx": 2,
+    "supplier_name": "MAGHREB TECH SARL",
+    "supplier_ice": "112233445000003",
+    "layout": "bilingual",
+    "defects": [],
+    "scan": true
+  },
+  {
+    "file": "sup03_inv03_bilingual",
+    "supplier_idx": 2,
+    "supplier_name": "MAGHREB TECH SARL",
+    "supplier_ice": "112233445000003",
+    "layout": "bilingual",
+    "defects": [],
+    "scan": true
+  },
+  {
+    "file": "sup03_inv04_bilingual",
+    "supplier_idx": 2,
+    "supplier_name": "MAGHREB TECH SARL",
+    "supplier_ice": "112233445000003",
+    "layout": "bilingual",
+    "defects": [],
+    "scan": true
+  },
+  {
+    "file": "sup04_inv01_formal",
+    "supplier_idx": 3,
+    "supplier_name": "NORD AFRIQUE SERVICES",
+    "supplier_ice": "556677889000004",
+    "layout": "formal",
+    "defects": [],
+    "scan": true
+  },
+  {
+    "file": "sup04_inv02_formal",
+    "supplier_idx": 3,
+    "supplier_name": "NORD AFRIQUE SERVICES",
+    "supplier_ice": "556677889000004",
+    "layout": "formal",
+    "defects": [],
+    "scan": true
+  },
+  {
+    "file": "sup04_inv03_formal",
+    "supplier_idx": 3,
+    "supplier_name": "NORD AFRIQUE SERVICES",
+    "supplier_ice": "556677889000004",
+    "layout": "formal",
+    "defects": [],
+    "scan": true
+  },
+  {
+    "file": "sup04_inv04_formal",
+    "supplier_idx": 3,
+    "supplier_name": "NORD AFRIQUE SERVICES",
+    "supplier_ice": "556677889000004",
+    "layout": "formal",
+    "defects": [],
+    "scan": true
+  },
+  {
+    "file": "sup05_inv01_tabular",
+    "supplier_idx": 4,
+    "supplier_name": "MERIDIEN DISTRIBUTION SA",
+    "supplier_ice": "223344556000005",
+    "layout": "tabular",
+    "defects": [],
+    "scan": true
+  },
+  {
+    "file": "sup05_inv02_tabular",
+    "supplier_idx": 4,
+    "supplier_name": "MERIDIEN DISTRIBUTION SA",
+    "supplier_ice": "223344556000005",
+    "layout": "tabular",
+    "defects": [],
+    "scan": true
+  },
+  {
+    "file": "sup05_inv03_tabular",
+    "supplier_idx": 4,
+    "supplier_name": "MERIDIEN DISTRIBUTION SA",
+    "supplier_ice": "223344556000005",
+    "layout": "tabular",
+    "defects": [],
+    "scan": true
+  },
+  {
+    "file": "sup05_inv04_tabular",
+    "supplier_idx": 4,
+    "supplier_name": "MERIDIEN DISTRIBUTION SA",
+    "supplier_ice": "223344556000005",
+    "layout": "tabular",
+    "defects": [],
+    "scan": true
+  },
+  {
+    "file": "sup06_inv01_classic",
+    "supplier_idx": 5,
+    "supplier_name": "CASABLANCA SUPPLY CO",
+    "supplier_ice": "334455667000006",
+    "layout": "classic",
+    "defects": [],
+    "scan": true
+  },
+  {
+    "file": "sup06_inv02_classic",
+    "supplier_idx": 5,
+    "supplier_name": "CASABLANCA SUPPLY CO",
+    "supplier_ice": "334455667000006",
+    "layout": "classic",
+    "defects": [],
+    "scan": true
+  },
+  {
+    "file": "sup06_inv03_classic",
+    "supplier_idx": 5,
+    "supplier_name": "CASABLANCA SUPPLY CO",
+    "supplier_ice": "334455667000006",
+    "layout": "classic",
+    "defects": [],
+    "scan": true
+  },
+  {
+    "file": "sup06_inv04_classic",
+    "supplier_idx": 5,
+    "supplier_name": "CASABLANCA SUPPLY CO",
+    "supplier_ice": "334455667000006",
+    "layout": "classic",
+    "defects": [],
+    "scan": true
+  }
+]

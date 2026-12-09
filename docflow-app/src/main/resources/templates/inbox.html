@@ -10,6 +10,16 @@
 <main>
     <h1 th:text="#{nav.inbox}">Boîte de réception</h1>
 
+    <!-- Project selector -->
+    <div class="card" style="margin-bottom:1.5rem;padding:1rem 1.5rem;display:flex;align-items:center;gap:1rem;">
+        <label style="font-weight:600;white-space:nowrap;">Projet :</label>
+        <select id="project-select"
+                style="padding:.45rem .75rem;border:1px solid #d1d5db;border-radius:5px;font-size:1rem;flex:1;max-width:360px;"
+                onchange="onProjectChange()">
+            <option value="">— Sélectionnez un projet —</option>
+        </select>
+    </div>
+
     <!-- Upload area -->
     <div class="card" style="text-align:center; padding:3rem 2rem;">
         <div style="font-size:3rem; margin-bottom:1rem;">&#128196;</div>
@@ -19,38 +29,160 @@
         <p style="color:#6b7280; margin:0 0 1.5rem; font-size:0.9rem;">
             Formats acceptés : PDF, PNG, JPG, DOCX, XLSX
         </p>
-        <form id="uploadForm"
-              hx-post="/api/v1/projects/1/documents"
-              hx-encoding="multipart/form-data"
-              hx-target="#upload-status"
-              hx-swap="innerHTML"
-              enctype="multipart/form-data"
-              style="display:inline-block;">
-            <input type="file" id="fileInput" name="file"
-                   accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx"
-                   style="display:none;" onchange="this.form.dispatchEvent(new Event('submit'))"/>
-            <label for="fileInput" class="btn btn-primary" style="cursor:pointer;">
-                Choisir un fichier
-            </label>
-        </form>
-        <div id="upload-status"></div>
+        <input type="file" id="fileInput" name="file"
+               accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx"
+               multiple
+               style="display:none;" onchange="uploadFiles()"/>
+        <label for="fileInput" class="btn btn-primary" style="cursor:pointer;"
+               onclick="if(!document.getElementById('project-select').value){event.preventDefault();document.getElementById('inbox-no-project-msg').style.display='block';}">
+            Choisir un ou plusieurs fichiers
+        </label>
+        <p id="inbox-no-project-msg"
+           style="display:none;color:#991b1b;font-size:.88rem;margin:.5rem 0 0;">
+            Sélectionnez un projet d'abord.
+        </p>
+        <div id="upload-status" style="margin-top:1rem;"></div>
     </div>
 
-    <!-- Status list placeholder -->
+    <!-- Recent documents -->
     <div class="card" style="margin-top:1.5rem;">
         <h2 style="font-size:1rem; margin:0 0 1rem; font-weight:600; color:#374151;">
             Documents récents
         </h2>
-        <div id="recent-docs"
-             hx-get="/api/v1/projects/1/documents"
-             hx-trigger="load"
-             hx-target="this"
-             hx-swap="innerHTML">
+        <div id="recent-docs">
             <p style="color:#6b7280; text-align:center; padding:1rem 0; margin:0;">
-                Chargement…
+                Sélectionnez un projet pour voir les documents.
             </p>
         </div>
     </div>
 </main>
+
+<script>
+    // Load project list on page init
+    fetch('/api/v1/projects')
+        .then(r => r.json())
+        .then(projects => {
+            const sel = document.getElementById('project-select');
+            projects.forEach(p => {
+                const opt = document.createElement('option');
+                opt.value = p.id;
+                opt.textContent = p.name;
+                sel.appendChild(opt);
+            });
+            if (projects.length === 1) {
+                sel.value = projects[0].id;
+                onProjectChange();
+            }
+        })
+        .catch(() => {});
+
+    function onProjectChange() {
+        const pid = document.getElementById('project-select').value;
+        document.getElementById('inbox-no-project-msg').style.display = 'none';
+        if (!pid) {
+            document.getElementById('recent-docs').innerHTML =
+                '<p style="color:#6b7280;text-align:center;padding:1rem 0;margin:0;">Sélectionnez un projet pour voir les documents.</p>';
+            return;
+        }
+        loadRecentDocs(pid);
+    }
+
+    function loadRecentDocs(pid) {
+        const el = document.getElementById('recent-docs');
+        el.innerHTML = '<p style="color:#6b7280;text-align:center;padding:1rem 0;margin:0;">Chargement…</p>';
+        fetch(`/api/v1/projects/${pid}/documents`)
+            .then(r => r.json())
+            .then(renderDocs)
+            .catch(() => { el.innerHTML = '<p style="color:#991b1b;">Erreur de chargement.</p>'; });
+    }
+
+    function renderDocs(list) {
+        const el = document.getElementById('recent-docs');
+        const pid = document.getElementById('project-select').value;
+        if (!list.length) {
+            el.innerHTML = '<p style="color:#6b7280;text-align:center;padding:1rem 0;margin:0;">Aucun document importé pour ce projet.</p>';
+            return;
+        }
+        const statusColors = {
+            PENDING:  'background:#fef9c3;color:#854d0e',
+            REVIEW:   'background:#fee2e2;color:#991b1b',
+            ACCEPTED: 'background:#dcfce7;color:#166534',
+            REJECTED: 'background:#f3f4f6;color:#6b7280',
+            APPROVED_OVERRIDE: 'background:#e0f2fe;color:#0369a1'
+        };
+        const statusLabels = {
+            PENDING:  'En attente',
+            REVIEW:   'À réviser',
+            ACCEPTED: 'Accepté',
+            REJECTED: 'Rejeté',
+            APPROVED_OVERRIDE: 'Approuvé (exception)'
+        };
+        const rows = list.map(d => {
+            const sc = statusColors[d.status] || 'background:#f3f4f6;color:#374151';
+            const label = statusLabels[d.status] || d.status;
+            const tab = d.status === 'PENDING' ? 'documents' : d.status === 'REVIEW' ? 'review' : 'documents';
+            return `<tr>
+                <td>${esc(d.fileName || '—')}</td>
+                <td><span style="display:inline-block;padding:.15rem .6rem;border-radius:999px;font-size:.8rem;font-weight:600;${sc}">${esc(label)}</span></td>
+                <td style="color:#6b7280;font-size:.9rem">${d.createdAt ? String(d.createdAt).substring(0, 10) : ''}</td>
+                <td><a href="/ui/projects/${pid}?tab=${tab}" style="font-size:.85rem;color:#1a56db;font-weight:600;text-decoration:none;white-space:nowrap;">${d.status === 'PENDING' ? 'Traiter →' : 'Voir →'}</a></td>
+            </tr>`;
+        }).join('');
+        el.innerHTML = `<table>
+            <thead><tr><th>Fichier</th><th>Statut</th><th>Importé le</th><th></th></tr></thead>
+            <tbody>${rows}</tbody>
+        </table>`;
+    }
+
+    async function uploadFiles() {
+        const pid = document.getElementById('project-select').value;
+        if (!pid) return;
+        const fileInput = document.getElementById('fileInput');
+        const files = Array.from(fileInput.files);
+        if (!files.length) return;
+
+        const statusEl = document.getElementById('upload-status');
+        statusEl.innerHTML = '';
+
+        for (const file of files) {
+            const lineEl = document.createElement('p');
+            lineEl.style.cssText = 'margin:.2rem 0;color:#374151;';
+            lineEl.textContent = `Envoi de « ${file.name} »…`;
+            statusEl.appendChild(lineEl);
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const resp = await fetch(`/api/v1/projects/${pid}/documents`, {
+                    method: 'POST',
+                    body: formData
+                });
+                const text = await resp.text();
+                let data = {};
+                try { if (text) data = JSON.parse(text); } catch {}
+                if (resp.ok) {
+                    lineEl.innerHTML = `<span style="color:#166534;">&#10003; &laquo;${esc(data.fileName || file.name)}&raquo; importé.</span>`;
+                } else {
+                    lineEl.innerHTML = `<span style="color:#991b1b;">&#10007; &laquo;${esc(file.name)}&raquo; — Erreur ${resp.status} : ${esc(data.error || 'réponse inattendue')}</span>`;
+                }
+            } catch (err) {
+                lineEl.innerHTML = `<span style="color:#991b1b;">&#10007; &laquo;${esc(file.name)}&raquo; — Erreur réseau : ${esc(err.message)}</span>`;
+            }
+        }
+
+        loadRecentDocs(pid);
+        fileInput.value = '';
+
+        const link = document.createElement('p');
+        link.innerHTML = `<a href="/ui/projects/${pid}?tab=documents" style="color:#1a56db;font-weight:600;text-decoration:none;">Traiter maintenant →</a>`;
+        statusEl.appendChild(link);
+    }
+
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g,
+            c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+</script>
 </body>
 </html>

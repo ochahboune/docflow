@@ -73,7 +73,8 @@ public class MappingExtractor {
                         warnings.add("field '" + mf.name() + "': anchor on last line, no next line");
                         return new FieldValue(mf.name(), null, null, 0);
                     }
-                    rawText = stripLeadingSeparator(lines.get(i + 1).trim());
+                    rawText = stopAtGapOrUrl(
+                        stripLeadingSeparator(lines.get(i + 1).trim()));
                     fullText = lines.get(i + 1);
                     valueLine = lineNo + 1;
                 }
@@ -82,7 +83,7 @@ public class MappingExtractor {
                     StringBuilder sb = new StringBuilder();
                     int j = i + 1;
                     while (j < lines.size() && !lines.get(j).isBlank()) {
-                        sb.append(lines.get(j)).append("\n");
+                        sb.append(stopAtGapOrUrl(lines.get(j))).append("\n");
                         j++;
                     }
                     rawText = sb.toString().trim();
@@ -143,6 +144,16 @@ public class MappingExtractor {
 
     private static final Pattern LEADING_SEPARATOR =
         Pattern.compile("^[:\\=|.]+\\s*");
+
+    // Gap (≥2 spaces) or URL signals that the meaningful value has ended
+    private static final Pattern GAP_OR_URL = Pattern.compile(
+        " {2,}|\\s+(?:https?://|www\\.)[^\\s]*");
+
+    private static String stopAtGapOrUrl(String s) {
+        if (s == null || s.isEmpty()) return s;
+        java.util.regex.Matcher m = GAP_OR_URL.matcher(s);
+        return m.find() ? s.substring(0, m.start()).trim() : s;
+    }
 
     private static String stripLeadingSeparator(String s) {
         if (s == null || s.isEmpty()) return s;

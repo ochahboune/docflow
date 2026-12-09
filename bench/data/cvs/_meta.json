@@ -1,0 +1,330 @@
+[
+  {
+    "file": "layout01_en_chronological_cv01",
+    "layout": "en_chronological",
+    "layout_idx": 0,
+    "scan": false,
+    "defects": [],
+    "candidate": "Karim Benali"
+  },
+  {
+    "file": "layout01_en_chronological_cv02",
+    "layout": "en_chronological",
+    "layout_idx": 0,
+    "scan": false,
+    "defects": [],
+    "candidate": "Fatima Zahra Alami"
+  },
+  {
+    "file": "layout01_en_chronological_cv03",
+    "layout": "en_chronological",
+    "layout_idx": 0,
+    "scan": false,
+    "defects": [],
+    "candidate": "Youssef Cherkaoui"
+  },
+  {
+    "file": "layout01_en_chronological_cv04",
+    "layout": "en_chronological",
+    "layout_idx": 0,
+    "scan": true,
+    "defects": [],
+    "candidate": "Nadia Mansouri"
+  },
+  {
+    "file": "layout01_en_chronological_cv05",
+    "layout": "en_chronological",
+    "layout_idx": 0,
+    "scan": true,
+    "defects": [],
+    "candidate": "Omar El Fassi"
+  },
+  {
+    "file": "layout02_fr_chronological_cv01_contact_detail_leak",
+    "layout": "fr_chronological",
+    "layout_idx": 1,
+    "scan": false,
+    "defects": [
+      "contact_detail_leak"
+    ],
+    "candidate": "Karim Benali"
+  },
+  {
+    "file": "layout02_fr_chronological_cv02",
+    "layout": "fr_chronological",
+    "layout_idx": 1,
+    "scan": false,
+    "defects": [],
+    "candidate": "Fatima Zahra Alami"
+  },
+  {
+    "file": "layout02_fr_chronological_cv03",
+    "layout": "fr_chronological",
+    "layout_idx": 1,
+    "scan": false,
+    "defects": [],
+    "candidate": "Youssef Cherkaoui"
+  },
+  {
+    "file": "layout02_fr_chronological_cv04",
+    "layout": "fr_chronological",
+    "layout_idx": 1,
+    "scan": true,
+    "defects": [],
+    "candidate": "Nadia Mansouri"
+  },
+  {
+    "file": "layout02_fr_chronological_cv05",
+    "layout": "fr_chronological",
+    "layout_idx": 1,
+    "scan": true,
+    "defects": [],
+    "candidate": "Omar El Fassi"
+  },
+  {
+    "file": "layout03_en_functional_cv01",
+    "layout": "en_functional",
+    "layout_idx": 2,
+    "scan": false,
+    "defects": [],
+    "candidate": "Karim Benali"
+  },
+  {
+    "file": "layout03_en_functional_cv02",
+    "layout": "en_functional",
+    "layout_idx": 2,
+    "scan": false,
+    "defects": [],
+    "candidate": "Fatima Zahra Alami"
+  },
+  {
+    "file": "layout03_en_functional_cv03",
+    "layout": "en_functional",
+    "layout_idx": 2,
+    "scan": false,
+    "defects": [],
+    "candidate": "Youssef Cherkaoui"
+  },
+  {
+    "file": "layout03_en_functional_cv04",
+    "layout": "en_functional",
+    "layout_idx": 2,
+    "scan": true,
+    "defects": [],
+    "candidate": "Nadia Mansouri"
+  },
+  {
+    "file": "layout03_en_functional_cv05",
+    "layout": "en_functional",
+    "layout_idx": 2,
+    "scan": true,
+    "defects": [],
+    "candidate": "Omar El Fassi"
+  },
+  {
+    "file": "layout04_fr_functional_cv01_end_before_start",
+    "layout": "fr_functional",
+    "layout_idx": 3,
+    "scan": false,
+    "defects": [
+      "end_before_start"
+    ],
+    "candidate": "Karim Benali"
+  },
+  {
+    "file": "layout04_fr_functional_cv02",
+    "layout": "fr_functional",
+    "layout_idx": 3,
+    "scan": false,
+    "defects": [],
+    "candidate": "Fatima Zahra Alami"
+  },
+  {
+    "file": "layout04_fr_functional_cv03",
+    "layout": "fr_functional",
+    "layout_idx": 3,
+    "scan": false,
+    "defects": [],
+    "candidate": "Youssef Cherkaoui"
+  },
+  {
+    "file": "layout04_fr_functional_cv04",
+    "layout": "fr_functional",
+    "layout_idx": 3,
+    "scan": true,
+    "defects": [],
+    "candidate": "Nadia Mansouri"
+  },
+  {
+    "file": "layout04_fr_functional_cv05",
+    "layout": "fr_functional",
+    "layout_idx": 3,
+    "scan": true,
+    "defects": [],
+    "candidate": "Omar El Fassi"
+  },
+  {
+    "file": "layout05_en_academic_cv01",
+    "layout": "en_academic",
+    "layout_idx": 4,
+    "scan": false,
+    "defects": [],
+    "candidate": "Karim Benali"
+  },
+  {
+    "file": "layout05_en_academic_cv02",
+    "layout": "en_academic",
+    "layout_idx": 4,
+    "scan": false,
+    "defects": [],
+    "candidate": "Fatima Zahra Alami"
+  },
+  {
+    "file": "layout05_en_academic_cv03",
+    "layout": "en_academic",
+    "layout_idx": 4,
+    "scan": false,
+    "defects": [],
+    "candidate": "Youssef Cherkaoui"
+  },
+  {
+    "file": "layout05_en_academic_cv04",
+    "layout": "en_academic",
+    "layout_idx": 4,
+    "scan": true,
+    "defects": [],
+    "candidate": "Nadia Mansouri"
+  },
+  {
+    "file": "layout05_en_academic_cv05",
+    "layout": "en_academic",
+    "layout_idx": 4,
+    "scan": true,
+    "defects": [],
+    "candidate": "Omar El Fassi"
+  },
+  {
+    "file": "layout06_en_executive_cv01_company_not_in_source",
+    "layout": "en_executive",
+    "layout_idx": 5,
+    "scan": false,
+    "defects": [
+      "company_not_in_source"
+    ],
+    "candidate": "Karim Benali"
+  },
+  {
+    "file": "layout06_en_executive_cv02",
+    "layout": "en_executive",
+    "layout_idx": 5,
+    "scan": false,
+    "defects": [],
+    "candidate": "Fatima Zahra Alami"
+  },
+  {
+    "file": "layout06_en_executive_cv03",
+    "layout": "en_executive",
+    "layout_idx": 5,
+    "scan": false,
+    "defects": [],
+    "candidate": "Youssef Cherkaoui"
+  },
+  {
+    "file": "layout06_en_executive_cv04",
+    "layout": "en_executive",
+    "layout_idx": 5,
+    "scan": true,
+    "defects": [],
+    "candidate": "Nadia Mansouri"
+  },
+  {
+    "file": "layout06_en_executive_cv05",
+    "layout": "en_executive",
+    "layout_idx": 5,
+    "scan": true,
+    "defects": [],
+    "candidate": "Omar El Fassi"
+  },
+  {
+    "file": "layout07_fr_compact_cv01",
+    "layout": "fr_compact",
+    "layout_idx": 6,
+    "scan": false,
+    "defects": [],
+    "candidate": "Karim Benali"
+  },
+  {
+    "file": "layout07_fr_compact_cv02",
+    "layout": "fr_compact",
+    "layout_idx": 6,
+    "scan": false,
+    "defects": [],
+    "candidate": "Fatima Zahra Alami"
+  },
+  {
+    "file": "layout07_fr_compact_cv03",
+    "layout": "fr_compact",
+    "layout_idx": 6,
+    "scan": false,
+    "defects": [],
+    "candidate": "Youssef Cherkaoui"
+  },
+  {
+    "file": "layout07_fr_compact_cv04",
+    "layout": "fr_compact",
+    "layout_idx": 6,
+    "scan": true,
+    "defects": [],
+    "candidate": "Nadia Mansouri"
+  },
+  {
+    "file": "layout07_fr_compact_cv05",
+    "layout": "fr_compact",
+    "layout_idx": 6,
+    "scan": true,
+    "defects": [],
+    "candidate": "Omar El Fassi"
+  },
+  {
+    "file": "layout08_en_tabular_cv01_contact_detail_leak",
+    "layout": "en_tabular",
+    "layout_idx": 7,
+    "scan": false,
+    "defects": [
+      "contact_detail_leak"
+    ],
+    "candidate": "Karim Benali"
+  },
+  {
+    "file": "layout08_en_tabular_cv02",
+    "layout": "en_tabular",
+    "layout_idx": 7,
+    "scan": false,
+    "defects": [],
+    "candidate": "Fatima Zahra Alami"
+  },
+  {
+    "file": "layout08_en_tabular_cv03",
+    "layout": "en_tabular",
+    "layout_idx": 7,
+    "scan": false,
+    "defects": [],
+    "candidate": "Youssef Cherkaoui"
+  },
+  {
+    "file": "layout08_en_tabular_cv04",
+    "layout": "en_tabular",
+    "layout_idx": 7,
+    "scan": true,
+    "defects": [],
+    "candidate": "Nadia Mansouri"
+  },
+  {
+    "file": "layout08_en_tabular_cv05",
+    "layout": "en_tabular",
+    "layout_idx": 7,
+    "scan": true,
+    "defects": [],
+    "candidate": "Omar El Fassi"
+  }
+]

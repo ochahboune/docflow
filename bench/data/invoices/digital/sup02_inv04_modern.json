@@ -1,0 +1,25 @@
+{
+  "vendor": "ATLAS INDUSTRIES SA",
+  "vendor_ice": "987654321000002",
+  "invoice_number": "FACT/2024/0004",
+  "date": "03/05/2024",
+  "bill_to": "MEDINA TRADING SARL",
+  "client_ice": "333444555000044",
+  "subtotal": 7469.71,
+  "tax": 726.9,
+  "total": 8196.61,
+  "lines": [
+    {
+      "description": "Matériel électrique",
+      "qty": 7,
+      "unit_price": 224.2,
+      "amount": 1569.4
+    },
+    {
+      "description": "Produits pharmaceutiques",
+      "qty": 13,
+      "unit_price": 453.87,
+      "amount": 5900.31
+    }
+  ]
+}

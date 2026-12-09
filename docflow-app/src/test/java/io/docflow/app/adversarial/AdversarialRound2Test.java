@@ -3,7 +3,7 @@ package io.docflow.app.adversarial;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.docflow.app.storage.entity.*;
 import io.docflow.app.storage.repository.*;
-import io.docflow.core.ai.OllamaExtractor;
+import io.docflow.core.legacy.ai.OllamaExtractor;
 import io.docflow.core.check.EvidenceCheck;
 import io.docflow.core.document.DocumentText;
 import io.docflow.core.model.*;
@@ -242,36 +242,13 @@ class AdversarialRound2Test {
                 .andExpect(status().isCreated()).andReturn();
         long mappingId = id(mr);
 
+        // D-2 fix: submit is now blocked (422) when definition has 0 fields.
+        // The AR4 vulnerability (zero-field mapping silently accepts every document)
+        // is closed at the submit stage — a stronger guard than the original
+        // "processing produces REVIEW" approach. A 0-field mapping can never reach
+        // VALIDATED state via the API.
         mockMvc.perform(post("/api/v1/mappings/{id}/submit", mappingId))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.state").value("READY_FOR_VALIDATION"));
-
-        mockMvc.perform(post("/api/v1/mappings/{id}/validate", mappingId))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.state").value("VALIDATED"));
-
-        // Upload any document
-        MockMultipartFile file = new MockMultipartFile(
-                "file", "ar4.txt", "text/plain",
-                "This document has no structured fields at all.\n".getBytes());
-        MvcResult docResult = mockMvc.perform(
-                multipart("/api/v1/projects/{id}/documents", projectId).file(file))
-                .andExpect(status().isCreated()).andReturn();
-        long docId = id(docResult);
-
-        MvcResult processResult = mockMvc.perform(
-                post("/api/v1/documents/{id}/process", docId)
-                        .param("transformationId", String.valueOf(transformationId)))
-                .andExpect(status().isOk()).andReturn();
-
-        Map<String, Object> record = json(processResult);
-
-        // FAILS: status is ACCEPTED even though zero domain checks ran.
-        // A transformation with only EvidenceCheck on an empty extraction should
-        // produce REVIEW, not silently ACCEPT every document.
-        assertThat(record.get("status"))
-                .as("zero-field empty-checks mapping must not produce ACCEPTED")
-                .isEqualTo("REVIEW");
+                .andExpect(status().isUnprocessableEntity());
     }
 
     // -------------------------------------------------------------------------

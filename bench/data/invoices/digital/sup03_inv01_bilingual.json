@@ -1,0 +1,25 @@
+{
+  "vendor": "MAGHREB TECH SARL",
+  "vendor_ice": "112233445000003",
+  "invoice_number": "INV-2024-001",
+  "date": "09/03/2024",
+  "bill_to": "MEDINA TRADING SARL",
+  "client_ice": "333444555000044",
+  "subtotal": 12136.57,
+  "tax": 2085.37,
+  "total": 14221.94,
+  "lines": [
+    {
+      "description": "Pièces détachées auto",
+      "qty": 18,
+      "unit_price": 357.64,
+      "amount": 6437.52
+    },
+    {
+      "description": "Transport et logistique",
+      "qty": 19,
+      "unit_price": 299.95,
+      "amount": 5699.05
+    }
+  ]
+}

@@ -24,21 +24,27 @@ public class SecurityConfig {
         http
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/v1/health", "/api/v1/version").permitAll()
-                .requestMatchers("/api/docs/**", "/api/swagger-ui/**",
-                                 "/v3/api-docs/**").permitAll()
+                .requestMatchers("/api/openapi.json", "/api/openapi.json/**",
+                                 "/api/docs/**", "/api/swagger-ui/**").permitAll()
                 .requestMatchers("/api/actuator/health").permitAll()
                 .requestMatchers("/ui/login", "/ui/assets/**").permitAll()
+                .requestMatchers("/atelier/**").authenticated()
+                .requestMatchers("/client/**").authenticated()
                 .anyRequest().authenticated()
             )
             .formLogin(form -> form
                 .loginPage("/ui/login")
-                .defaultSuccessUrl("/ui/projects", true)
+                .defaultSuccessUrl("/atelier", true)
                 .permitAll()
             )
             .logout(logout -> logout
                 .logoutUrl("/ui/logout")
                 .logoutSuccessUrl("/ui/login?logout")
                 .permitAll()
+            )
+            .rememberMe(rm -> rm
+                .key("docflow-remember-me-key-change-in-prod")
+                .tokenValiditySeconds(30 * 24 * 3600)  // 30 days
             )
             .csrf(csrf -> csrf
                 .ignoringRequestMatchers("/api/v1/**")  // API uses token auth

@@ -1,5 +1,6 @@
 package io.docflow.app.api;
 
+import io.docflow.app.legacy.api.MappingController;
 import io.docflow.core.mapping.MappingDefinition;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

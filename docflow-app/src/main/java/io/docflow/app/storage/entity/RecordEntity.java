@@ -1,11 +1,17 @@
 package io.docflow.app.storage.entity;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 
 @Entity
 @Table(name = "record")
 public class RecordEntity {
+
+    private static final ObjectMapper INVARIANT_MAPPER = new ObjectMapper();
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -51,6 +57,40 @@ public class RecordEntity {
     private LocalDateTime updatedAt;
 
     public RecordEntity() {}
+
+    @PrePersist
+    @PreUpdate
+    private void assertStatusInvariant() {
+        if ("ACCEPTED".equals(status)) {
+            if (checksJson == null || checksJson.isBlank() || "[]".equals(checksJson.strip())) {
+                throw new IllegalStateException(
+                    "ACCEPTED record requires non-empty checksJson with at least one check result");
+            }
+            // All check entries must have passed=true
+            try {
+                List<Map<String, Object>> checks =
+                    INVARIANT_MAPPER.readValue(checksJson, new TypeReference<>() {});
+                for (Map<String, Object> c : checks) {
+                    if (!Boolean.TRUE.equals(c.get("passed"))) {
+                        throw new IllegalStateException(
+                            "ACCEPTED record has check '" + c.get("id") + "' with passed="
+                            + c.get("passed") + " — status must be REVIEW not ACCEPTED");
+                    }
+                }
+            } catch (IllegalStateException e) {
+                throw e;
+            } catch (Exception e) {
+                throw new IllegalStateException(
+                    "ACCEPTED: cannot parse checksJson to verify invariant", e);
+            }
+        }
+        if ("APPROVED_OVERRIDE".equals(status)) {
+            if (overrideReason == null || overrideReason.isBlank()) {
+                throw new IllegalStateException(
+                    "APPROVED_OVERRIDE record requires a non-empty overrideReason");
+            }
+        }
+    }
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }

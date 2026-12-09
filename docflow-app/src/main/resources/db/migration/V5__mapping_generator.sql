@@ -1,0 +1,2 @@
+ALTER TABLE mapping ADD COLUMN IF NOT EXISTS generator VARCHAR(30);
+ALTER TABLE mapping ADD COLUMN IF NOT EXISTS extraction_debug_json TEXT;

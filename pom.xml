@@ -13,6 +13,7 @@
   <description>Document transformation server</description>
 
   <modules>
+    <module>docflow-api</module>
     <module>docflow-core</module>
     <module>docflow-app</module>
     <module>docflow-cli</module>
@@ -53,6 +54,11 @@
       </dependency>
 
       <!-- Internal modules -->
+      <dependency>
+        <groupId>io.docflow</groupId>
+        <artifactId>docflow-api</artifactId>
+        <version>1.0.0</version>
+      </dependency>
       <dependency>
         <groupId>io.docflow</groupId>
         <artifactId>docflow-core</artifactId>

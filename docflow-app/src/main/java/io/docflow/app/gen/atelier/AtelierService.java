@@ -844,6 +844,9 @@ public class AtelierService {
 
     // ---- export ------------------------------------------------------------
 
+    private static final org.slf4j.Logger log =
+        org.slf4j.LoggerFactory.getLogger(AtelierService.class);
+
     public byte[] exportPackage() throws Exception {
         List<TestReport> reports = runAllTests();
         boolean allPassed = reports.stream().allMatch(TestReport::allPassed);
@@ -854,32 +857,69 @@ public class AtelierService {
             throw new AtelierException("Export impossible : " + failing + " ne correspondent pas.");
         }
 
-        // Build contents. SEQUENCE and SEQUENCE-dependent values are stripped from
-        // expected.json: they're assigned at runtime, so no stable expected value exists.
-        // Shipping them would make DfpkgReader.verifyExamples fail (seq is null on replay).
+        // Build contents. The exported expected values must match what Tester
+        // validated — not whatever stale expected.json is sitting on disk from a
+        // previous session. Phase 1 blocker root cause: runTestFor() PREFERS
+        // template-aligned values over expected.json when template + filled B are
+        // present, so tests could pass 10/10 while expected.json still held
+        // mis-aligned numbers from an earlier run. The export then shipped those
+        // stale values, and DfpkgReader.verifyExamples at import time replayed
+        // the engine, got the right numbers, and complained they didn't match.
+        //
+        // Fix: re-derive expected values the same way Tester does — template
+        // alignment first, expected.json only as a fall-back. Then strip
+        // SEQUENCE / sequence-dependent fields (runtime-only).
         TransformLogic logic = TransformLogic.parse(getLogicYaml());
         Set<String> runtimeOnlyFields = runtimeOnlyFields(logic);
+        byte[] templateDocx = null;
+        Path tp = workspaceDir.resolve("template.docx");
+        if (Files.exists(tp)) templateDocx = Files.readAllBytes(tp);
+        byte[] filledB = loadDocBExpected();
+
         List<ExamplePair> examples = new ArrayList<>();
         for (String exName : listExamplesInternal()) {
             byte[] docABytes = loadDocAFor(exName);
             String docExt = docAExtFor(exName);
-            Map<String, Object> expected = new LinkedHashMap<>(loadExpectedFor(exName));
+            Map<String, Object> expected = resolveExpectedForExport(exName, templateDocx, filledB);
             expected.keySet().removeAll(runtimeOnlyFields);
             if (docABytes != null) examples.add(new ExamplePair(exName, docABytes, docExt, expected));
         }
 
-        byte[] templateDocx = null;
-        Path tp = workspaceDir.resolve("template.docx");
-        if (Files.exists(tp)) templateDocx = Files.readAllBytes(tp);
-
         DfpkgContents contents = new DfpkgContents(
             getLogicYaml(), getCustomerYaml(), templateDocx, examples);
+
+        // Dry-run verifyExamples BEFORE signing so any mismatch surfaces at
+        // export time with the actual field names — operators see the cause
+        // in the atelier logs instead of a vague "corrompu" at import time.
+        List<String> replayFailures = DfpkgReader.verifyExamples(contents);
+        if (!replayFailures.isEmpty()) {
+            String joined = String.join(" ; ", replayFailures);
+            log.error("Atelier export produced a package that fails its own verifyExamples replay: {}", joined);
+            throw new AtelierException("Export impossible : les exemples échouent au rejeu (" + joined + ").");
+        }
 
         String packageName = extractNameFromLogic(getLogicYaml());
         java.security.PrivateKey pk = signingService != null ? signingService.privateKey() : null;
         String pubBase64 = signingService != null ? signingService.publicKeyBase64() : null;
 
         return DfpkgWriter.write(contents, packageName, "1.0.0", pk, pubBase64);
+    }
+
+    /**
+     * Mirrors runTestFor's expected-value priority: template-aligned values
+     * win when a template.docx + doc-b-expected are both present; otherwise
+     * fall back to the on-disk expected.json. Called from exportPackage so
+     * what ships in the .dfpkg matches what Tester just validated.
+     */
+    private Map<String, Object> resolveExpectedForExport(String exName,
+            byte[] templateDocx, byte[] filledB) {
+        Map<String, Object> onDisk = new LinkedHashMap<>(loadExpectedFor(exName));
+        if (templateDocx == null || filledB == null) return onDisk;
+        try {
+            Map<String, Object> aligned = extractExpectedFromTemplate(templateDocx, filledB);
+            if (!aligned.isEmpty()) return new LinkedHashMap<>(aligned);
+        } catch (Exception ignored) {}
+        return onDisk;
     }
 
     // ---- private helpers ---------------------------------------------------

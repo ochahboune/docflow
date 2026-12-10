@@ -9,11 +9,17 @@ mvn -q verify -Pacceptance 2>&1 | tee /tmp/docflow-acceptance.log | tail -40
 
 echo ""
 echo "=== Assertion summary ==="
-grep -E "(Tests run|FAILED|ERROR|AcceptanceIT|GenBrowserIT)" /tmp/docflow-acceptance.log | head -20 || true
+grep -E "(Tests run|FAILED|ERROR|AcceptanceIT|GenBrowserIT|Phase1Live|StaleExpected)" /tmp/docflow-acceptance.log | head -30 || true
+
+echo ""
+echo "=== Live-server smoke (atelier upload → test → export → import → PDF) ==="
+cd ..
+# Rebuild + boot the server fresh, hit the 4 UI endpoints the user walks through,
+# then tear down. Any 400 "Paquet modifié ou corrompu" fails acceptance here.
+bash scripts/live-smoke.sh
 
 echo ""
 echo "=== Client JAR: legacy + atelier classes excluded ==="
-cd ..
 mvn -q clean package -Pclient -pl docflow-app -am -DskipTests 2>&1 | tail -5
 CLIENT_JAR="docflow-app/target/docflow-app-1.0.0-SNAPSHOT-exec.jar"
 if [ ! -f "$CLIENT_JAR" ]; then

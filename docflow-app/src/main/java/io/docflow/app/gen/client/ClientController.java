@@ -5,6 +5,8 @@ import io.docflow.app.gen.pkg.PackageStore;
 import io.docflow.core.gen.pkg.DfpkgContents;
 import io.docflow.core.gen.pkg.PackageVerificationException;
 import io.docflow.core.gen.model.TransformLogic;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +21,8 @@ import java.util.Map;
 @Controller
 @RequestMapping("/client")
 public class ClientController {
+
+    private static final Logger log = LoggerFactory.getLogger(ClientController.class);
 
     private final PackageStore packageStore;
     private final ClientRunService runService;
@@ -40,14 +44,21 @@ public class ClientController {
     @ResponseBody
     public ResponseEntity<Map<String, Object>> importPackage(
             @RequestParam("file") MultipartFile file) {
+        String origin = file.getOriginalFilename() != null ? file.getOriginalFilename() : "(unnamed)";
+        long size = file.getSize();
         try {
             String id = packageStore.importPackage(file.getBytes());
             List<ImportedPackageInfo> packages = packageStore.listPackages();
+            log.info("Import OK: file={} size={}B id={}", origin, size, id);
             return ResponseEntity.ok(Map.of("id", id, "packages", packages));
         } catch (PackageVerificationException e) {
+            // Signature / manifest / replay failure — the exact cause matters for operators.
+            log.warn("Import rejected (PackageVerificationException): file={} size={}B cause=\"{}\"",
+                origin, size, e.getMessage(), e);
             return ResponseEntity.badRequest().body(Map.of("error",
                 "Paquet modifié ou corrompu. Demandez un nouveau paquet."));
         } catch (Exception e) {
+            log.error("Import failed (unexpected): file={} size={}B", origin, size, e);
             return ResponseEntity.badRequest().body(Map.of("error",
                 "Paquet modifié ou corrompu. Demandez un nouveau paquet."));
         }

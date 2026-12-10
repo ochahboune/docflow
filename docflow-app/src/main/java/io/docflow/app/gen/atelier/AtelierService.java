@@ -36,6 +36,12 @@ public class AtelierService {
         try { Files.createDirectories(workspaceDir); } catch (IOException e) { throw new UncheckedIOException(e); }
     }
 
+    // For tests that need a signed export: inject workspace + signingService
+    public AtelierService(Path workspaceDir, SigningService signingService) {
+        this(workspaceDir);
+        this.signingService = signingService;
+    }
+
     // For Spring injection
     @Autowired
     public AtelierService(@Value("${docflow.data-dir:./docflow-data}") String dataDir,
@@ -87,11 +93,14 @@ public class AtelierService {
         Files.write(exDir.resolve("doc-a-name.txt"), filename.getBytes());
         Files.write(exDir.resolve("doc-a" + ext(filename)), bytes);
 
-        // Auto-compute expected values
+        // Auto-compute expected values. Skip SEQUENCE + SEQUENCE-dependent fields:
+        // their value is assigned at runtime and cannot be a stable expected value.
         TestReport report = runTestFor(exName);
-        // Store computed (non-null) values as expected
+        TransformLogic logic = TransformLogic.parse(getLogicYaml());
+        Set<String> runtimeOnly = runtimeOnlyFields(logic);
         Map<String, Object> expected = new LinkedHashMap<>();
         for (FieldResult fr : report.fields()) {
+            if (runtimeOnly.contains(fr.fieldName())) continue;
             if (fr.computedValue() != null) {
                 Object v = fr.computedValue();
                 expected.put(fr.fieldName(), v instanceof BigDecimal bd ? bd.toPlainString() : v.toString());
@@ -99,6 +108,37 @@ public class AtelierService {
         }
         jsonMapper.writeValue(exDir.resolve("expected.json").toFile(), expected);
         return report;
+    }
+
+    /**
+     * Fields whose expected value cannot be shipped in a package: SEQUENCE fields
+     * and anything whose formula depends on a SEQUENCE field (transitively).
+     */
+    static Set<String> runtimeOnlyFields(TransformLogic logic) {
+        Set<String> seqNames = new LinkedHashSet<>();
+        for (FieldDef f : logic.getFields()) {
+            if (f.getSource() == FieldSource.SEQUENCE) seqNames.add(f.getName());
+        }
+        if (seqNames.isEmpty()) return Set.of();
+        Set<String> runtime = new LinkedHashSet<>(seqNames);
+        // Transitively: a formula that references any runtime-only field is also runtime-only.
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            for (FieldDef f : logic.getFields()) {
+                if (f.isCollection()) continue;
+                if (runtime.contains(f.getName())) continue;
+                if (f.getSource() != FieldSource.FORMULA || f.getFormula() == null) continue;
+                try {
+                    FormulaNode node = FormulaParser.parse(f.getFormula());
+                    Set<String> refs = collectFieldRefs(node);
+                    for (String r : refs) {
+                        if (runtime.contains(r)) { runtime.add(f.getName()); changed = true; break; }
+                    }
+                } catch (Exception ignored) {}
+            }
+        }
+        return runtime;
     }
 
     public List<String> listExamples() { return listExamplesInternal(); }
@@ -546,12 +586,17 @@ public class AtelierService {
             throw new AtelierException("Export impossible : " + failing + " ne correspondent pas.");
         }
 
-        // Build contents
+        // Build contents. SEQUENCE and SEQUENCE-dependent values are stripped from
+        // expected.json: they're assigned at runtime, so no stable expected value exists.
+        // Shipping them would make DfpkgReader.verifyExamples fail (seq is null on replay).
+        TransformLogic logic = TransformLogic.parse(getLogicYaml());
+        Set<String> runtimeOnlyFields = runtimeOnlyFields(logic);
         List<ExamplePair> examples = new ArrayList<>();
         for (String exName : listExamplesInternal()) {
             byte[] docABytes = loadDocAFor(exName);
             String docExt = docAExtFor(exName);
-            Map<String, Object> expected = loadExpectedFor(exName);
+            Map<String, Object> expected = new LinkedHashMap<>(loadExpectedFor(exName));
+            expected.keySet().removeAll(runtimeOnlyFields);
             if (docABytes != null) examples.add(new ExamplePair(exName, docABytes, docExt, expected));
         }
 

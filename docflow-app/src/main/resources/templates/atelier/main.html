@@ -146,16 +146,41 @@
   </div>
 </div>
 
-<!-- Modal for B-side field naming -->
+<!-- Modal for B-side field definition (Phase 2e selection + Phase 2f source choice) -->
 <div class="modal-overlay" id="field-name-modal">
-  <div class="modal-box">
-    <h3>Nommer ce champ</h3>
-    <p id="modal-value-preview" style="font-family:monospace;background:#f8fafc;padding:.5rem;border-radius:4px;font-size:.85rem"></p>
-    <label style="font-size:.85rem;display:block;margin-bottom:.5rem">Nom du champ :</label>
-    <input type="text" id="field-name-input" placeholder="ex: montant_ttc" autocomplete="off">
-    <div class="modal-actions">
-      <button class="btn-secondary" onclick="closeModal()">Annuler</button>
-      <button class="btn-primary" onclick="confirmFieldName()">Confirmer</button>
+  <div class="modal-box" style="min-width:420px">
+    <!-- Step 1: Select + name the value -->
+    <div id="modal-step-select">
+      <h3>Sélection</h3>
+      <div style="font-family:monospace;background:#f8fafc;padding:.5rem;border-radius:4px;font-size:.85rem;margin-bottom:.5rem">
+        <span id="modal-value-preview"></span>
+        <button type="button" class="btn-secondary" style="margin-left:.5rem;padding:.1rem .5rem" onclick="adjustSelection('shrink')">&minus;</button>
+        <button type="button" class="btn-secondary" style="padding:.1rem .5rem" onclick="adjustSelection('extend')">+</button>
+      </div>
+      <label style="font-size:.85rem;display:block;margin-bottom:.5rem">Nom du champ :</label>
+      <input type="text" id="field-name-input" placeholder="ex: montant_ttc" autocomplete="off">
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeModal()">Annuler</button>
+        <button class="btn-primary" onclick="goToSourceStep()">Suivant &rarr;</button>
+      </div>
+    </div>
+    <!-- Step 2: Source choice (D'où vient cette valeur ?) -->
+    <div id="modal-step-source" style="display:none">
+      <h3>D'où vient cette valeur&nbsp;?</h3>
+      <p style="font-family:monospace;background:#f8fafc;padding:.5rem;border-radius:4px;font-size:.85rem">
+        <strong id="src-field-name"></strong> = <span id="src-value"></span>
+      </p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.75rem">
+        <button class="btn-primary" style="background:#1d4ed8" onclick="chooseSource('from_a')">Document A</button>
+        <button class="btn-primary" style="background:#6b21a8" onclick="chooseSource('formula')">Formule</button>
+        <button class="btn-primary" style="background:#15803d" onclick="chooseSource('input')">Saisie</button>
+        <button class="btn-primary" style="background:#b45309" onclick="chooseSource('sequence')">Numéro auto</button>
+      </div>
+      <div id="source-detail" style="margin-top:.75rem;min-height:40px;font-size:.85rem"></div>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="backToSelectStep()">&larr; Retour</button>
+        <button class="btn-primary" id="source-confirm-btn" disabled onclick="submitDefineField()">Créer le champ</button>
+      </div>
     </div>
   </div>
 </div>
@@ -163,6 +188,13 @@
 <input type="hidden" id="modal-clicked-text">
 <input type="hidden" id="modal-line-text">
 <input type="hidden" id="modal-side">
+<input type="hidden" id="modal-sel-start">
+<input type="hidden" id="modal-sel-end">
+<input type="hidden" id="modal-value-kind">
+<input type="hidden" id="modal-source">
+<input type="hidden" id="modal-formula">
+<input type="hidden" id="modal-default-value">
+<input type="hidden" id="modal-seq-format">
 
 <script th:inline="javascript">
   function getToken() {
@@ -180,13 +212,22 @@
     const text = el.dataset.text || el.textContent.trim();
     const lineText = el.dataset.linetext || '';
     if (side === 'b') {
-      document.getElementById('modal-clicked-text').value = text;
-      document.getElementById('modal-line-text').value = lineText;
-      document.getElementById('modal-side').value = 'b';
-      document.getElementById('modal-value-preview').textContent = '"' + text + '"';
-      document.getElementById('field-name-input').value = '';
-      document.getElementById('field-name-modal').classList.add('open');
-      setTimeout(() => document.getElementById('field-name-input').focus(), 50);
+      // Phase 2e: ask the server to expand the click to a whole value.
+      const offset = lineText.indexOf(text);
+      fetch('/atelier/expand-value', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', [getTokenHeader()]: getToken()},
+        body: JSON.stringify({lineText, offset: offset < 0 ? 0 : offset})
+      }).then(r => r.json()).then(sel => {
+        document.getElementById('modal-line-text').value = lineText;
+        document.getElementById('modal-side').value = 'b';
+        applySelection(sel);
+        document.getElementById('modal-step-source').style.display = 'none';
+        document.getElementById('modal-step-select').style.display = '';
+        document.getElementById('field-name-input').value = '';
+        document.getElementById('field-name-modal').classList.add('open');
+        setTimeout(() => document.getElementById('field-name-input').focus(), 50);
+      });
     } else {
       const fieldName = window.prompt('Nom du champ dans le document A :');
       if (!fieldName) return;
@@ -201,21 +242,129 @@
     }
   }
 
+  function applySelection(sel) {
+    document.getElementById('modal-clicked-text').value = sel.value;
+    document.getElementById('modal-sel-start').value = sel.start;
+    document.getElementById('modal-sel-end').value = sel.end;
+    document.getElementById('modal-value-kind').value = sel.kind;
+    document.getElementById('modal-value-preview').textContent = '"' + sel.value + '"  [' + sel.kind + ']';
+  }
+
+  function adjustSelection(action) {
+    const lineText = document.getElementById('modal-line-text').value;
+    const start = parseInt(document.getElementById('modal-sel-start').value, 10);
+    const end   = parseInt(document.getElementById('modal-sel-end').value, 10);
+    fetch('/atelier/expand-value/adjust', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', [getTokenHeader()]: getToken()},
+      body: JSON.stringify({lineText, start, end, action})
+    }).then(r => r.json()).then(applySelection);
+  }
+
   function closeModal() { document.getElementById('field-name-modal').classList.remove('open'); }
 
-  function confirmFieldName() {
+  function goToSourceStep() {
     const fieldName = document.getElementById('field-name-input').value.trim();
-    if (!fieldName) return;
-    const clickedText = document.getElementById('modal-clicked-text').value;
-    closeModal();
-    fetch('/atelier/click-b', {
+    if (!fieldName) { showNotification('Nom du champ requis.'); return; }
+    document.getElementById('src-field-name').textContent = fieldName;
+    document.getElementById('src-value').textContent = document.getElementById('modal-clicked-text').value;
+    document.getElementById('source-detail').innerHTML = '';
+    document.getElementById('modal-source').value = '';
+    document.getElementById('source-confirm-btn').disabled = true;
+    document.getElementById('modal-step-select').style.display = 'none';
+    document.getElementById('modal-step-source').style.display = '';
+  }
+  function backToSelectStep() {
+    document.getElementById('modal-step-source').style.display = 'none';
+    document.getElementById('modal-step-select').style.display = '';
+  }
+
+  function chooseSource(source) {
+    document.getElementById('modal-source').value = source;
+    const clickedValue = document.getElementById('modal-clicked-text').value;
+    const detail = document.getElementById('source-detail');
+    const confirmBtn = document.getElementById('source-confirm-btn');
+    if (source === 'from_a') {
+      fetch('/atelier/match-in-a?value=' + encodeURIComponent(clickedValue))
+        .then(r => r.json()).then(resp => {
+          const matches = resp.matches || [];
+          if (matches.length === 0) {
+            detail.innerHTML = '<span style="color:#dc2626">Valeur introuvable dans A — cliquez-la dans A d\'abord.</span>';
+            confirmBtn.disabled = true;
+          } else {
+            detail.innerHTML = '<strong>Match :</strong> <code>' +
+              matches[0].lineText.replace(/</g,'&lt;') + '</code>';
+            confirmBtn.disabled = false;
+          }
+        });
+    } else if (source === 'formula') {
+      detail.innerHTML =
+        '<label style="display:block">Formule :</label>' +
+        '<input type="text" id="formula-input" style="width:100%;padding:.3rem" ' +
+          'placeholder="ex: jours * taux" oninput="liveCheckFormula()">' +
+        '<div id="formula-result" style="font-size:.8rem;color:#64748b;margin-top:.3rem">&nbsp;</div>';
+      confirmBtn.disabled = true;
+      setTimeout(() => document.getElementById('formula-input').focus(), 30);
+    } else if (source === 'input') {
+      document.getElementById('modal-default-value').value = clickedValue;
+      detail.innerHTML = 'Saisie — défaut : <code>' + clickedValue + '</code>';
+      confirmBtn.disabled = false;
+    } else if (source === 'sequence') {
+      // Detect format client-side the same way the server does (best-effort preview)
+      let fmt = clickedValue.replace(/(\d+)$/, (m) => '{seq:' + m.length + '}');
+      fmt = fmt.replace(/(19|20)\d{2}/, '{yyyy}');
+      document.getElementById('modal-seq-format').value = fmt;
+      detail.innerHTML = 'Numéro auto — format détecté : <code>' + fmt + '</code>';
+      confirmBtn.disabled = false;
+    }
+  }
+
+  function liveCheckFormula() {
+    const formula = document.getElementById('formula-input').value.trim();
+    const resultEl = document.getElementById('formula-result');
+    const confirmBtn = document.getElementById('source-confirm-btn');
+    const clickedValue = document.getElementById('modal-clicked-text').value;
+    if (!formula) { resultEl.textContent = ''; confirmBtn.disabled = true; return; }
+    fetch('/atelier/check-formula', {
       method: 'POST',
-      headers: {'Content-Type': 'application/x-www-form-urlencoded', [getTokenHeader()]: getToken()},
-      body: new URLSearchParams({fieldName, clickedText, expectedValue: clickedText})
+      headers: {'Content-Type': 'application/json', [getTokenHeader()]: getToken()},
+      body: JSON.stringify({formula, expectedValue: clickedValue})
+    }).then(r => r.json()).then(resp => {
+      document.getElementById('modal-formula').value = formula;
+      if (resp.error) {
+        resultEl.innerHTML = '<span style="color:#dc2626">✗ ' + resp.error + '</span>';
+        confirmBtn.disabled = true;
+      } else if (resp.matches) {
+        resultEl.innerHTML = '= <strong>' + resp.computed + '</strong> ✓ identique à B';
+        resultEl.style.color = '#16a34a';
+        confirmBtn.disabled = false;
+      } else {
+        resultEl.innerHTML = '= ' + resp.computed +
+          ' <span style="color:#dc2626">✗ attendu ' + resp.expected + '</span>';
+        resultEl.style.color = '#dc2626';
+        confirmBtn.disabled = true;
+      }
+    });
+  }
+
+  function submitDefineField() {
+    const payload = {
+      fieldName: document.getElementById('field-name-input').value.trim(),
+      source:    document.getElementById('modal-source').value,
+      clickedValue: document.getElementById('modal-clicked-text').value,
+      typeHint:  document.getElementById('modal-value-kind').value
+    };
+    if (payload.source === 'formula') payload.formula = document.getElementById('modal-formula').value;
+    if (payload.source === 'input')   payload.defaultValue = document.getElementById('modal-default-value').value;
+    if (payload.source === 'sequence') payload.format = document.getElementById('modal-seq-format').value;
+    closeModal();
+    fetch('/atelier/define-field', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', [getTokenHeader()]: getToken()},
+      body: JSON.stringify(payload)
     }).then(r => r.json()).then(data => {
       if (data.error) { showNotification('Erreur : ' + data.error); return; }
-      showNotification(data.message || ('Champ ' + data.field + ' inséré.'));
-      // Reload YAML editors so the user sees the new field entry
+      showNotification(data.message || ('Champ ' + data.field + ' défini.'));
       fetch('/atelier/logic-yaml').then(r => r.text()).then(t => {
         document.getElementById('logic-yaml-editor').value = t;
       });
@@ -367,7 +516,7 @@
     if (e.target === e.currentTarget) closeModal();
   });
   document.getElementById('field-name-input').addEventListener('keydown', e => {
-    if (e.key === 'Enter') confirmFieldName();
+    if (e.key === 'Enter') goToSourceStep();
     if (e.key === 'Escape') closeModal();
   });
 </script>

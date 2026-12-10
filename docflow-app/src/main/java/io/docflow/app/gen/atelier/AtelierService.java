@@ -270,6 +270,157 @@ public class AtelierService {
     }
 
     /**
+     * B-side click → full field definition with an EXPLICIT source choice.
+     * Replaces {@link #defineFieldFromBClick} for Phase 2f: the UI prompts the
+     * user ({@code [Document A] [Formule] [Saisie] [Numéro auto]}) and the server
+     * never infers.
+     *
+     * <p>For each source type:</p>
+     * <ul>
+     *   <li>{@code from_a}: extracts the reader label from the given A line
+     *       (or auto-searches ex-01 doc A for the clicked value), adds a
+     *       customer.yaml reader + a FROM_A field in logic.yaml.</li>
+     *   <li>{@code formula}: adds a FORMULA field with the given formula string.
+     *       The value in B drives the expected-value comparison.</li>
+     *   <li>{@code input}: adds an INPUT field with {@code defaultValue} = the
+     *       B value (or the caller-provided default).</li>
+     *   <li>{@code sequence}: adds a SEQUENCE field. If {@code format} is null,
+     *       detects it from the clicked value (e.g. {@code FAC-2026-0001} →
+     *       {@code FAC-{yyyy}-{seq:4}}).</li>
+     * </ul>
+     * In every case the template gets {@code {{fieldName}}} in place of the
+     * clicked text, and the expected value is recorded unless the source is
+     * SEQUENCE (runtime-only).
+     */
+    public ClickBResult defineField(DefineFieldRequest req) throws Exception {
+        String fieldName   = req.fieldName();
+        String clickedText = req.clickedValue();
+        String source      = req.source() == null ? "input" : req.source();
+
+        // Guard against empty names/values
+        if (fieldName == null || fieldName.isBlank())
+            throw new AtelierException("Nom du champ requis.");
+        if (clickedText == null || clickedText.isBlank())
+            throw new AtelierException("Valeur cliquée requise.");
+
+        String logicYaml    = getLogicYaml();
+        String customerYaml = getCustomerYaml();
+        if (logicYaml.isBlank())    logicYaml    = "version: \"1\"\nname: \"\"\nfields: []\nchecks: []\n";
+        if (customerYaml.isBlank()) customerYaml = "version: \"1\"\nreaders: []\ncollection_readers: []\n";
+
+        TransformLogic logic = TransformLogic.parse(logicYaml);
+        boolean exists = logic.getFields().stream().anyMatch(f -> fieldName.equals(f.getName()));
+
+        FieldType type = inferType(req, clickedText);
+        boolean fieldCreated = false;
+        boolean readerCreated = false;
+        String msg;
+
+        if (!exists) {
+            switch (source) {
+                case "from_a" -> {
+                    String docALine = req.docALineText();
+                    if (docALine == null || docALine.isBlank()) docALine = findLineInDocA(clickedText);
+                    if (docALine == null)
+                        throw new AtelierException("Valeur « " + clickedText + " » introuvable dans A.");
+                    String label = extractLabel(docALine, clickedText);
+                    String readerSnippet = buildReaderSnippet(fieldName, label, type);
+                    customerYaml = addReaderToCustomerYamlText(customerYaml, readerSnippet);
+                    writeCustomer(customerYaml);
+                    readerCreated = true;
+                    String fieldSnippet = buildFieldSnippet(fieldName, type, "from_a", null, null, null);
+                    logicYaml = addFieldToLogicYamlText(logicYaml, fieldSnippet);
+                    msg = "Champ « " + fieldName + " » créé depuis le document A (lecteur « " + label + " »).";
+                }
+                case "formula" -> {
+                    if (req.formula() == null || req.formula().isBlank())
+                        throw new AtelierException("Formule requise.");
+                    String fieldSnippet = buildFieldSnippet(fieldName, type, "formula", null, req.formula(), null);
+                    logicYaml = addFieldToLogicYamlText(logicYaml, fieldSnippet);
+                    msg = "Champ « " + fieldName + " » créé avec formule " + req.formula() + ".";
+                }
+                case "input" -> {
+                    String def = req.defaultValue() != null ? req.defaultValue() : clickedText;
+                    String fieldSnippet = buildFieldSnippet(fieldName, type, "input", def, null, null);
+                    logicYaml = addFieldToLogicYamlText(logicYaml, fieldSnippet);
+                    msg = "Champ « " + fieldName + " » créé en saisie (défaut = " + def + ").";
+                }
+                case "sequence" -> {
+                    String fmt = req.format() != null && !req.format().isBlank()
+                        ? req.format()
+                        : detectSequenceFormat(clickedText);
+                    String fieldSnippet = buildFieldSnippet(fieldName, FieldType.ID, "sequence", null, null, fmt);
+                    logicYaml = addFieldToLogicYamlText(logicYaml, fieldSnippet);
+                    msg = "Champ « " + fieldName + " » numéro auto (format " + fmt + ").";
+                }
+                default -> throw new AtelierException("Source inconnue : " + source);
+            }
+            writeLogic(logicYaml);
+            fieldCreated = true;
+        } else {
+            msg = "Champ « " + fieldName + " » déjà défini — modèle mis à jour.";
+        }
+
+        // Insert placeholder in the template + record the expected value
+        // (except SEQUENCE, whose value is runtime-only and gets stripped on export anyway).
+        insertPlaceholderInTemplate(fieldName, clickedText, clickedText);
+
+        return new ClickBResult(fieldName, source, type.name().toLowerCase(),
+            fieldCreated, readerCreated, msg);
+    }
+
+    private void writeLogic(String yaml) {
+        try { Files.writeString(workspaceDir.resolve("logic.yaml"), yaml); }
+        catch (IOException e) { throw new UncheckedIOException(e); }
+    }
+    private void writeCustomer(String yaml) {
+        try { Files.writeString(workspaceDir.resolve("customer.yaml"), yaml); }
+        catch (IOException e) { throw new UncheckedIOException(e); }
+    }
+
+    private FieldType inferType(DefineFieldRequest req, String clickedText) {
+        if ("sequence".equals(req.source())) return FieldType.ID;
+        if (req.typeHint() != null && !req.typeHint().isBlank()) {
+            // Map Phase 2e expander kinds to FieldType
+            FieldType mapped = switch (req.typeHint()) {
+                case "amount"  -> FieldType.AMOUNT;
+                case "percent" -> FieldType.PERCENT;
+                case "date"    -> FieldType.DATE;
+                case "id"      -> FieldType.ID;
+                case "number"  -> FieldType.NUMBER;
+                case "text"    -> FieldType.TEXT;
+                default -> guessType(clickedText);
+            };
+            // Dates from clicks round-trip verbatim through the template. Only an
+            // explicit FORMULA that calls next_month()/working_days() turns the string
+            // back into a LocalDate, so storing them as TEXT loses nothing and preserves
+            // the user's chosen format ("30/11/2026" stays as "30/11/2026").
+            if (mapped == FieldType.DATE && !"formula".equals(req.source())) return FieldType.TEXT;
+            return mapped;
+        }
+        return guessType(clickedText);
+    }
+
+    /** Detect a sequence format from a sample value.
+     *  {@code FAC-2026-0001 → FAC-{yyyy}-{seq:4}}, trailing digits become {seq:N},
+     *  a 4-digit year-looking number ({@code 19xx|20xx}) becomes {yyyy}. */
+    static String detectSequenceFormat(String value) {
+        if (value == null || value.isBlank()) return "{seq}";
+        String result = value;
+        Matcher trailing = Pattern.compile("(\\d+)$").matcher(result);
+        if (trailing.find()) {
+            String digits = trailing.group(1);
+            result = result.substring(0, trailing.start(1)) + "{seq:" + digits.length() + "}";
+        }
+        // Replace year-like 4-digit groups (only ONCE, left-most)
+        Matcher year = Pattern.compile("(19|20)\\d{2}").matcher(result);
+        if (year.find()) {
+            result = result.substring(0, year.start()) + "{yyyy}" + result.substring(year.end());
+        }
+        return result;
+    }
+
+    /**
      * B-side click → full field definition. Adds the field to logic.yaml
      * (inferring FROM_A when the value is present in doc-A, else INPUT),
      * adds a customer.yaml reader if FROM_A, inserts the {{field}} placeholder
@@ -336,6 +487,102 @@ public class AtelierService {
             fieldCreated, readerCreated, msg);
     }
 
+    /**
+     * All lines in ex-01's doc A that contain the given value. Each match
+     * includes the full line text (so the UI can show the label context) and
+     * the char range of the value within that line.
+     */
+    public List<Map<String, Object>> findMatchesInDocA(String value) {
+        if (value == null || value.isBlank()) return List.of();
+        String text = extractDocAText();
+        if (text == null) return List.of();
+        List<Map<String, Object>> out = new ArrayList<>();
+        int lineNo = 0;
+        for (String ln : text.split("\n", -1)) {
+            int idx = ln.indexOf(value);
+            if (idx >= 0) {
+                out.add(Map.of(
+                    "line",      lineNo,
+                    "lineText",  ln,
+                    "start",     idx,
+                    "end",       idx + value.length()
+                ));
+            }
+            lineNo++;
+        }
+        return out;
+    }
+
+    /**
+     * Live formula evaluation for the dialog: runs the given formula against
+     * the current ex-01 extracted values (plus any defaults), returning
+     * {@code {computed, matches, expected}}. "matches" uses the same numeric
+     * normalisation as the test harness.
+     */
+    public Map<String, Object> checkFormulaAgainstEx01(String formula, String expectedValue) throws Exception {
+        if (formula == null || formula.isBlank())
+            throw new AtelierException("Formule vide.");
+        String logicYaml = getLogicYaml();
+        if (logicYaml.isBlank()) logicYaml = "version: \"1\"\nname: \"\"\nfields: []\nchecks: []\n";
+        TransformLogic logic = TransformLogic.parse(logicYaml);
+        CustomerConfig customer = getCustomerYaml().isBlank()
+            ? new CustomerConfig()
+            : CustomerConfig.parse(getCustomerYaml());
+        byte[] docA = loadDocAFor("ex-01");
+        Map<String, Object> provided = new LinkedHashMap<>();
+        if (docA != null) {
+            ReadResult rr = extractDocAFor("ex-01", docA, customer);
+            provided.putAll(rr.scalars());
+        }
+        customer.getDefaults().forEach(provided::putIfAbsent);
+        // Inject SEQUENCE previews so a formula that depends on sequence can still be evaluated.
+        for (FieldDef f : logic.getFields()) {
+            if (f.getSource() == FieldSource.SEQUENCE)
+                provided.putIfAbsent(f.getName(), formatSeqPreview(
+                    f.getFormat() != null ? f.getFormat() : "{seq}", 1));
+        }
+        Object computed;
+        try {
+            FormulaNode node = FormulaParser.parse(formula);
+            computed = io.docflow.core.gen.formula.FormulaEvaluator.eval(node, provided, Map.of());
+        } catch (Exception e) {
+            return Map.of(
+                "error",    e.getMessage(),
+                "matches",  Boolean.FALSE,
+                "computed", "",
+                "expected", expectedValue == null ? "" : expectedValue
+            );
+        }
+        boolean matches = expectedValue == null || valuesMatch(computed, expectedValue);
+        return Map.of(
+            "computed", computed instanceof BigDecimal bd ? bd.toPlainString() : String.valueOf(computed),
+            "matches",  matches,
+            "expected", expectedValue == null ? "" : expectedValue
+        );
+    }
+
+    /** Extracts raw text from ex-01 doc A (DOCX or PDF), or null if missing. */
+    private String extractDocAText() {
+        byte[] docA = loadDocAFor("ex-01");
+        if (docA == null) return null;
+        String name = docANameFor("ex-01");
+        String extL = ext(name);
+        try {
+            if (".pdf".equals(extL)) {
+                try (var pd = org.apache.pdfbox.Loader.loadPDF(docA)) {
+                    var stripper = new org.apache.pdfbox.text.PDFTextStripper();
+                    stripper.setSortByPosition(true);
+                    return stripper.getText(pd);
+                }
+            }
+            try (XWPFDocument d = new XWPFDocument(new ByteArrayInputStream(docA))) {
+                StringBuilder sb = new StringBuilder();
+                for (var p : d.getParagraphs()) sb.append(p.getText()).append('\n');
+                return sb.toString();
+            }
+        } catch (Exception e) { return null; }
+    }
+
     /** Returns the full line of ex-01's doc A that contains the given text, or null. */
     private String findLineInDocA(String clickedText) {
         if (clickedText == null || clickedText.isBlank()) return null;
@@ -370,14 +617,21 @@ public class AtelierService {
     }
 
     static String buildFieldSnippet(String name, FieldType type, String source,
-                                    String defaultValue, String formula) {
+                                    String defaultValue, String formula, String format) {
         StringBuilder s = new StringBuilder();
         s.append("  - name: ").append(name).append('\n');
         s.append("    type: ").append(type.name().toLowerCase()).append('\n');
         s.append("    source: ").append(source).append('\n');
         if (defaultValue != null) s.append("    default: \"").append(escapeYaml(defaultValue)).append("\"\n");
-        if (formula != null)      s.append("    formula: \"").append(escapeYaml(formula)).append("\"\n");
+        if (formula != null)      s.append("    formula: '").append(formula.replace("'", "''")).append("'\n");
+        if (format != null)       s.append("    format: \"").append(escapeYaml(format)).append("\"\n");
         return s.toString();
+    }
+
+    /** Backward-compat for the Phase 2 defineFieldFromBClick path. */
+    static String buildFieldSnippet(String name, FieldType type, String source,
+                                    String defaultValue, String formula) {
+        return buildFieldSnippet(name, type, source, defaultValue, formula, null);
     }
 
     static String buildReaderSnippet(String fieldName, String label, FieldType type) {

@@ -146,11 +146,20 @@ public final class DfpkgReader {
     private static boolean valuesMatch(Object actual, Object expected) {
         if (actual == null && expected == null) return true;
         if (actual == null || expected == null) return false;
+        // Normalize fr-MA formatting so "57 000,00" parses as 57000.00 (matches atelier's rule).
+        String a = normalizeFrMA(actual.toString());
+        String e = normalizeFrMA(expected.toString());
         try {
-            BigDecimal bdA = new BigDecimal(actual.toString());
-            BigDecimal bdE = new BigDecimal(expected.toString());
+            BigDecimal bdA = new BigDecimal(a);
+            BigDecimal bdE = new BigDecimal(e);
             return bdA.compareTo(bdE) == 0;
         } catch (NumberFormatException ignored) {}
         return actual.toString().equals(expected.toString());
+    }
+
+    /** Strips thin spaces / NBSP / regular whitespace / percent, swaps fr-MA "," → ".". */
+    private static String normalizeFrMA(String s) {
+        if (s == null) return "";
+        return s.replaceAll("[\\u202F\\u00A0\\s%]", "").replace(",", ".");
     }
 }

@@ -190,8 +190,17 @@ public final class TransformEngine {
         String val = f.getDefaultValue();
         return switch (f.getType()) {
             case AMOUNT, PERCENT, NUMBER -> new BigDecimal(val);
-            case DATE -> LocalDate.parse(val);
+            case DATE -> parseLenientDate(val);
             default -> val;
         };
+    }
+
+    /** Accepts ISO 8601 ("2026-11-30") or French dd/MM/yyyy ("30/11/2026"). */
+    private static LocalDate parseLenientDate(String s) {
+        try { return LocalDate.parse(s); } catch (Exception ignored) {}
+        try {
+            return LocalDate.parse(s, java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        } catch (Exception ignored) {}
+        throw new IllegalArgumentException("Date invalide (attendue ISO 8601 ou dd/MM/yyyy) : " + s);
     }
 }

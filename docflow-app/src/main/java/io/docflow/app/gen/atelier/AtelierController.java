@@ -134,6 +134,26 @@ public class AtelierController {
         return ResponseEntity.ok().contentType(MediaType.TEXT_PLAIN).body(service.getCustomerYaml());
     }
 
+    // ---- value expansion (Phase 2e) ----------------------------------------
+
+    @PostMapping("/expand-value")
+    @ResponseBody
+    public ResponseEntity<ValueSelection> expandValue(@RequestBody Map<String, Object> body) {
+        String line = String.valueOf(body.getOrDefault("lineText", ""));
+        int offset = ((Number) body.getOrDefault("offset", 0)).intValue();
+        return ResponseEntity.ok(ValueExpander.expandAt(line, offset));
+    }
+
+    @PostMapping("/expand-value/adjust")
+    @ResponseBody
+    public ResponseEntity<ValueSelection> adjustValue(@RequestBody Map<String, Object> body) {
+        String line  = String.valueOf(body.getOrDefault("lineText", ""));
+        int start    = ((Number) body.getOrDefault("start", 0)).intValue();
+        int end      = ((Number) body.getOrDefault("end", 0)).intValue();
+        String action = String.valueOf(body.getOrDefault("action", ""));
+        return ResponseEntity.ok(ValueExpander.adjust(line, start, end, action));
+    }
+
     // ---- click-to-map -------------------------------------------------------
 
     @PostMapping("/click-a")
@@ -173,6 +193,56 @@ public class AtelierController {
             ));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    // ---- Phase 2f: explicit-source define-field + helpers ------------------
+
+    @PostMapping("/define-field")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> defineField(@RequestBody DefineFieldRequest req) {
+        try {
+            ClickBResult r = service.defineField(req);
+            return ResponseEntity.ok(Map.of(
+                "field",         r.fieldName(),
+                "source",        r.source(),
+                "type",          r.type(),
+                "fieldCreated",  r.fieldCreated(),
+                "readerCreated", r.readerCreated(),
+                "message",       r.message()
+            ));
+        } catch (AtelierException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    /** Returns the lines in ex-01 doc A that contain the given value, with char ranges — used
+     *  by the {@code [Document A]} choice in the source dialog to highlight matches. */
+    @GetMapping("/match-in-a")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> matchInA(@RequestParam String value) {
+        try {
+            return ResponseEntity.ok(Map.of("matches", service.findMatchesInDocA(value)));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    /** Evaluates a formula against the current example's extracted values, so the
+     *  {@code [Formule]} dialog can show {@code = 57 000,00 ✓} or {@code ✗ attendu …} live. */
+    @PostMapping("/check-formula")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> checkFormula(@RequestBody Map<String, Object> body) {
+        try {
+            String formula = String.valueOf(body.getOrDefault("formula", ""));
+            String expected = body.get("expectedValue") == null ? null
+                : String.valueOf(body.get("expectedValue"));
+            return ResponseEntity.ok(service.checkFormulaAgainstEx01(formula, expected));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of(
+                "error", e.getMessage(), "matches", false));
         }
     }
 

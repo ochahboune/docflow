@@ -16,7 +16,10 @@
     .btn-danger  { background: #ef4444; color: white; }
     .btn-secondary { background: #64748b; color: white; }
     button:disabled { opacity: .5; cursor: not-allowed; }
-    .main-layout { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; padding: 1rem 1rem 0; height: calc(100vh - 44px - 48px - 2rem - 300px); }
+    .main-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; padding: 1rem 1rem 0; height: calc(100vh - 44px - 48px - 2rem - 300px); }
+    body.advanced .main-layout { grid-template-columns: 1fr 1fr 1fr; }
+    body.advanced .template-panel, body.advanced .advanced-upload { display: inline-block !important; }
+    body.advanced .template-panel { display: block !important; }
     .panel { background: white; border-radius: 8px; overflow: auto; border: 1px solid #e2e8f0; }
     .panel-header { padding: .5rem 1rem; background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-weight: 600; font-size: .85rem; display: flex; align-items: center; gap: .5rem; }
     .panel-body { padding: 1rem; height: calc(100% - 40px); overflow: auto; }
@@ -63,10 +66,13 @@
     Document B attendu
     <input type="file" accept=".docx,.xlsx,.pdf" onchange="uploadDoc(this,'b-expected')">
   </label>
-  <label class="btn-secondary" style="display:inline-block;padding:.4rem .8rem;border-radius:4px;cursor:pointer;font-size:.85rem;color:white;background:#64748b">
+  <!-- "Modèle Word" is advanced: in Phase 2 the template is derived from B attendu
+       automatically. Only surface the slot when the user explicitly opens Avancé. -->
+  <label class="btn-secondary advanced-upload" style="display:none;padding:.4rem .8rem;border-radius:4px;cursor:pointer;font-size:.85rem;color:white;background:#64748b">
     Mod&#232;le Word
     <input type="file" accept=".docx,.xlsx,.pdf" onchange="uploadDoc(this,'b')">
   </label>
+  <button class="btn-secondary" style="background:#475569" type="button" onclick="toggleAdvanced()" id="advanced-toggle">Avanc&eacute;…</button>
   <label class="btn-secondary" style="display:inline-block;padding:.4rem .8rem;border-radius:4px;cursor:pointer;font-size:.85rem;color:white;background:#0f766e">
     + Exemple suppl.
     <input type="file" accept=".docx,.xlsx,.pdf" onchange="addExample(this)">
@@ -104,10 +110,10 @@
       <div th:utext="${docBExpectedHtml}">Aucun document B attendu.</div>
     </div>
   </div>
-  <div class="panel">
+  <div class="panel template-panel" style="display:none">
     <div class="panel-header">
       Mod&egrave;le Word
-      <span style="font-weight:normal;color:#64748b;font-size:.75rem">(cliquez une valeur pour nommer un champ)</span>
+      <span style="font-weight:normal;color:#64748b;font-size:.75rem">(copie automatique de B attendu, modifi&eacute;e par les clics)</span>
     </div>
     <div class="panel-body" id="doc-b-panel">
       <div th:utext="${docBHtml}">Aucun mod&egrave;le charg&eacute;.</div>
@@ -117,14 +123,20 @@
 
 <div class="bottom-panels">
   <div class="panel yaml-panel">
-    <div class="panel-header">logic.yaml <button class="btn-secondary" style="margin-left:auto;font-size:.7rem" onclick="saveYaml('logic')">Sauvegarder</button></div>
+    <div class="panel-header">logic.yaml
+      <button class="btn-secondary" style="margin-left:auto;font-size:.7rem" type="button" onclick="toggleYamlEdit('logic')" id="logic-yaml-edit-btn">&#x270F; &Eacute;diter</button>
+      <button class="btn-primary" style="font-size:.7rem;display:none" type="button" onclick="saveYaml('logic')" id="logic-yaml-save-btn">Sauvegarder</button>
+    </div>
     <div id="logic-yaml-status" class="yaml-status"></div>
-    <textarea id="logic-yaml-editor" th:text="${logicYaml}" placeholder="# logic.yaml&#10;version: &quot;1&quot;&#10;name: ...&#10;fields: []&#10;checks: []"></textarea>
+    <textarea id="logic-yaml-editor" readonly th:text="${logicYaml}" placeholder="# logic.yaml&#10;version: &quot;1&quot;&#10;name: ...&#10;fields: []&#10;checks: []"></textarea>
   </div>
   <div class="panel yaml-panel">
-    <div class="panel-header">customer.yaml <button class="btn-secondary" style="margin-left:auto;font-size:.7rem" onclick="saveYaml('customer')">Sauvegarder</button></div>
+    <div class="panel-header">customer.yaml
+      <button class="btn-secondary" style="margin-left:auto;font-size:.7rem" type="button" onclick="toggleYamlEdit('customer')" id="customer-yaml-edit-btn">&#x270F; &Eacute;diter</button>
+      <button class="btn-primary" style="font-size:.7rem;display:none" type="button" onclick="saveYaml('customer')" id="customer-yaml-save-btn">Sauvegarder</button>
+    </div>
     <div id="customer-yaml-status" class="yaml-status"></div>
-    <textarea id="customer-yaml-editor" th:text="${customerYaml}" placeholder="# customer.yaml&#10;version: &quot;1&quot;&#10;readers: []&#10;collection_readers: []"></textarea>
+    <textarea id="customer-yaml-editor" readonly th:text="${customerYaml}" placeholder="# customer.yaml&#10;version: &quot;1&quot;&#10;readers: []&#10;collection_readers: []"></textarea>
   </div>
   <div class="panel test-results">
     <div class="panel-header">R&eacute;sultats du test</div>
@@ -260,7 +272,11 @@
       headers: {'Content-Type': 'text/plain', [getTokenHeader()]: getToken()},
       body: content
     }).then(r => { const ok = r.ok; return r.text().then(t => ({ok, t})); })
-      .then(({ok, t}) => { statusEl.textContent = t; statusEl.className = 'yaml-status' + (ok ? '' : ' error'); });
+      .then(({ok, t}) => {
+        statusEl.textContent = t;
+        statusEl.className = 'yaml-status' + (ok ? '' : ' error');
+        if (ok) toggleYamlEdit(which); // lock again on success
+      });
   }
 
   function runAllTests() {
@@ -315,6 +331,29 @@
   }
 
   function exportPackage() { window.location.href = '/atelier/export'; }
+
+  function toggleAdvanced() {
+    document.body.classList.toggle('advanced');
+    document.getElementById('advanced-toggle').textContent =
+      document.body.classList.contains('advanced') ? 'Masquer avancé' : 'Avancé…';
+  }
+
+  function toggleYamlEdit(which) {
+    const editor = document.getElementById(which + '-yaml-editor');
+    const editBtn = document.getElementById(which + '-yaml-edit-btn');
+    const saveBtn = document.getElementById(which + '-yaml-save-btn');
+    const editing = editor.hasAttribute('readonly');
+    if (editing) {
+      editor.removeAttribute('readonly');
+      editor.focus();
+      editBtn.style.display = 'none';
+      saveBtn.style.display = '';
+    } else {
+      editor.setAttribute('readonly', 'readonly');
+      editBtn.style.display = '';
+      saveBtn.style.display = 'none';
+    }
+  }
 
   function showNotification(msg) {
     const n = document.createElement('div');

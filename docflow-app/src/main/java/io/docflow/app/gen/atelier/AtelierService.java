@@ -68,10 +68,22 @@ public class AtelierService {
     }
 
     /** Loads the expected (filled) document B. Expected values are extracted on the fly in runTestFor()
-     *  by aligning this document against template.docx using {{field}} anchors. */
+     *  by aligning this document against template.docx using {{field}} anchors.
+     *  <p>As of Phase 2, this call also materialises a copy of B as the Word template so the
+     *  user doesn't have to upload a second file — the template stays in sync with what was
+     *  dropped as "B attendu" until the user starts clicking values (which turn clicked text
+     *  into {{field}} inside the template only, leaving B attendu untouched for comparison).</p> */
     public void loadDocumentBExpected(byte[] bytes, String filename) throws Exception {
         Files.write(workspaceDir.resolve("doc-b-expected-name.txt"), filename.getBytes());
         Files.write(workspaceDir.resolve("doc-b-expected" + ext(filename)), bytes);
+        // Also seed/overwrite the Word template with the same bytes so clicks can replace
+        // values with {{field}} without a separate upload. DOCX only — PDF can't host
+        // {{field}} placeholders. Users wanting a different template still use loadDocumentB.
+        if (".docx".equalsIgnoreCase(ext(filename))) {
+            Files.write(workspaceDir.resolve("doc-b-name.txt"), filename.getBytes());
+            Files.write(workspaceDir.resolve("doc-b" + ext(filename)), bytes);
+            Files.write(workspaceDir.resolve("template.docx"), bytes);
+        }
     }
 
     public String getDocumentBExpectedHtml() throws Exception {

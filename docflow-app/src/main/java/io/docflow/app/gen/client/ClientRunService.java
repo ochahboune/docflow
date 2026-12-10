@@ -73,10 +73,10 @@ public class ClientRunService {
                       && f.getSource() != FieldSource.FORMULA
                       && f.getSource() != FieldSource.SEQUENCE)
             .map(f -> {
-                // Priority: logic.yaml label > customer.yaml reader label > field name
+                // Priority: logic.yaml label > customer.yaml reader label > humanized name
                 String lbl = (f.getLabel() != null && !f.getLabel().isBlank())
                     ? f.getLabel()
-                    : labels.getOrDefault(f.getName(), f.getName());
+                    : labels.getOrDefault(f.getName(), FieldNameHumanizer.humanize(f.getName()));
                 return new FieldInfo(
                     f.getName(),
                     f.getType() != null ? f.getType().name().toLowerCase() : "text",
@@ -149,13 +149,13 @@ public class ClientRunService {
             if (r.getField() != null && r.getLabel() != null) fromALabels.put(r.getField(), r.getLabel());
         }
 
-        // Build complete field label map: logic.yaml label > customer.yaml reader label > field name
+        // Build complete field label map: logic.yaml label > customer.yaml reader label > humanized name.
         Map<String, String> fieldLabels = new LinkedHashMap<>();
         for (FieldDef f : logic.getFields()) {
             if (f.isCollection()) continue;
             String lbl = (f.getLabel() != null && !f.getLabel().isBlank())
                 ? f.getLabel()
-                : fromALabels.getOrDefault(f.getName(), f.getName());
+                : fromALabels.getOrDefault(f.getName(), FieldNameHumanizer.humanize(f.getName()));
             fieldLabels.put(f.getName(), lbl);
         }
 

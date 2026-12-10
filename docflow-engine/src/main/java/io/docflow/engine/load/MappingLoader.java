@@ -36,6 +36,7 @@ public class MappingLoader {
 
     @jakarta.annotation.PostConstruct
     public synchronized Map<String, LoadedMapping> reload() {
+        closeExistingLoaders();          // release jar locks (critical on Windows)
         Map<String, LoadedMapping> next = new LinkedHashMap<>();
         if (!Files.exists(mappingsDir)) {
             log.info("Mappings directory {} does not exist — no modules loaded.", mappingsDir.toAbsolutePath());
@@ -81,4 +82,16 @@ public class MappingLoader {
 
     public Collection<LoadedMapping> all() { return byId.values(); }
     public Optional<LoadedMapping> byId(String id) { return Optional.ofNullable(byId.get(id)); }
+
+    /** Closes every URLClassLoader so the OS releases the jar files.
+     *  On Windows, open jars remain locked and prevent @TempDir cleanup. */
+    @jakarta.annotation.PreDestroy
+    public synchronized void closeExistingLoaders() {
+        for (LoadedMapping lm : byId.values()) {
+            if (lm.loader() instanceof java.io.Closeable c) {
+                try { c.close(); } catch (Exception ignored) {}
+            }
+        }
+        byId = Map.of();
+    }
 }

@@ -40,11 +40,17 @@ class EngineE2ETest {
     @Test
     void mappingLoader_findsCraFactureViaServiceLoader() {
         MappingLoader loader = new MappingLoader(mappingsDir.toString());
-        loader.reload();
-        assertThat(loader.all()).hasSize(1);
-        assertThat(loader.byId("cra-facture")).isPresent();
-        assertThat(loader.byId("cra-facture").get().mapping().name()).isEqualTo("CRA → Facture");
-        assertThat(loader.byId("cra-facture").get().mapping().template()).isEqualTo("templates/facture.docx");
+        try {
+            loader.reload();
+            assertThat(loader.all()).hasSize(1);
+            assertThat(loader.byId("cra-facture")).isPresent();
+            assertThat(loader.byId("cra-facture").get().mapping().name()).isEqualTo("CRA → Facture");
+            assertThat(loader.byId("cra-facture").get().mapping().template())
+                .isEqualTo("templates/facture.docx");
+        } finally {
+            // Close URLClassLoaders so the jar file unlocks — required for Windows @TempDir cleanup.
+            loader.closeExistingLoaders();
+        }
     }
 
     @Test

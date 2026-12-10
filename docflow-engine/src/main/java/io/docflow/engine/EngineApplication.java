@@ -19,13 +19,13 @@ public class EngineApplication {
             System.exit(Cli.run(args));
         }
 
-        // Web mode: bind 127.0.0.1. If -Dserver.port was passed, respect it;
-        // otherwise auto-pick starting at 8080.
+        // Web mode: auto-pick port starting at 8080 unless -Dserver.port is set.
+        // Bind address is driven by application*.properties: default is
+        // 127.0.0.1 (portable Windows zip); the `dev` profile switches to
+        // 0.0.0.0 (useful from WSL where Windows localhost forwarding can
+        // trip on IPv6-mapped IPv4, from a LAN, from Docker, etc.).
         if (System.getProperty("server.port") == null) {
             System.setProperty("server.port", pickPort());
-        }
-        if (System.getProperty("server.address") == null) {
-            System.setProperty("server.address", "127.0.0.1");
         }
         SpringApplication.run(EngineApplication.class, args);
     }

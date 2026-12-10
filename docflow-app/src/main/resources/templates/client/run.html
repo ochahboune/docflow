@@ -288,35 +288,33 @@
     panel.innerHTML = html;
   }
 
-  async function downloadDocx() {
+  // Last render for this session (allocated by /render) — reused across DOCX + PDF
+  // so one invoice keeps the same sequence number regardless of format.
+  let lastRender = null;
+
+  async function renderInvoice() {
     const values = collectFieldValues();
-    const resp = await fetch('/client/run/' + packageId + '/download/docx', {
+    const resp = await fetch('/client/run/' + packageId + '/render', {
         method: 'POST',
         headers: {'Content-Type': 'application/json', [getTokenHeader()]: getToken()},
         body: JSON.stringify(values)
     });
-    if (!resp.ok) { alert('Erreur génération'); return; }
-    const blob = await resp.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = 'document.docx'; a.click();
-    URL.revokeObjectURL(url);
+    if (!resp.ok) { alert('Erreur génération'); return null; }
+    lastRender = await resp.json();
+    return lastRender;
+  }
+
+  async function downloadDocx() {
+    const r = await renderInvoice(); if (!r) return;
+    window.location.href = r.docxUrl;
     setTimeout(() => { refreshHistory(); scheduleGenerate(); }, 1500);
   }
 
   async function downloadPdf() {
-    const values = collectFieldValues();
-    const resp = await fetch('/client/run/' + packageId + '/download/pdf', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json', [getTokenHeader()]: getToken()},
-        body: JSON.stringify(values)
-    });
-    if (!resp.ok) { alert('Erreur génération PDF'); return; }
-    const blob = await resp.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = 'document.pdf'; a.click();
-    URL.revokeObjectURL(url);
+    // Reuse the last render when it's available so DOCX + PDF share the same sequence.
+    const r = lastRender || await renderInvoice(); if (!r) return;
+    if (!r.pdfReady) { alert('PDF indisponible (LibreOffice non installé sur le serveur).'); return; }
+    window.location.href = r.pdfUrl;
     setTimeout(() => { refreshHistory(); scheduleGenerate(); }, 1500);
   }
 

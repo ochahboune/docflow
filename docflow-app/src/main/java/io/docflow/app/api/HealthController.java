@@ -1,5 +1,6 @@
 package io.docflow.app.api;
 
+import io.docflow.app.gen.render.PdfConverterService;
 import io.docflow.app.storage.repository.ApiCallLogRepository;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -25,6 +26,7 @@ public class HealthController {
     private static final String VERSION = "1.0.0-SNAPSHOT";
 
     private final ApiCallLogRepository apiCallLogRepository;
+    private final PdfConverterService pdfConverterService;
 
     @Autowired(required = false)
     @Nullable
@@ -36,8 +38,10 @@ public class HealthController {
     @Value("${git.dirty:false}")
     private String gitDirty;
 
-    public HealthController(ApiCallLogRepository apiCallLogRepository) {
+    public HealthController(ApiCallLogRepository apiCallLogRepository,
+                            PdfConverterService pdfConverterService) {
         this.apiCallLogRepository = apiCallLogRepository;
+        this.pdfConverterService = pdfConverterService;
     }
 
     @GetMapping("/health")
@@ -54,6 +58,7 @@ public class HealthController {
             m.put("builtAt", "unknown");
             m.put("version", VERSION);
         }
+        m.put("pdf", pdfConverterService.isAvailable());
         m.put("timestamp", Instant.now().toString());
         return m;
     }

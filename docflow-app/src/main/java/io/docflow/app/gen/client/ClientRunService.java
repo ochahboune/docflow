@@ -2,14 +2,15 @@ package io.docflow.app.gen.client;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.docflow.app.gen.pkg.PackageStore;
+import io.docflow.app.gen.render.PdfConverterService;
 import io.docflow.core.gen.engine.TransformEngine;
 import io.docflow.core.gen.model.*;
 import io.docflow.core.gen.pkg.DfpkgContents;
 import io.docflow.core.gen.reader.*;
 import io.docflow.core.gen.render.CollectionRenderConfig;
 import io.docflow.core.gen.render.GenDocxRenderer;
-import io.docflow.core.gen.render.GenPdfConverter;
 import io.docflow.core.values.ValueParser;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -31,15 +32,27 @@ public class ClientRunService {
 
     private final Path dataDir;
     private final PackageStore packageStore;
+    private final PdfConverterService pdfConverterService;
     private final ObjectMapper json = new ObjectMapper();
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
+    @Autowired
     public ClientRunService(
             @Value("${docflow.data-dir:./docflow-data}") String dataDirStr,
-            PackageStore packageStore) throws IOException {
+            PackageStore packageStore,
+            PdfConverterService pdfConverterService) throws IOException {
         this.dataDir = Path.of(dataDirStr);
         this.packageStore = packageStore;
+        this.pdfConverterService = pdfConverterService;
         Files.createDirectories(dataDir.resolve("client").resolve("history"));
+    }
+
+    /** Test-only: synthesises a disabled PdfConverterService so unit tests don't need one. */
+    public ClientRunService(String dataDirStr, PackageStore packageStore) throws IOException {
+        this(dataDirStr, packageStore, new PdfConverterService() {
+            @Override public boolean isAvailable() { return false; }
+            @Override public byte[] convert(byte[] docxBytes) { return null; }
+        });
     }
 
     // ---- field metadata for the run screen ---------------------------------
@@ -278,9 +291,10 @@ public class ClientRunService {
                 if (docxBytes != null) {
                     storeFile(packageId, sequence, "docx", docxBytes);
                     // Phase 4: eagerly convert to PDF so downloads are instant for both formats.
-                    // Returns null when LibreOffice isn't installed — not an error, DOCX still works.
+                    // PdfConverterService.convert returns null when LibreOffice is unavailable —
+                    // not an error, DOCX still works.
                     try {
-                        pdfBytes = GenPdfConverter.convert(docxBytes);
+                        pdfBytes = pdfConverterService.convert(docxBytes);
                         if (pdfBytes != null) storeFile(packageId, sequence, "pdf", pdfBytes);
                     } catch (Exception ignored) {}
                 }
@@ -304,7 +318,7 @@ public class ClientRunService {
         if (docx == null) return null;
         Path cached = runFilePath(packageId, sequence, "pdf");
         if (Files.exists(cached)) return Files.readAllBytes(cached);
-        byte[] pdf = GenPdfConverter.convert(docx);
+        byte[] pdf = pdfConverterService.convert(docx);
         if (pdf != null) Files.write(cached, pdf);
         return pdf;
     }

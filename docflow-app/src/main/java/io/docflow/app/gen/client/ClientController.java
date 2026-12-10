@@ -132,43 +132,29 @@ public class ClientController {
         }
     }
 
-    @PostMapping("/run/{id}/download/docx")
-    public ResponseEntity<byte[]> downloadDocxPost(
+    /**
+     * One call per invoice: allocates a sequence, renders DOCX + eagerly caches
+     * PDF when LibreOffice is available. Subsequent GET /download/docx?seq=N
+     * and /download/pdf?seq=N share the same sequence number — one invoice,
+     * two formats.
+     */
+    @PostMapping("/run/{id}/render")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> render(
             @PathVariable String id,
             @RequestBody Map<String, String> fieldInputs) {
         try {
             RenderResult rr = runService.renderAndAllocate(id, fieldInputs);
-            byte[] bytes = rr.docxBytes();
-            if (bytes == null) return ResponseEntity.notFound().build();
-            return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                    "attachment; filename=document.docx")
-                .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                .body(bytes);
+            return ResponseEntity.ok(Map.of(
+                "sequence",    rr.sequence(),
+                "docxReady",   rr.docxBytes() != null,
+                "pdfReady",    rr.pdfBytes()  != null,
+                "docxUrl",     "/client/run/" + id + "/download/docx?seq=" + rr.sequence(),
+                "pdfUrl",      "/client/run/" + id + "/download/pdf?seq=" + rr.sequence()
+            ));
         } catch (Exception e) {
-            return ResponseEntity.internalServerError().build();
-        }
-    }
-
-    @PostMapping("/run/{id}/download/pdf")
-    public ResponseEntity<byte[]> downloadPdfPost(
-            @PathVariable String id,
-            @RequestBody Map<String, String> fieldInputs) {
-        try {
-            RenderResult rr = runService.renderAndAllocate(id, fieldInputs);
-            byte[] docx = rr.docxBytes();
-            if (docx == null) return ResponseEntity.status(503)
-                .body("PDF non disponible (pas de template).".getBytes());
-            byte[] pdf = io.docflow.core.gen.render.GenPdfConverter.convert(docx);
-            if (pdf == null) return ResponseEntity.status(503)
-                .body("PDF non disponible (LibreOffice non installé).".getBytes());
-            return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                    "attachment; filename=document.pdf")
-                .contentType(MediaType.APPLICATION_PDF)
-                .body(pdf);
-        } catch (Exception e) {
-            return ResponseEntity.internalServerError().build();
+            log.error("Render failed for package {}", id, e);
+            return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
         }
     }
 

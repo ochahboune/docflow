@@ -14,13 +14,16 @@ public record TargetDto(
     @Label("Client") @FromSource
     String client,
 
-    @Label("Nombre de jours") @FromSource
+    @Label("Période") @FromSource
+    String mois,
+
+    @Label("Nombre de jours") @FromSource @Format("#0")
     int jours,
 
     @Label("Taux journalier") @FromSource @Format("#,##0.00 DH")
     BigDecimal taux,
 
-    @Label("Taux TVA (%)") @Input(defaultValue = "20")
+    @Label("TVA (%)") @Input(defaultValue = "20") @Format("#0")
     BigDecimal taux_tva,
 
     @Label("Montant HT") @Computed @Format("#,##0.00 DH")

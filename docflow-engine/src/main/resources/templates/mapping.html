@@ -8,22 +8,29 @@
     header { background: #0f766e; color: white; padding: .75rem 1.25rem; }
     header a { color: rgba(255,255,255,.9); text-decoration: none; }
     header h1 { margin: 0; font-size: 1.05rem; }
-    main { max-width: 900px; margin: 1rem auto; padding: 0 1rem; }
+    main { max-width: 920px; margin: 1rem auto; padding: 0 1rem; }
     .panel { background: white; border-radius: 8px; padding: 1rem; margin-bottom: .75rem; border: 1px solid #e2e8f0; }
     .panel h2 { margin: 0 0 .5rem; font-size: .95rem; color: #0f766e; }
     label { display: block; font-size: .85rem; font-weight: 500; margin-bottom: .2rem; color: #334155; }
-    input[type=text], input[type=number] { width: 100%; padding: .35rem .6rem; border: 1px solid #cbd5e1; border-radius: 4px; font-size: .9rem; }
-    .row { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-bottom: .5rem; }
+    input[type=text], input[type=number] { width: 100%; padding: .35rem .6rem; border: 1px solid #cbd5e1; border-radius: 4px; font-size: .9rem; box-sizing: border-box; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem .9rem; margin-bottom: .4rem; }
+    .cell { min-width: 0; }
     .drop-zone { border: 2px dashed #94a3b8; border-radius: 6px; padding: 1.25rem; text-align: center; color: #64748b; cursor: pointer; }
     .drop-zone:hover { border-color: #0f766e; color: #0f766e; }
     input[type=file] { display: none; }
     button { padding: .5rem 1rem; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; background: #0f766e; color: white; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .file-indicator { margin-top: .4rem; font-size: .85rem; color: #0f766e; min-height: 1.2em; }
+    .error-banner { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; padding: .4rem .6rem; border-radius: 4px; font-size: .85rem; margin: .4rem 0; display: none; }
+    .error-banner.visible { display: block; }
     .result-row { display: flex; justify-content: space-between; padding: .2rem 0; border-bottom: 1px solid #f1f5f9; font-size: .85rem; }
     .check-pass { color: #15803d; }
     .check-fail { color: #dc2626; }
     .readonly { background: #f8fafc; color: #64748b; }
     .hidden { display: none !important; }
-    .provisional { color: #94a3b8; font-size: .75rem; margin-left: .25rem; }
+    .provisional-badge { font-family: monospace; background: #f1f5f9; padding: .15rem .5rem; border-radius: 4px; font-size: .85rem; }
+    .history-row { display: flex; gap: 1rem; padding: .25rem 0; font-size: .85rem; border-bottom: 1px solid #f1f5f9; }
+    .history-row a { color: #0f766e; }
   </style>
 </head>
 <body>
@@ -40,32 +47,49 @@
            ondrop="handleDrop(event)">
         <div>Glissez un fichier <strong>.docx</strong> ou <strong>.pdf</strong></div>
       </div>
-      <input type="file" id="f" accept=".docx,.pdf" onchange="extract(this.files[0])"/>
+      <input type="file" id="f" accept=".docx,.pdf" onchange="onADrop(this.files[0])"/>
     </label>
+    <div class="file-indicator" id="file-indicator"></div>
   </div>
 
   <div class="panel">
-    <h2>2. Valeurs cibles</h2>
+    <h2>2. Valeurs cibles
+      <span class="provisional-badge" id="prov" style="margin-left:1rem"></span>
+    </h2>
+    <div class="error-banner" id="error-banner"></div>
     <div class="row" th:each="f : ${fields}">
-      <div th:classappend="${f.role() == 'hidden'} ? 'hidden'">
+      <div class="cell" th:classappend="${f.role() == 'hidden'} ? 'hidden'">
         <label th:text="${f.label()}">Label</label>
         <input type="text"
                th:id="${'in-' + f.name()}"
                th:name="${f.name()}"
                th:placeholder="${f.format()}"
                th:value="${f.defaultValue()}"
-               th:readonly="${f.role() == 'computed' or f.role() == 'sequence'}"
-               th:classappend="${f.role() == 'computed' or f.role() == 'sequence'} ? 'readonly'"/>
-        <span th:if="${f.role() == 'sequence'}" class="provisional">(provisoire)</span>
+               th:readonly="${f.role() == 'computed' or f.role() == 'sequence' or f.role() == 'from_source'}"
+               th:classappend="${f.role() == 'computed' or f.role() == 'sequence' or f.role() == 'from_source'} ? 'readonly'"
+               oninput="schedulePreview()"
+               onblur="runPreview()"/>
       </div>
     </div>
-    <button onclick="render()">Générer DOCX + PDF</button>
+    <div style="margin-top:.75rem">
+      <button id="gen-btn" onclick="render()" disabled>Générer DOCX + PDF</button>
+    </div>
+  </div>
+
+  <div class="panel" id="checks-panel" style="display:none">
+    <h2>Vérifications</h2>
+    <div id="checks-body"></div>
   </div>
 
   <div class="panel" id="result" style="display:none">
-    <h2>3. Résultat</h2>
+    <h2>Résultat</h2>
     <div id="result-body"></div>
     <div id="dl-links" style="margin-top:.5rem"></div>
+  </div>
+
+  <div class="panel" id="history-panel" style="display:none">
+    <h2>Historique</h2>
+    <div id="history-body"></div>
   </div>
 </main>
 
@@ -74,60 +98,127 @@
   const mappingId = /*[[${mapping.id()}]]*/ '';
   let aBytesB64 = null;
   let aFilename = null;
+  let previewTimer = null;
+  let previewSeq = 0;
 
   document.getElementById('dz').addEventListener('click', () => document.getElementById('f').click());
-  function handleDrop(e) { e.preventDefault(); extract(e.dataTransfer.files[0]); }
+  function handleDrop(e) { e.preventDefault(); onADrop(e.dataTransfer.files[0]); }
 
-  async function extract(file) {
+  async function onADrop(file) {
     if (!file) return;
     aFilename = file.name;
     const bytes = new Uint8Array(await file.arrayBuffer());
     aBytesB64 = btoa(String.fromCharCode(...bytes));
-    const fd = new FormData(); fd.append('file', file);
-    const r = await fetch('/mapping/' + mappingId + '/extract', { method: 'POST', body: fd });
-    const vals = await r.json();
-    for (const [k, v] of Object.entries(vals)) {
-      const input = document.getElementById('in-' + k);
-      if (input && !input.readOnly) input.value = v;
-    }
+    document.getElementById('file-indicator').textContent = aFilename + " — lu";
+    // Reset EVERY editable input so stale values can't leak between drops.
+    document.querySelectorAll('[id^="in-"]').forEach(el => {
+      if (!el.readOnly) el.value = el.defaultValue || '';
+    });
+    clearRenderLinks();
+    await runPreview();
   }
 
-  async function render() {
-    if (!aBytesB64) { alert('Déposez d\'abord un document A.'); return; }
+  function schedulePreview() {
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(runPreview, 250);
+    clearRenderLinks();
+  }
+
+  async function runPreview() {
+    const mySeq = ++previewSeq;
+    const r = await fetch('/mapping/' + mappingId + '/preview', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({aBase64: aBytesB64, filename: aFilename, inputs: collectInputs()})
+    });
+    if (mySeq !== previewSeq) return;  // out-of-order response: drop
+    const data = await r.json();
+    applyPreview(data);
+  }
+
+  function applyPreview(data) {
+    document.getElementById('prov').textContent = data.numero_provisoire
+      ? 'N° provisoire : ' + data.numero_provisoire : '';
+    const eb = document.getElementById('error-banner');
+    if (data.error) { eb.textContent = data.error; eb.classList.add('visible'); }
+    else            { eb.textContent = '';         eb.classList.remove('visible'); }
+    const target = data.target || {};
+    document.querySelectorAll('[id^="in-"]').forEach(el => {
+      if (el.readOnly) el.value = target[el.name] != null ? target[el.name] : '';
+      else if (!el.value && target[el.name]) el.value = target[el.name]; // populate inputs on first load
+    });
+    const checks = data.checks || [];
+    const cp = document.getElementById('checks-panel');
+    const cb = document.getElementById('checks-body');
+    if (checks.length === 0 && !data.error) { cp.style.display = 'none'; }
+    else {
+      cp.style.display = '';
+      cb.innerHTML = checks.map(c =>
+        '<div class="result-row"><span>' + c.name + '</span>' +
+        '<span class="' + (c.passed ? 'check-pass' : 'check-fail') + '">' +
+        (c.passed ? '✓' : '✗ ' + (c.message || '')) + '</span></div>'
+      ).join('');
+    }
+    const anyFail = checks.some(c => !c.passed);
+    document.getElementById('gen-btn').disabled = anyFail || !!data.error || !aBytesB64;
+  }
+
+  function collectInputs() {
     const inputs = {};
     document.querySelectorAll('[id^="in-"]').forEach(el => {
       if (!el.readOnly) inputs[el.name] = el.value;
     });
-    // Convert base64 back to binary via a transport-friendly JSON body.
-    const body = { inputs: inputs, filename: aFilename, aBase64: aBytesB64 };
+    return inputs;
+  }
+
+  async function render() {
     const r = await fetch('/mapping/' + mappingId + '/render', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify(body)
+      body: JSON.stringify({aBase64: aBytesB64, filename: aFilename, inputs: collectInputs()})
     });
     const data = await r.json();
-    const panel = document.getElementById('result');
-    const body2 = document.getElementById('result-body');
-    const links = document.getElementById('dl-links');
-    panel.style.display = '';
-    let html = '';
-    if (data.checks) {
-      for (const c of data.checks) {
-        html += '<div class="result-row"><span>' + c.name + '</span>' +
-          '<span class="' + (c.passed ? 'check-pass' : 'check-fail') + '">' +
-          (c.passed ? '✓' : '✗ ' + (c.message || '')) + '</span></div>';
-      }
-    }
-    for (const [k, v] of Object.entries(data.target || {})) {
-      html += '<div class="result-row"><span>' + k + '</span><span>' + v + '</span></div>';
-    }
-    body2.innerHTML = html;
-    if (data.ok) {
-      links.innerHTML =
-        '<a href="' + data.docxUrl + '" style="background:#0f766e;color:white;padding:.4rem .8rem;border-radius:4px;text-decoration:none">DOCX</a>' +
-        (data.pdfUrl ? '&nbsp;<a href="' + data.pdfUrl + '" style="background:#0f766e;color:white;padding:.4rem .8rem;border-radius:4px;text-decoration:none">PDF</a>' : '');
-    }
+    if (!r.ok) { alert(data.error || 'Erreur de génération'); return; }
+    showResult(data);
+    refreshHistory();
   }
+
+  function showResult(data) {
+    const panel = document.getElementById('result');
+    const body = document.getElementById('result-body');
+    panel.style.display = '';
+    body.innerHTML = '<div class="result-row"><strong>Numéro</strong><span class="provisional-badge">' + data.numero + '</span></div>';
+    for (const [k, v] of Object.entries(data.target || {})) {
+      body.innerHTML += '<div class="result-row"><span>' + k + '</span><span>' + v + '</span></div>';
+    }
+    document.getElementById('dl-links').innerHTML =
+      '<a href="' + data.docxUrl + '" style="background:#0f766e;color:white;padding:.4rem .8rem;border-radius:4px;text-decoration:none">DOCX</a>' +
+      (data.pdfUrl ? '&nbsp;<a href="' + data.pdfUrl + '" style="background:#0f766e;color:white;padding:.4rem .8rem;border-radius:4px;text-decoration:none">PDF</a>' : '');
+  }
+
+  function clearRenderLinks() {
+    document.getElementById('result').style.display = 'none';
+    document.getElementById('dl-links').innerHTML = '';
+  }
+
+  async function refreshHistory() {
+    const r = await fetch('/mapping/' + mappingId + '/history');
+    const items = await r.json();
+    const panel = document.getElementById('history-panel');
+    const body = document.getElementById('history-body');
+    if (!items.length) { panel.style.display = 'none'; return; }
+    panel.style.display = '';
+    body.innerHTML = items.map(it =>
+      '<div class="history-row">' +
+      '<span class="provisional-badge">' + it.numero + '</span>' +
+      '<span style="flex:1;color:#64748b;font-size:.8rem">' + (it.timestamp || '') + '</span>' +
+      '<a href="' + it.docxUrl + '">DOCX</a>' +
+      (it.pdfUrl ? '<a href="' + it.pdfUrl + '">PDF</a>' : '') +
+      '</div>'
+    ).join('');
+  }
+
+  refreshHistory();
   /*]]>*/
 </script>
 </body>

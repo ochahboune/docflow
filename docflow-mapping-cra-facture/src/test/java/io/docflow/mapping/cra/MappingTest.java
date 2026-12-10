@@ -68,13 +68,14 @@ class MappingTest {
         CraFactureMapping m = new CraFactureMapping();
         TargetDto t = m.map(new SourceDto("Atlas", "Nov", 42, new java.math.BigDecimal("3000")),
             Inputs.of(Map.of("taux_tva", "20")));
-        assertThat(m.checks(t)).anyMatch(c -> !c.passed() && c.name().equals("jours_valides"));
+        assertThat(m.checks(t)).anyMatch(c -> !c.passed() && c.name().equals("Jours valides"));
     }
 
     @Test void read_missingNombreDeJours_frenchErrorMessage() {
         CraFactureMapping m = new CraFactureMapping();
+        // Include Mois so the first missing field surfaced is the one we're testing.
         SourceDocument sd = new io.docflow.api.doc.DocumentImpl(
-            java.util.List.of("Client : Atlas", "Taux journalier : 3000"),
+            java.util.List.of("Client : Atlas", "Mois : Novembre 2026", "Taux journalier : 3000"),
             java.util.List.of(), Locale.forLanguageTag("fr-MA"));
         try {
             m.read(sd);
@@ -86,7 +87,6 @@ class MappingTest {
     }
 
     @Test void renders_through_template_matchesB() throws Exception {
-        // Full pipeline: read A → map with the FAC-2026-0001 sequence → render DOCX → assert vs B.
         CraFactureMapping m = new CraFactureMapping();
         SourceDocument sd = DocxReader.read(A, Locale.forLanguageTag("fr-MA"));
         SourceDto s = m.read(sd);
@@ -96,9 +96,89 @@ class MappingTest {
             "taux_tva",       "20"
         )));
         byte[] rendered = Renderer.renderDocx(TPL, t);
-        Path renderedPath = OUT.resolve("rendered.docx");
-        Files.write(renderedPath, rendered);
-        // The oracle B has every field present; this proves all 10 align.
+        Files.write(OUT.resolve("rendered.docx"), rendered);
+        // Alignment-based check: every @Label field pulled from B matches the target.
         DocflowAssertions.assertMatches(t, B, TPL);
     }
+
+    @Test void generated_DOCX_text_equals_B_lineByLine_exceptSequence() throws Exception {
+        // A tougher equality check than template alignment: parse BOTH the
+        // generated DOCX and the B oracle to flat text, compare line-by-line,
+        // normalising FAC-\d{4}-\d+ to a placeholder. Catches every stray
+        // paragraph / cell difference.
+        CraFactureMapping m = new CraFactureMapping();
+        SourceDocument sd = DocxReader.read(A, Locale.forLanguageTag("fr-MA"));
+        SourceDto s = m.read(sd);
+        TargetDto t = m.map(s, Inputs.of(Map.of(
+            "numero_facture", "FAC-2026-0001",
+            "date_facture",   "30/11/2026",
+            "taux_tva",       "20"
+        )));
+        byte[] rendered = Renderer.renderDocx(TPL, t);
+
+        String bText    = flatten(B);
+        String renText  = flatten(renderedTo(rendered));
+        String bNorm    = bText.replaceAll("FAC-\\d{4}-\\d+", "FAC-XXXX-NNNN");
+        String renNorm  = renText.replaceAll("FAC-\\d{4}-\\d+", "FAC-XXXX-NNNN");
+        assertThat(renNorm).as("generated DOCX text == B text modulo invoice number").isEqualTo(bNorm);
+    }
+
+    @Test void pdf_page1_renderedToPng_attachedToReport() throws Exception {
+        // Produce the PDF via LibreOffice (skips cleanly if not installed),
+        // render page 1 to PNG via PDFBox, and write both into target/reports/
+        // so they can be attached to a release note.
+        io.docflow.api.render.PdfConverter pdf = new io.docflow.api.render.PdfConverter();
+        org.junit.jupiter.api.Assumptions.assumeTrue(pdf.isAvailable(),
+            "LibreOffice not installed — PDF+PNG attachment skipped");
+
+        CraFactureMapping m = new CraFactureMapping();
+        SourceDocument sd = DocxReader.read(A, Locale.forLanguageTag("fr-MA"));
+        TargetDto t = m.map(m.read(sd), Inputs.of(Map.of(
+            "numero_facture", "FAC-2026-0001",
+            "date_facture",   "30/11/2026",
+            "taux_tva",       "20"
+        )));
+        byte[] rendered = Renderer.renderDocx(TPL, t);
+        byte[] pdfBytes = pdf.convert(rendered);
+        assertThat(pdfBytes).as("PDF produced").isNotNull();
+
+        Path reports = Path.of("target/reports");
+        Files.createDirectories(reports);
+        Path pdfOut = reports.resolve("facture-page1.pdf");
+        Path pngOut = reports.resolve("facture-page1.png");
+        Files.write(pdfOut, pdfBytes);
+
+        try (org.apache.pdfbox.pdmodel.PDDocument doc =
+                org.apache.pdfbox.Loader.loadPDF(pdfBytes)) {
+            org.apache.pdfbox.rendering.PDFRenderer renderer =
+                new org.apache.pdfbox.rendering.PDFRenderer(doc);
+            java.awt.image.BufferedImage img = renderer.renderImageWithDPI(0, 150);
+            javax.imageio.ImageIO.write(img, "png", pngOut.toFile());
+        }
+        assertThat(pngOut).exists();
+        assertThat(Files.size(pngOut)).as("PNG non-empty").isGreaterThan(1000L);
+        System.out.println("PDF+PNG attached to " + reports.toAbsolutePath());
+    }
+
+    // ── helpers ──────────────────────────────────────────────────────────────
+
+    private static String flatten(Path docx) throws Exception {
+        return flatten(Files.readAllBytes(docx));
+    }
+    private static String flatten(byte[] docx) throws Exception {
+        StringBuilder sb = new StringBuilder();
+        try (var doc = new org.apache.poi.xwpf.usermodel.XWPFDocument(new java.io.ByteArrayInputStream(docx))) {
+            for (var el : doc.getBodyElements()) {
+                if (el instanceof org.apache.poi.xwpf.usermodel.XWPFParagraph p) {
+                    sb.append(p.getText()).append('\n');
+                } else if (el instanceof org.apache.poi.xwpf.usermodel.XWPFTable t) {
+                    for (var row : t.getRows())
+                        for (var c : row.getTableCells())
+                            sb.append(c.getText()).append('\n');
+                }
+            }
+        }
+        return sb.toString();
+    }
+    private static byte[] renderedTo(byte[] bytes) { return bytes; }
 }

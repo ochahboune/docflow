@@ -91,9 +91,14 @@ jobs:
             -DestinationPath "$env:USERPROFILE\Documents\Mes outils"
           # Launch the server in the background
           $proc = Start-Process -FilePath "$target\Docflow.exe" -PassThru
-          Start-Sleep -Seconds 25
+          # Cold-start JVM on CI can take up to a minute — poll instead of a fixed sleep.
+          $health = $null
+          for ($i = 0; $i -lt 30; $i++) {
+            Start-Sleep -Seconds 2
+            try { $health = Invoke-RestMethod http://localhost:8080/api/v1/health; break } catch {}
+          }
           try {
-            $health = Invoke-RestMethod http://localhost:8080/api/v1/health
+            if (-not $health) { throw "engine never came up" }
             Write-Host ($health | ConvertTo-Json -Compress)
             if ($health.pdf -ne $true) { throw "pdf: false — LibreOffice not detected" }
             if ($health.mappings.Count -lt 2) { throw "expected 2 mappings, got $($health.mappings.Count)" }

@@ -60,10 +60,13 @@ public final class PdfConverter {
     }
 
     private static String findOnPath() {
-        for (String c : new String[]{"libreoffice", "soffice", "/usr/bin/soffice",
-                                     "/usr/bin/libreoffice",
-                                     "/usr/lib/libreoffice/program/soffice",
-                                     "/Applications/LibreOffice.app/Contents/MacOS/soffice"}) {
+        for (String c : new String[]{
+                "libreoffice", "soffice", "soffice.exe",
+                "/usr/bin/soffice", "/usr/bin/libreoffice",
+                "/usr/lib/libreoffice/program/soffice",
+                "/Applications/LibreOffice.app/Contents/MacOS/soffice",
+                "C:\\Program Files\\LibreOffice\\program\\soffice.exe",
+                "C:\\Program Files (x86)\\LibreOffice\\program\\soffice.exe"}) {
             try {
                 ProcessBuilder pb = new ProcessBuilder(c, "--version");
                 pb.redirectErrorStream(true);
@@ -74,7 +77,7 @@ public final class PdfConverter {
                 }
             } catch (Exception ignored) {}
         }
-        log.warn("LibreOffice not found — PDF rendering disabled; install libreoffice or set the path.");
+        log.warn("LibreOffice not found — PDF rendering disabled; install libreoffice or set docflow.libreoffice.path.");
         return null;
     }
 }

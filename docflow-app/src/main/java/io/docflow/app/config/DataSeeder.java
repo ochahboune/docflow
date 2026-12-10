@@ -39,7 +39,7 @@ public class DataSeeder implements CommandLineRunner {
             log.info("Created default workspace");
         }
 
-        if (userRepository.count() == 0) {
+        if (userRepository.findByUsername("admin").isEmpty()) {
             AppUserEntity admin = new AppUserEntity();
             admin.setUsername("admin");
             admin.setPasswordHash(passwordEncoder.encode("changeme"));
@@ -47,6 +47,15 @@ public class DataSeeder implements CommandLineRunner {
             admin.setEnabled(true);
             userRepository.save(admin);
             log.info("Created admin user (password: changeme — change before production)");
+        }
+        if (userRepository.findByUsername("client").isEmpty()) {
+            AppUserEntity client = new AppUserEntity();
+            client.setUsername("client");
+            client.setPasswordHash(passwordEncoder.encode("changeme"));
+            client.setRole("OPERATOR");
+            client.setEnabled(true);
+            userRepository.save(client);
+            log.info("Created client user (password: changeme — change before production)");
         }
     }
 }

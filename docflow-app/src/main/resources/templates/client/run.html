@@ -53,6 +53,9 @@
 <div class="toolbar">
   <h1 th:text="${packageName}">Modèle</h1>
   <a href="/client">&#8592; Modèles</a>
+  <form th:action="@{/ui/logout}" method="post" style="margin:0">
+    <button type="submit" style="background:#1f2937;color:white">Déconnexion</button>
+  </form>
 </div>
 
 <div class="layout">

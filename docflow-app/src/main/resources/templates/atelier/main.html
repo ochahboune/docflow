@@ -73,6 +73,9 @@
   </label>
   <button class="btn-primary" onclick="runAllTests()">&#x25BA; Tester tout</button>
   <button class="btn-success" id="export-btn" disabled onclick="exportPackage()">&#x2193; Exporter .dfpkg</button>
+  <form th:action="@{/ui/logout}" method="post" style="display:inline;margin:0 0 0 .5rem">
+    <button type="submit" class="btn-secondary" style="background:#334155">Déconnexion</button>
+  </form>
 </div>
 
 <!-- Examples status bar -->

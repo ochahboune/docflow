@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="fr">
 <head th:replace="~{layout :: head('Page introuvable')}">
     <title>Page introuvable</title>
 </head>
@@ -13,7 +14,10 @@
             La page <code th:text="${path}" th:if="${path != null and !path.isEmpty()}"></code>
             n'existe pas ou a été déplacée.
         </p>
-        <a th:href="@{/ui/projects}" class="btn btn-primary">Retour aux projets</a>
+        <!-- Role-aware return: atelier operators → /atelier, client users → /client -->
+        <a sec:authorize="hasRole('ADMIN')" th:href="@{/atelier}" class="btn btn-primary">Retour à l'atelier</a>
+        <a sec:authorize="!hasRole('ADMIN') and isAuthenticated()" th:href="@{/client}" class="btn btn-primary">Retour aux modèles</a>
+        <a sec:authorize="!isAuthenticated()" th:href="@{/ui/login}" class="btn btn-primary">Se connecter</a>
     </div>
 </main>
 </body>

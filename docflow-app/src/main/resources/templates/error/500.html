@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="fr">
 <head th:replace="~{layout :: head('Erreur serveur')}">
     <title>Erreur serveur</title>
 </head>
@@ -12,7 +13,9 @@
         <p style="color:#6b7280; margin-bottom:1.5rem;">
             Une erreur inattendue s'est produite. Veuillez réessayer ou contacter l'administrateur.
         </p>
-        <a th:href="@{/ui/projects}" class="btn btn-primary">Retour aux projets</a>
+        <a sec:authorize="hasRole('ADMIN')" th:href="@{/atelier}" class="btn btn-primary">Retour à l'atelier</a>
+        <a sec:authorize="!hasRole('ADMIN') and isAuthenticated()" th:href="@{/client}" class="btn btn-primary">Retour aux modèles</a>
+        <a sec:authorize="!isAuthenticated()" th:href="@{/ui/login}" class="btn btn-primary">Se connecter</a>
     </div>
 </main>
 </body>

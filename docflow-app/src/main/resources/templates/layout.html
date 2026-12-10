@@ -41,7 +41,9 @@
     <span class="spacer"></span>
     <span class="user" sec:authentication="name">utilisateur</span>
     &nbsp;|&nbsp;
-    <a th:href="@{/ui/logout}">Déconnexion</a>
+    <form th:action="@{/ui/logout}" method="post" style="display:inline;margin:0">
+        <button type="submit" style="background:none;border:none;color:white;cursor:pointer;font-size:inherit;font-family:inherit;padding:0;font-weight:500;text-decoration:underline">Déconnexion</button>
+    </form>
 </nav>
 </body>
 </html>

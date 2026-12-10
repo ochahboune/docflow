@@ -46,7 +46,7 @@ public final class Renderer {
     }
 
     /** Reads every record component (or public getter) of {@code target} into
-     *  a {@code {name -> value}} map suitable for poi-tl. */
+     *  a {@code {name -> value}} map suitable for poi-tl, honouring @Format. */
     public static Map<String, Object> fieldsAsMap(Object target) {
         Map<String, Object> out = new LinkedHashMap<>();
         if (target == null) return out;
@@ -55,7 +55,8 @@ public final class Renderer {
             for (RecordComponent rc : cls.getRecordComponents()) {
                 try {
                     Object v = rc.getAccessor().invoke(target);
-                    out.put(rc.getName(), stringify(v));
+                    io.docflow.api.Format fmt = rc.getAnnotation(io.docflow.api.Format.class);
+                    out.put(rc.getName(), stringify(v, fmt == null ? null : fmt.value()));
                 } catch (ReflectiveOperationException e) {
                     throw new RuntimeException("Reading record component " + rc.getName(), e);
                 }
@@ -67,7 +68,7 @@ public final class Renderer {
                 if (name.equals("getClass")) continue;
                 if (name.startsWith("get") && name.length() > 3) {
                     String key = Character.toLowerCase(name.charAt(3)) + name.substring(4);
-                    try { out.put(key, stringify(m.invoke(target))); }
+                    try { out.put(key, stringify(m.invoke(target), null)); }
                     catch (ReflectiveOperationException ignored) {}
                 }
             }
@@ -103,11 +104,14 @@ public final class Renderer {
         }
     }
 
-    private static String stringify(Object v) {
+    private static String stringify(Object v, String format) {
         if (v == null) return "";
         if (v instanceof java.math.BigDecimal bd) {
-            // Default fr-MA format for amounts; starter can override via @Label(format=...)
-            return io.docflow.api.parse.Numbers.format(bd, 2, java.util.Locale.forLanguageTag("fr-MA"));
+            java.util.Locale frMA = java.util.Locale.forLanguageTag("fr-MA");
+            if (format != null && !format.isBlank()) {
+                return io.docflow.api.parse.Numbers.formatPattern(bd, format, frMA);
+            }
+            return io.docflow.api.parse.Numbers.format(bd, 2, frMA);
         }
         return v.toString();
     }

@@ -1,0 +1,84 @@
+package io.docflow.engine.load;
+
+import io.docflow.api.Mapping;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
+import java.util.stream.Stream;
+
+/**
+ * Scans {@code mappings\} for {@code *.jar}, loads each under its OWN
+ * URLClassLoader (parent = the engine's loader so docflow-api classes are
+ * shared), and locates the Mapping implementation via {@link ServiceLoader}.
+ *
+ * <p>A broken jar is skipped with a WARN line and never crashes the app.
+ * Reloading is explicit: call {@link #reload()} from the UI/tray.</p>
+ */
+@Component
+public class MappingLoader {
+
+    private static final Logger log = LoggerFactory.getLogger(MappingLoader.class);
+
+    private final Path mappingsDir;
+    private volatile Map<String, LoadedMapping> byId = Map.of();
+
+    public MappingLoader(@Value("${docflow.mappings-dir:./mappings}") String dir) {
+        this.mappingsDir = Path.of(dir);
+    }
+
+    @jakarta.annotation.PostConstruct
+    public synchronized Map<String, LoadedMapping> reload() {
+        Map<String, LoadedMapping> next = new LinkedHashMap<>();
+        if (!Files.exists(mappingsDir)) {
+            log.info("Mappings directory {} does not exist — no modules loaded.", mappingsDir.toAbsolutePath());
+            byId = next;
+            return next;
+        }
+        try (Stream<Path> jars = Files.list(mappingsDir)) {
+            for (Path jar : (Iterable<Path>) jars.filter(p -> p.getFileName().toString().endsWith(".jar"))::iterator) {
+                try {
+                    URL url = jar.toUri().toURL();
+                    URLClassLoader cl = new URLClassLoader(new URL[]{ url }, Mapping.class.getClassLoader());
+                    ServiceLoader<Mapping> sl = ServiceLoader.load(Mapping.class, cl);
+                    int found = 0;
+                    for (Mapping<?, ?> m : sl) {
+                        @SuppressWarnings({"unchecked", "rawtypes"})
+                        Mapping<Object, Object> cast = (Mapping) m;
+                        String id = cast.id();
+                        if (id == null || id.isBlank()) {
+                            log.warn("Mapping in {} has empty id — skipping.", jar.getFileName());
+                            continue;
+                        }
+                        if (next.containsKey(id)) {
+                            log.warn("Duplicate mapping id {} in {} — keeping the first.", id, jar.getFileName());
+                            continue;
+                        }
+                        next.put(id, new LoadedMapping(id, cast, cl, jar.getFileName().toString()));
+                        log.info("Loaded mapping {} ({}) from {}", id, cast.name(), jar.getFileName());
+                        found++;
+                    }
+                    if (found == 0) {
+                        log.warn("No Mapping service found in {} — skipping.", jar.getFileName());
+                    }
+                } catch (Throwable t) {
+                    log.warn("Failed to load {} — skipping. Cause: {}", jar.getFileName(), t.getMessage());
+                }
+            }
+        } catch (IOException e) {
+            log.warn("Could not list {} — {}", mappingsDir, e.getMessage());
+        }
+        byId = Map.copyOf(next);
+        return byId;
+    }
+
+    public Collection<LoadedMapping> all() { return byId.values(); }
+    public Optional<LoadedMapping> byId(String id) { return Optional.ofNullable(byId.get(id)); }
+}

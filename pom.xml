@@ -12,11 +12,14 @@
   <name>Docflow</name>
   <description>Document transformation server</description>
 
+  <!-- Default build = docflow-api + docflow-engine + reference mapping modules.
+       The old atelier / YAML engine / package import / CLI v1 live behind the
+       -Plegacy profile below so they never ship in the Windows portable zip. -->
   <modules>
     <module>docflow-api</module>
-    <module>docflow-core</module>
-    <module>docflow-app</module>
-    <module>docflow-cli</module>
+    <module>docflow-engine</module>
+    <module>docflow-mapping-cra-facture</module>
+    <module>docflow-mapping-invoice-chain</module>
   </modules>
 
   <properties>
@@ -212,4 +215,18 @@
       </plugins>
     </pluginManagement>
   </build>
+
+  <profiles>
+    <!-- Frozen legacy stack: atelier + YAML engine + package import + v1 CLI.
+         Build with `mvn -Plegacy install` to re-include them. The Windows
+         portable zip (Phase 6) must NEVER activate this profile. -->
+    <profile>
+      <id>legacy</id>
+      <modules>
+        <module>docflow-core</module>
+        <module>docflow-app</module>
+        <module>docflow-cli</module>
+      </modules>
+    </profile>
+  </profiles>
 </project>

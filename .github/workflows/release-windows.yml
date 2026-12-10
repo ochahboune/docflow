@@ -1,0 +1,108 @@
+name: Portable Windows zip
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21 (Temurin, with jpackage)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # Install LibreOffice silently; used by the PDF converter at runtime.
+      - name: Install LibreOffice
+        shell: pwsh
+        run: |
+          choco install libreoffice-fresh --no-progress -y
+          echo "C:\Program Files\LibreOffice\program" >> $env:GITHUB_PATH
+
+      - name: Maven build (new stack only — legacy profile NOT activated)
+        shell: pwsh
+        run: mvn -B -ntp -DskipTests=false install
+
+      - name: Stage portable Docflow folder
+        shell: pwsh
+        run: |
+          mkdir dist
+          # 1. jpackage app-image (Docflow\Docflow.exe + bundled jlinked JRE)
+          jpackage `
+            --type app-image `
+            --name Docflow `
+            --app-version "$($env:GITHUB_REF_NAME -replace '^v','' -replace '[^0-9\.]','')" `
+            --input docflow-engine\target `
+            --main-jar docflow-engine.jar `
+            --main-class org.springframework.boot.loader.launch.JarLauncher `
+            --dest dist `
+            --java-options "-Xmx512m"
+          # 2. mappings\ with both reference modules
+          mkdir dist\Docflow\mappings
+          Copy-Item docflow-mapping-cra-facture\target\docflow-mapping-cra-facture-1.0.0.jar `
+                    dist\Docflow\mappings\
+          Copy-Item docflow-mapping-invoice-chain\target\docflow-mapping-invoice-chain-1.0.0.jar `
+                    dist\Docflow\mappings\
+          # 3. Empty data\, logs\, output\
+          mkdir dist\Docflow\data
+          mkdir dist\Docflow\logs
+          mkdir dist\Docflow\output
+          # 4. LibreOffice portable — copy the system install ("Writer-only" slim
+          #    build is a follow-up; this ships the full LibreOffice, roughly 650 MB).
+          Copy-Item "C:\Program Files\LibreOffice" dist\Docflow\libreoffice -Recurse
+          # 5. CLI entry point
+          @'
+          @echo off
+          "%~dp0Docflow.exe" %*
+          '@ | Out-File -Encoding ascii dist\Docflow\docflow-cli.bat
+          # 6. LISEZMOI
+          @'
+          Docflow — zip portable.
+
+          1. Décompressez ce dossier dans Documents (le chemin peut contenir des espaces et des accents).
+          2. Double-cliquez sur Docflow.exe — l’icône dans la zone système ouvre l’interface.
+          3. Vos fichiers vont dans output\, vos modules dans mappings\, les données dans data\.
+          4. Pour ajouter une transformation : glissez le jar dans mappings\ puis « Recharger les modules ».
+          5. Pour mettre à jour : remplacez le dossier, en gardant data\ et mappings\.
+          '@ | Out-File -Encoding utf8 dist\Docflow\LISEZMOI.txt
+
+      - name: Zip
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME -replace '^v',''
+          if (-not $version) { $version = 'dev' }
+          Compress-Archive dist\Docflow -DestinationPath "dist\Docflow-$version-win64.zip"
+          Get-ChildItem dist\*.zip
+
+      - name: Smoke-test the zip in a path with spaces and accents
+        shell: pwsh
+        run: |
+          $target = "$env:USERPROFILE\Documents\Mes outils\Docflow"
+          mkdir -Force "$target\.."
+          Expand-Archive (Get-ChildItem dist\*.zip | Select-Object -First 1).FullName `
+            -DestinationPath "$env:USERPROFILE\Documents\Mes outils"
+          # Launch the server in the background
+          $proc = Start-Process -FilePath "$target\Docflow.exe" -PassThru
+          Start-Sleep -Seconds 25
+          try {
+            $health = Invoke-RestMethod http://localhost:8080/api/v1/health
+            Write-Host ($health | ConvertTo-Json -Compress)
+            if ($health.pdf -ne $true) { throw "pdf: false — LibreOffice not detected" }
+            if ($health.mappings.Count -lt 2) { throw "expected 2 mappings, got $($health.mappings.Count)" }
+          } finally {
+            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip

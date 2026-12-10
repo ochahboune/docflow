@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <title th:text="${mapping.mapping().name()}">Docflow</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #f5f5f5; color: #222; }
+    header { background: #0f766e; color: white; padding: .75rem 1.25rem; }
+    header a { color: rgba(255,255,255,.9); text-decoration: none; }
+    header h1 { margin: 0; font-size: 1.05rem; }
+    main { max-width: 900px; margin: 1rem auto; padding: 0 1rem; }
+    .panel { background: white; border-radius: 8px; padding: 1rem; margin-bottom: .75rem; border: 1px solid #e2e8f0; }
+    .panel h2 { margin: 0 0 .5rem; font-size: .95rem; color: #0f766e; }
+    label { display: block; font-size: .85rem; font-weight: 500; margin-bottom: .2rem; color: #334155; }
+    input[type=text], input[type=number] { width: 100%; padding: .35rem .6rem; border: 1px solid #cbd5e1; border-radius: 4px; font-size: .9rem; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-bottom: .5rem; }
+    .drop-zone { border: 2px dashed #94a3b8; border-radius: 6px; padding: 1.25rem; text-align: center; color: #64748b; cursor: pointer; }
+    .drop-zone:hover { border-color: #0f766e; color: #0f766e; }
+    input[type=file] { display: none; }
+    button { padding: .5rem 1rem; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; background: #0f766e; color: white; }
+    .result-row { display: flex; justify-content: space-between; padding: .2rem 0; border-bottom: 1px solid #f1f5f9; font-size: .85rem; }
+    .check-pass { color: #15803d; }
+    .check-fail { color: #dc2626; }
+    .readonly { background: #f8fafc; color: #64748b; }
+    .hidden { display: none !important; }
+    .provisional { color: #94a3b8; font-size: .75rem; margin-left: .25rem; }
+  </style>
+</head>
+<body>
+<header>
+  <h1><a href="/">← transformations</a> &nbsp; / &nbsp; <span th:text="${mapping.mapping().name()}"></span></h1>
+</header>
+<main>
+  <div class="panel">
+    <h2>1. Document source (A)</h2>
+    <label>
+      <div class="drop-zone" id="dz"
+           ondragover="event.preventDefault();this.style.borderColor='#0f766e'"
+           ondragleave="this.style.borderColor='#94a3b8'"
+           ondrop="handleDrop(event)">
+        <div>Glissez un fichier <strong>.docx</strong> ou <strong>.pdf</strong></div>
+      </div>
+      <input type="file" id="f" accept=".docx,.pdf" onchange="extract(this.files[0])"/>
+    </label>
+  </div>
+
+  <div class="panel">
+    <h2>2. Valeurs cibles</h2>
+    <div class="row" th:each="f : ${fields}">
+      <div th:classappend="${f.role() == 'hidden'} ? 'hidden'">
+        <label th:text="${f.label()}">Label</label>
+        <input type="text"
+               th:id="${'in-' + f.name()}"
+               th:name="${f.name()}"
+               th:placeholder="${f.format()}"
+               th:value="${f.defaultValue()}"
+               th:readonly="${f.role() == 'computed' or f.role() == 'sequence'}"
+               th:classappend="${f.role() == 'computed' or f.role() == 'sequence'} ? 'readonly'"/>
+        <span th:if="${f.role() == 'sequence'}" class="provisional">(provisoire)</span>
+      </div>
+    </div>
+    <button onclick="render()">Générer DOCX + PDF</button>
+  </div>
+
+  <div class="panel" id="result" style="display:none">
+    <h2>3. Résultat</h2>
+    <div id="result-body"></div>
+    <div id="dl-links" style="margin-top:.5rem"></div>
+  </div>
+</main>
+
+<script th:inline="javascript">
+  /*<![CDATA[*/
+  const mappingId = /*[[${mapping.id()}]]*/ '';
+  let aBytesB64 = null;
+  let aFilename = null;
+
+  document.getElementById('dz').addEventListener('click', () => document.getElementById('f').click());
+  function handleDrop(e) { e.preventDefault(); extract(e.dataTransfer.files[0]); }
+
+  async function extract(file) {
+    if (!file) return;
+    aFilename = file.name;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    aBytesB64 = btoa(String.fromCharCode(...bytes));
+    const fd = new FormData(); fd.append('file', file);
+    const r = await fetch('/mapping/' + mappingId + '/extract', { method: 'POST', body: fd });
+    const vals = await r.json();
+    for (const [k, v] of Object.entries(vals)) {
+      const input = document.getElementById('in-' + k);
+      if (input && !input.readOnly) input.value = v;
+    }
+  }
+
+  async function render() {
+    if (!aBytesB64) { alert('Déposez d\'abord un document A.'); return; }
+    const inputs = {};
+    document.querySelectorAll('[id^="in-"]').forEach(el => {
+      if (!el.readOnly) inputs[el.name] = el.value;
+    });
+    // Convert base64 back to binary via a transport-friendly JSON body.
+    const body = { inputs: inputs, filename: aFilename, aBase64: aBytesB64 };
+    const r = await fetch('/mapping/' + mappingId + '/render', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(body)
+    });
+    const data = await r.json();
+    const panel = document.getElementById('result');
+    const body2 = document.getElementById('result-body');
+    const links = document.getElementById('dl-links');
+    panel.style.display = '';
+    let html = '';
+    if (data.checks) {
+      for (const c of data.checks) {
+        html += '<div class="result-row"><span>' + c.name + '</span>' +
+          '<span class="' + (c.passed ? 'check-pass' : 'check-fail') + '">' +
+          (c.passed ? '✓' : '✗ ' + (c.message || '')) + '</span></div>';
+      }
+    }
+    for (const [k, v] of Object.entries(data.target || {})) {
+      html += '<div class="result-row"><span>' + k + '</span><span>' + v + '</span></div>';
+    }
+    body2.innerHTML = html;
+    if (data.ok) {
+      links.innerHTML =
+        '<a href="' + data.docxUrl + '" style="background:#0f766e;color:white;padding:.4rem .8rem;border-radius:4px;text-decoration:none">DOCX</a>' +
+        (data.pdfUrl ? '&nbsp;<a href="' + data.pdfUrl + '" style="background:#0f766e;color:white;padding:.4rem .8rem;border-radius:4px;text-decoration:none">PDF</a>' : '');
+    }
+  }
+  /*]]>*/
+</script>
+</body>
+</html>

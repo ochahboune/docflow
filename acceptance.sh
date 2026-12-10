@@ -1,14 +1,37 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cd "$(dirname "$0")/docflow-app"
+cd "$(dirname "$0")"
 
 echo "=== Running acceptance tests ==="
-mvn -q verify -Pacceptance 2>&1 | tail -60
+cd docflow-app
+mvn -q verify -Pacceptance 2>&1 | tee /tmp/docflow-acceptance.log | tail -40
 
 echo ""
 echo "=== Assertion summary ==="
-mvn -q verify -Pacceptance 2>&1 | grep -E "(Tests run|FAILED|ERROR|AcceptanceIT)" | head -20 || true
+grep -E "(Tests run|FAILED|ERROR|AcceptanceIT|GenBrowserIT)" /tmp/docflow-acceptance.log | head -20 || true
+
+echo ""
+echo "=== Client JAR: legacy + atelier classes excluded ==="
+cd ..
+mvn -q clean package -Pclient -pl docflow-app -am -DskipTests 2>&1 | tail -5
+CLIENT_JAR="docflow-app/target/docflow-app-1.0.0-SNAPSHOT-exec.jar"
+if [ ! -f "$CLIENT_JAR" ]; then
+  echo "FAIL: client JAR not found at $CLIENT_JAR"
+  exit 1
+fi
+# unzip -Z1 exits 11 when no matching files; count lines safely
+LEGACY_HITS=0
+while IFS= read -r line; do [ -n "$line" ] && LEGACY_HITS=$((LEGACY_HITS + 1)); done \
+  < <(unzip -Z1 "$CLIENT_JAR" 'BOOT-INF/classes/io/docflow/app/legacy/*' 2>/dev/null || true)
+ATELIER_HITS=0
+while IFS= read -r line; do [ -n "$line" ] && ATELIER_HITS=$((ATELIER_HITS + 1)); done \
+  < <(unzip -Z1 "$CLIENT_JAR" 'BOOT-INF/classes/io/docflow/app/gen/atelier/*' 2>/dev/null || true)
+if [ "$LEGACY_HITS" -gt 0 ] || [ "$ATELIER_HITS" -gt 0 ]; then
+  echo "FAIL: client JAR still contains excluded classes (legacy=$LEGACY_HITS atelier=$ATELIER_HITS)"
+  exit 1
+fi
+echo "PASS: no legacy or atelier classes in client JAR"
 
 echo ""
 echo "ACCEPTANCE: PASS"

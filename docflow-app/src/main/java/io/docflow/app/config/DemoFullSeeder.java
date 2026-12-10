@@ -333,7 +333,7 @@ public class DemoFullSeeder implements CommandLineRunner {
         validated.setDefinition(MAPPING_YAML);
         validated.setFailingFields("");
         validated.setCorrectionRounds(0);
-        validated.setGenerator("claude");
+        validated.setGenerator("manual");
         validated.setCreatedAt(LocalDateTime.now().minusDays(7));
         mappingRepo.save(validated);
 
@@ -344,7 +344,7 @@ public class DemoFullSeeder implements CommandLineRunner {
         stale.setDefinition(MAPPING_YAML);
         stale.setFailingFields("tva");
         stale.setCorrectionRounds(1);
-        stale.setGenerator("claude");
+        stale.setGenerator("manual");
         stale.setCreatedAt(LocalDateTime.now().minusDays(6));
         mappingRepo.save(stale);
     }

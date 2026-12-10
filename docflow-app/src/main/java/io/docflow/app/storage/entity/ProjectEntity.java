@@ -21,7 +21,7 @@ public class ProjectEntity {
     private String name;
 
     @Column(name = "cloud_policy", nullable = false, length = 20)
-    private String cloudPolicy = "claude";
+    private String cloudPolicy = "static";
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();

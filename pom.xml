@@ -15,11 +15,13 @@
   <!-- Default build = docflow-api + docflow-engine + reference mapping modules.
        The old atelier / YAML engine / package import / CLI v1 live behind the
        -Plegacy profile below so they never ship in the Windows portable zip. -->
+  <!-- Order matters: the engine's integration tests load real mapping jars
+       from the siblings' target/ directories, so those must build first. -->
   <modules>
     <module>docflow-api</module>
-    <module>docflow-engine</module>
     <module>docflow-mapping-cra-facture</module>
     <module>docflow-mapping-invoice-chain</module>
+    <module>docflow-engine</module>
   </modules>
 
   <properties>

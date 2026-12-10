@@ -76,13 +76,15 @@ public class AtelierService {
     public void loadDocumentBExpected(byte[] bytes, String filename) throws Exception {
         Files.write(workspaceDir.resolve("doc-b-expected-name.txt"), filename.getBytes());
         Files.write(workspaceDir.resolve("doc-b-expected" + ext(filename)), bytes);
-        // Also seed/overwrite the Word template with the same bytes so clicks can replace
-        // values with {{field}} without a separate upload. DOCX only — PDF can't host
-        // {{field}} placeholders. Users wanting a different template still use loadDocumentB.
-        if (".docx".equalsIgnoreCase(ext(filename))) {
+        // Phase 2: if no explicit template has been uploaded yet, seed it from B attendu
+        // so operators don't have to upload a second file. A pre-existing template (uploaded
+        // via loadDocumentB) is left untouched — the advanced path still works. DOCX only,
+        // since {{field}} placeholders can't live in a PDF.
+        Path templatePath = workspaceDir.resolve("template.docx");
+        if (".docx".equalsIgnoreCase(ext(filename)) && !Files.exists(templatePath)) {
             Files.write(workspaceDir.resolve("doc-b-name.txt"), filename.getBytes());
             Files.write(workspaceDir.resolve("doc-b" + ext(filename)), bytes);
-            Files.write(workspaceDir.resolve("template.docx"), bytes);
+            Files.write(templatePath, bytes);
         }
     }
 

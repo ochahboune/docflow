@@ -146,13 +146,17 @@ public class ClientRunService {
             fieldLabels.put(f.getName(), lbl);
         }
 
-        // Distinguish "doc never dropped" (FROM_A keys absent) from "dropped but field not found" (key present, blank)
-        boolean docDropped = logic.getFields().stream()
-            .filter(f -> !f.isCollection() && f.getSource() == FieldSource.FROM_A)
-            .anyMatch(f -> fieldInputs.containsKey(f.getName()));
-        if (!docDropped) {
-            // No FROM_A keys at all → doc not yet dropped → show placeholder, no red
-            return new ClientRunResult(0, Map.of(), List.of(), false, false, true, List.of(), fieldLabels);
+        // Distinguish "doc never dropped" (FROM_A keys absent) from "dropped but field not found" (key present, blank).
+        // If the logic defines no FROM_A fields at all, there's no doc to drop — proceed directly.
+        boolean hasFromAFields = logic.getFields().stream()
+            .anyMatch(f -> !f.isCollection() && f.getSource() == FieldSource.FROM_A);
+        if (hasFromAFields) {
+            boolean docDropped = logic.getFields().stream()
+                .filter(f -> !f.isCollection() && f.getSource() == FieldSource.FROM_A)
+                .anyMatch(f -> fieldInputs.containsKey(f.getName()));
+            if (!docDropped) {
+                return new ClientRunResult(0, Map.of(), List.of(), false, false, true, List.of(), fieldLabels);
+            }
         }
 
         List<Map<String, String>> fromAErrors = new ArrayList<>();
@@ -256,6 +260,7 @@ public class ClientRunService {
 
         // Render DOCX if template available
         byte[] docxBytes = null;
+        byte[] pdfBytes  = null;
         if (contents.templateDocx() != null) {
             try {
                 Map<String, Object> renderValues = new LinkedHashMap<>(evalResult.values());
@@ -270,14 +275,22 @@ public class ClientRunService {
                 docxBytes = GenDocxRenderer.render(
                     contents.templateDocx(), renderValues,
                     evalResult.computedCollections(), configs);
-                if (docxBytes != null) storeFile(packageId, sequence, "docx", docxBytes);
+                if (docxBytes != null) {
+                    storeFile(packageId, sequence, "docx", docxBytes);
+                    // Phase 4: eagerly convert to PDF so downloads are instant for both formats.
+                    // Returns null when LibreOffice isn't installed — not an error, DOCX still works.
+                    try {
+                        pdfBytes = GenPdfConverter.convert(docxBytes);
+                        if (pdfBytes != null) storeFile(packageId, sequence, "pdf", pdfBytes);
+                    } catch (Exception ignored) {}
+                }
             } catch (Exception ignored) {}
         }
 
         // Write history record
         storeRunRecord(packageId, sequence, computed, allPassed);
 
-        return new RenderResult(sequence, docxBytes, computed);
+        return new RenderResult(sequence, docxBytes, pdfBytes, computed);
     }
 
     // ---- downloads ---------------------------------------------------------

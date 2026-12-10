@@ -215,6 +215,183 @@ public class AtelierService {
         setExpectedValue(fieldName, expectedValue != null ? expectedValue : originalText);
     }
 
+    /**
+     * B-side click → full field definition. Adds the field to logic.yaml
+     * (inferring FROM_A when the value is present in doc-A, else INPUT),
+     * adds a customer.yaml reader if FROM_A, inserts the {{field}} placeholder
+     * in the template, and records the expected value.
+     *
+     * <p>If the field already exists in logic.yaml, only the placeholder +
+     * expected value are updated — the YAML definitions are left untouched.</p>
+     */
+    public ClickBResult defineFieldFromBClick(String fieldName, String clickedText) throws Exception {
+        String logicYaml    = getLogicYaml();
+        String customerYaml = getCustomerYaml();
+        if (logicYaml.isBlank()) logicYaml = "version: \"1\"\nname: \"\"\nfields: []\nchecks: []\n";
+        if (customerYaml.isBlank()) customerYaml = "version: \"1\"\nreaders: []\ncollection_readers: []\n";
+
+        TransformLogic logic = TransformLogic.parse(logicYaml);
+        boolean exists = logic.getFields().stream()
+            .anyMatch(f -> fieldName.equals(f.getName()));
+
+        boolean fieldCreated  = false;
+        boolean readerCreated = false;
+        String  source = "input";
+        FieldType type = guessType(clickedText);
+
+        if (!exists) {
+            // Infer source: is the clicked value present in ex-01 doc A?
+            String docALine = findLineInDocA(clickedText);
+            if (docALine != null) {
+                source = "from_a";
+                String label = extractLabel(docALine, clickedText);
+                String readerSnippet = buildReaderSnippet(fieldName, label, type);
+                customerYaml = addReaderToCustomerYamlText(customerYaml, readerSnippet);
+                try { Files.writeString(workspaceDir.resolve("customer.yaml"), customerYaml); }
+                catch (IOException e) { throw new UncheckedIOException(e); }
+                readerCreated = true;
+
+                String fieldSnippet = buildFieldSnippet(fieldName, type, "from_a", null, null);
+                logicYaml = addFieldToLogicYamlText(logicYaml, fieldSnippet);
+            } else {
+                source = "input";
+                String fieldSnippet = buildFieldSnippet(fieldName, type, "input", clickedText, null);
+                logicYaml = addFieldToLogicYamlText(logicYaml, fieldSnippet);
+            }
+            try { Files.writeString(workspaceDir.resolve("logic.yaml"), logicYaml); }
+            catch (IOException e) { throw new UncheckedIOException(e); }
+            fieldCreated = true;
+        } else {
+            // Field already exists — reuse its source + type for the result
+            for (FieldDef f : logic.getFields()) {
+                if (fieldName.equals(f.getName())) {
+                    source = f.getSource() != null ? f.getSource().name().toLowerCase() : "input";
+                    if (f.getType() != null) type = f.getType();
+                    break;
+                }
+            }
+        }
+
+        // Insert placeholder in template + record expected value for ex-01
+        insertPlaceholderInTemplate(fieldName, clickedText, clickedText);
+
+        String msg = fieldCreated
+            ? "Champ « " + fieldName + " » créé (" + source + ") et modèle mis à jour."
+            : "Champ « " + fieldName + " » déjà défini — modèle mis à jour.";
+        return new ClickBResult(fieldName, source, type.name().toLowerCase(),
+            fieldCreated, readerCreated, msg);
+    }
+
+    /** Returns the full line of ex-01's doc A that contains the given text, or null. */
+    private String findLineInDocA(String clickedText) {
+        if (clickedText == null || clickedText.isBlank()) return null;
+        byte[] docA = loadDocAFor("ex-01");
+        if (docA == null) return null;
+        String name = docANameFor("ex-01");
+        String extL = ext(name);
+        try {
+            CustomerConfig empty = new CustomerConfig();
+            // We only need lines for label extraction; use the extractor's own line splitting.
+            // Re-use DocxExtractor/PdfExtractor by extracting raw lines via internal helper.
+            String text;
+            if (".pdf".equals(extL)) {
+                try (var pd = org.apache.pdfbox.Loader.loadPDF(docA)) {
+                    var stripper = new org.apache.pdfbox.text.PDFTextStripper();
+                    stripper.setSortByPosition(true);
+                    text = stripper.getText(pd);
+                }
+            } else {
+                // DOCX or anything else — read paragraph text
+                try (XWPFDocument d = new XWPFDocument(new ByteArrayInputStream(docA))) {
+                    StringBuilder sb = new StringBuilder();
+                    for (var p : d.getParagraphs()) sb.append(p.getText()).append('\n');
+                    text = sb.toString();
+                }
+            }
+            for (String ln : text.split("\n", -1)) {
+                if (ln.contains(clickedText)) return ln;
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    static String buildFieldSnippet(String name, FieldType type, String source,
+                                    String defaultValue, String formula) {
+        StringBuilder s = new StringBuilder();
+        s.append("  - name: ").append(name).append('\n');
+        s.append("    type: ").append(type.name().toLowerCase()).append('\n');
+        s.append("    source: ").append(source).append('\n');
+        if (defaultValue != null) s.append("    default: \"").append(escapeYaml(defaultValue)).append("\"\n");
+        if (formula != null)      s.append("    formula: \"").append(escapeYaml(formula)).append("\"\n");
+        return s.toString();
+    }
+
+    static String buildReaderSnippet(String fieldName, String label, FieldType type) {
+        StringBuilder s = new StringBuilder();
+        s.append("  - field: ").append(fieldName).append('\n');
+        if (label != null && !label.isBlank())
+            s.append("    label: \"").append(escapeYaml(label)).append("\"\n");
+        s.append("    where: same_line\n");
+        s.append("    type: ").append(type.name().toLowerCase()).append('\n');
+        return s.toString();
+    }
+
+    private static String escapeYaml(String s) { return s.replace("\\", "\\\\").replace("\"", "\\\""); }
+
+    /** Appends a field entry to the <code>fields:</code> list in the given logic.yaml text. */
+    static String addFieldToLogicYamlText(String yaml, String fieldSnippet) {
+        return addEntryToListText(yaml, "fields", fieldSnippet);
+    }
+
+    /** Appends a reader entry to the <code>readers:</code> list in the given customer.yaml text. */
+    static String addReaderToCustomerYamlText(String yaml, String readerSnippet) {
+        return addEntryToListText(yaml, "readers", readerSnippet);
+    }
+
+    /**
+     * Shared logic: finds a top-level `key:` line; if it's `key: []` replaces that
+     * with `key:\n<snippet>`, otherwise inserts snippet before the next top-level key.
+     */
+    private static String addEntryToListText(String yaml, String key, String snippet) {
+        String normalized = yaml.endsWith("\n") ? yaml : yaml + "\n";
+        String[] lines = normalized.split("\n", -1);
+        int keyIdx = -1;
+        for (int i = 0; i < lines.length; i++) {
+            if (lines[i].matches("^" + key + ":.*")) { keyIdx = i; break; }
+        }
+        if (keyIdx < 0) {
+            return normalized + key + ":\n" + snippet;
+        }
+        // `key: []` → make it an actual list
+        if (lines[keyIdx].matches("^" + key + ":\\s*\\[\\s*\\]\\s*$")) {
+            lines[keyIdx] = key + ":";
+            StringBuilder out = new StringBuilder();
+            for (int i = 0; i <= keyIdx; i++) out.append(lines[i]).append('\n');
+            out.append(snippet);
+            for (int i = keyIdx + 1; i < lines.length; i++) {
+                out.append(lines[i]);
+                if (i < lines.length - 1) out.append('\n');
+            }
+            return out.toString();
+        }
+        // Existing non-empty list: find next top-level key (line not starting with whitespace
+        // and not blank, with letters/underscore + `:`), insert snippet before it.
+        int insertIdx = lines.length;
+        for (int i = keyIdx + 1; i < lines.length; i++) {
+            String ln = lines[i];
+            if (ln.isEmpty() || ln.startsWith(" ") || ln.startsWith("\t") || ln.startsWith("-")) continue;
+            if (ln.matches("^[A-Za-z_][A-Za-z_0-9]*:.*")) { insertIdx = i; break; }
+        }
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < insertIdx; i++) out.append(lines[i]).append('\n');
+        out.append(snippet);
+        for (int i = insertIdx; i < lines.length; i++) {
+            out.append(lines[i]);
+            if (i < lines.length - 1) out.append('\n');
+        }
+        return out.toString();
+    }
+
     // ---- test runners -------------------------------------------------------
 
     /** Runs the test for ex-01 (backward-compat single-example mode). */

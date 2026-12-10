@@ -197,7 +197,19 @@
       method: 'POST',
       headers: {'Content-Type': 'application/x-www-form-urlencoded', [getTokenHeader()]: getToken()},
       body: new URLSearchParams({fieldName, clickedText, expectedValue: clickedText})
-    }).then(r => r.text()).then(msg => showNotification(msg));
+    }).then(r => r.json()).then(data => {
+      if (data.error) { showNotification('Erreur : ' + data.error); return; }
+      showNotification(data.message || ('Champ ' + data.field + ' inséré.'));
+      // Reload YAML editors so the user sees the new field entry
+      fetch('/atelier/logic-yaml').then(r => r.text()).then(t => {
+        document.getElementById('logic-yaml-editor').value = t;
+      });
+      if (data.readerCreated) {
+        fetch('/atelier/customer-yaml').then(r => r.text()).then(t => {
+          document.getElementById('customer-yaml-editor').value = t;
+        });
+      }
+    });
   }
 
   function uploadDoc(input, side) {

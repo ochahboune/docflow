@@ -157,16 +157,22 @@ public class AtelierController {
 
     @PostMapping("/click-b")
     @ResponseBody
-    public ResponseEntity<String> clickB(
+    public ResponseEntity<Map<String, Object>> clickB(
             @RequestParam String fieldName,
             @RequestParam String clickedText,
             @RequestParam(required = false) String expectedValue) {
         try {
-            service.insertPlaceholderInTemplate(fieldName, clickedText,
-                expectedValue != null ? expectedValue : clickedText);
-            return ResponseEntity.ok("Champ {{" + fieldName + "}} inséré dans le modèle.");
+            ClickBResult r = service.defineFieldFromBClick(fieldName, clickedText);
+            return ResponseEntity.ok(Map.of(
+                "field",         r.fieldName(),
+                "source",        r.source(),
+                "type",          r.type(),
+                "fieldCreated",  r.fieldCreated(),
+                "readerCreated", r.readerCreated(),
+                "message",       r.message()
+            ));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body("Erreur : " + e.getMessage());
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
     }
 

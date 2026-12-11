@@ -15,19 +15,30 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-JAR="$ROOT/docflow-engine/target/docflow-engine.jar"
 TMP=$(mktemp -d /tmp/docflow-obf-smoke-XXXX)
-trap 'kill $(jobs -p) 2>/dev/null; rm -rf "$TMP"' EXIT
+# Save/restore the committed pub so this script leaves no trace in the tree.
+COMMITTED_PUB="$ROOT/docflow-engine/src/main/resources/docflow.pub"
+BACKUP_PUB="$TMP/docflow.pub.committed"
+cp "$COMMITTED_PUB" "$BACKUP_PUB"
+trap 'cp "$BACKUP_PUB" "$COMMITTED_PUB"; kill $(jobs -p) 2>/dev/null; rm -rf "$TMP"' EXIT
 
 echo "=== Staging obfuscated engine + licence + mappings in $TMP ==="
 mkdir -p "$TMP/mappings" "$TMP/data" "$TMP/output" "$TMP/logs"
-cp "$JAR" "$TMP/docflow-engine.jar"
 cp docflow-engine/mappings/docflow-mapping-cra-facture-*.jar "$TMP/mappings/"
 
-# Mint a test keypair + signed licence so /issue + /cancel are not blocked.
+# Mint a test keypair whose PUB we bake into the obfuscated jar — release
+# builds IGNORE --docflow.licence.public-key-file by design (BuildFlags
+# lockdown), so to get a valid signature we must change what's compiled in.
 java -jar "$ROOT/docflow-licence-cli/target/docflow-licence.jar" init \
     --key "$TMP/keys" --name smoke <<<"test-passphrase-123
 test-passphrase-123"
+cp "$TMP/keys/smoke.pub" "$COMMITTED_PUB"
+
+echo "=== Rebuilding obfuscated engine with the smoke pub baked in ==="
+mvn -q -pl docflow-engine clean package -Pobfuscate -DskipTests 2>&1 | tail -3
+JAR="$ROOT/docflow-engine/target/docflow-engine.jar"
+cp "$JAR" "$TMP/docflow-engine.jar"
+
 java -jar "$ROOT/docflow-licence-cli/target/docflow-licence.jar" issue \
     --key "$TMP/keys/smoke.priv.pem" \
     --client "Smoke Test Co" --until 2029-12-31 \
@@ -42,7 +53,6 @@ java -jar "$TMP/docflow-engine.jar" \
     --docflow.data-dir="$TMP/data" \
     --docflow.output-dir="$TMP/output" \
     --docflow.log-dir="$TMP/logs" \
-    --docflow.licence.public-key-file="$TMP/keys/smoke.pub" \
     > "$TMP/engine.log" 2>&1 &
 ENGINE_PID=$!
 

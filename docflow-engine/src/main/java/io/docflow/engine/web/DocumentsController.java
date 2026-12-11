@@ -22,12 +22,15 @@ public class DocumentsController {
     private final DocumentService                       service;
     private final LicenceService                        licence;
     private final io.docflow.engine.backup.BackupService backup;
+    private final io.docflow.engine.modules.ModuleInstallService modules;
 
     public DocumentsController(DocumentService service, LicenceService licence,
-                               io.docflow.engine.backup.BackupService backup) {
+                               io.docflow.engine.backup.BackupService backup,
+                               io.docflow.engine.modules.ModuleInstallService modules) {
         this.service = service;
         this.licence = licence;
         this.backup = backup;
+        this.modules = modules;
     }
 
     /** Guard that blocks state-changing endpoints when the licence is
@@ -52,6 +55,20 @@ public class DocumentsController {
             @RequestParam(defaultValue = "false") boolean force) {
         ResponseEntity<Map<String, Object>> blocked = readOnlyGuard();
         if (blocked != null) return blocked;
+        // "À valider" gate: after a major-version bump the module is locked
+        // to drafts only until the operator validates it in À propos.
+        try {
+            String mappingId = service.mappingIdOfDraft(id);
+            if (mappingId != null && modules.isPendingValidation(mappingId)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "error", "Modèle « " + mappingId + " » en attente de "
+                           + "validation (version majeure installée). "
+                           + "Cliquez « Valider ce modèle » dans À propos "
+                           + "pour reprendre l'émission."));
+            }
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage()));
+        }
         try {
             DocumentService.IssueResult res = service.issue(id, force);
             if (!res.ok() && res.warning() != null) {

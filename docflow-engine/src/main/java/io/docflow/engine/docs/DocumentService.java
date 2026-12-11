@@ -159,6 +159,13 @@ public class DocumentService {
         return new DraftResult(true, null, saved, targetMap, checks, pdfPath != null);
     }
 
+    /** Return the mapping id for a draft id, or {@code null} if the draft is
+     *  unknown. Used by the issue endpoint to look up the mapping before it
+     *  decides whether a pending-validation gate applies. */
+    public String mappingIdOfDraft(String draftId) {
+        return store.findById(draftId).map(DocumentStore.Document::mappingId).orElse(null);
+    }
+
     /** Allocate the next number for the mapping's sequence, re-render the
      *  template WITHOUT watermark, replace files, flip the draft to EMISE —
      *  all in one atomic sequence transaction. */

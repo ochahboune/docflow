@@ -219,17 +219,66 @@ public final class Cli {
 
     private static void list(List<String> args) {
         Path db = requiredDbPath(args);
+        // --expiring 60d → only rows whose expiresAt is within N days from
+        // today. Prints a ready-to-send French reminder sentence per client,
+        // so support staff can forward it verbatim.
+        Integer windowDays = parseExpiringWindow(flag(args, "--expiring", null));
+        LocalDate today = LocalDate.now();
         try (Registry reg = new Registry(db)) {
             List<Registry.Row> rows = reg.list();
             if (rows.isEmpty()) { System.out.println("(empty registry)"); return; }
+            boolean any = false;
             for (Registry.Row r : rows) {
-                System.out.printf("%s  %-30s  %s  %s%n",
-                    r.id(),
-                    r.client(),
-                    r.expiresAt(),
-                    String.join(",", r.allowedMappings()));
+                if (windowDays != null) {
+                    LocalDate exp = LocalDate.parse(r.expiresAt());
+                    long days = exp.toEpochDay() - today.toEpochDay();
+                    if (days < 0 || days > windowDays) continue;
+                    any = true;
+                    System.out.printf("%s  %-30s  %s  (%d jour%s)%n",
+                        r.id(), r.client(), r.expiresAt(), days, days > 1 ? "s" : "");
+                    String fr = exp.format(java.time.format.DateTimeFormatter
+                        .ofPattern("dd/MM/yyyy"));
+                    System.out.printf("  Rappel : « Bonjour %s, votre licence Docflow "
+                        + "arrive à échéance le %s. Pour éviter toute interruption, "
+                        + "merci de nous confirmer le renouvellement avant cette date. »%n%n",
+                        r.client(), fr);
+                } else {
+                    any = true;
+                    System.out.printf("%s  %-30s  %s  %s%n",
+                        r.id(), r.client(), r.expiresAt(),
+                        String.join(",", r.allowedMappings()));
+                }
+            }
+            if (windowDays != null && !any) {
+                System.out.printf("Aucune licence n'expire dans les %d prochains jours.%n",
+                    windowDays);
             }
         }
+    }
+
+    /** Accepts {@code 60d}, {@code 60}, {@code 2w}, {@code 1m}. {@code null}
+     *  = feature off. */
+    private static Integer parseExpiringWindow(String v) {
+        if (v == null || v.isBlank()) return null;
+        String s = v.trim().toLowerCase();
+        int n;
+        char unit = 'd';
+        if (!Character.isDigit(s.charAt(s.length() - 1))) {
+            unit = s.charAt(s.length() - 1);
+            s = s.substring(0, s.length() - 1);
+        }
+        try { n = Integer.parseInt(s); }
+        catch (NumberFormatException e) {
+            System.err.println("Invalid --expiring value: " + v);
+            System.exit(12);
+            return null;
+        }
+        return switch (unit) {
+            case 'd' -> n;
+            case 'w' -> n * 7;
+            case 'm' -> n * 30;
+            default  -> { System.err.println("Invalid --expiring unit: " + unit); System.exit(12); yield n; }
+        };
     }
 
     private static void show(List<String> args) {

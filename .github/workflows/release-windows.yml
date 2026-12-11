@@ -31,16 +31,63 @@ jobs:
         shell: pwsh
         run: mvn -B -ntp -DskipTests=false install
 
+      - name: Keep the DEV engine jar aside for the licence-flow smoke
+        # Release builds LOCK OUT the licence + module public-key override
+        # properties (see BuildFlags.java) so a client cannot graft a foreign
+        # trust anchor via a CLI flag. We still need to exercise the override
+        # path — so we keep the un-obfuscated `mvn install` jar as a TEST
+        # build. The release-build lockdown is proven separately below.
+        shell: pwsh
+        run: |
+          Copy-Item docflow-engine/target/docflow-engine.jar `
+                    docflow-engine/target/docflow-engine-test.jar -Force
+
+      - name: Licence-flow smoke on the TEST build (overrides allowed)
+        shell: pwsh
+        run: |
+          $cli = "$env:GITHUB_WORKSPACE\docflow-licence-cli\target\docflow-licence.jar"
+          $tmp = "$env:RUNNER_TEMP\licence-flow"
+          New-Item -ItemType Directory -Force -Path $tmp,"$tmp\data","$tmp\mappings" | Out-Null
+          "testbuildpass!!!!`ntestbuildpass!!!!" | & java -jar $cli init --key $tmp --name tb
+          "testbuildpass!!!!" | & java -jar $cli issue `
+            --key "$tmp\tb.priv.pem" --client "CI test" --until 2029-01-01 `
+            --allow '*' --out "$tmp\data\licence.json"
+          $p = Start-Process -FilePath java -PassThru -NoNewWindow `
+            -ArgumentList @(
+              "-Dserver.port=8941",
+              "-Ddocflow.data-dir=$tmp\data",
+              "-Ddocflow.mappings-dir=$tmp\mappings",
+              "-Ddocflow.output-dir=$tmp\output",
+              "-Ddocflow.log-dir=$tmp\logs",
+              "-Ddocflow.licence.public-key-file=$tmp\tb.pub",
+              "-jar","docflow-engine\target\docflow-engine-test.jar"
+            )
+          $h = $null
+          for ($i = 0; $i -lt 30; $i++) {
+            Start-Sleep 2
+            try { $h = Invoke-RestMethod http://localhost:8941/api/v1/health; break } catch {}
+          }
+          try {
+            if (-not $h) { throw "test engine never came up" }
+            Write-Host ($h | ConvertTo-Json -Compress)
+            if ($h.licence.status -ne 'OK') { throw "TEST build did not honour override; status=$($h.licence.status)" }
+            if ($h.licence.readOnly -ne $false) { throw "TEST build readOnly despite OK licence" }
+          } finally {
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          }
+
       - name: Re-build engine with ProGuard obfuscation
         # Runs AFTER the full install above, so the fat jar in
         # docflow-engine/target/ is the OBFUSCATED one.
         shell: pwsh
         run: mvn -B -ntp -pl docflow-engine -am clean package -Pobfuscate -DskipTests
 
-      - name: Pin PRODUCTION public key (from secret) — mandatory for releases
-        # The release jar MUST embed the production public key. For tag-based
-        # runs (releases) we fail loudly if the secret is missing; for PR / push
-        # runs we fall back to the committed dev key with a warning.
+      - name: Pin public key — tag release uses secret, else CI-generated
+        # Tag release: embed the production public key from the secret (must
+        # be set; abort if absent). Non-tag runs (workflow_dispatch / PR):
+        # generate a CI keypair and bake its pub so subsequent smokes can
+        # mint licences the shipped jar accepts without any client-side
+        # override. In both cases the jar is REBUILT so the pub is baked in.
         shell: pwsh
         env:
           DOCFLOW_LICENCE_PUBKEY: ${{ secrets.DOCFLOW_LICENCE_PUBKEY }}
@@ -50,12 +97,33 @@ jobs:
             Set-Content -Path docflow-engine/src/main/resources/docflow.pub `
                         -Value $env:DOCFLOW_LICENCE_PUBKEY -Encoding ASCII
             Write-Host "Embedded production public key from secret."
+            if ($isTag) {
+              # Smokes cannot mint a licence the prod jar accepts (we don't
+              # have the prod priv on CI). Mark so the smokes relax to NONE.
+              "CI_HAS_PROD_PUB=1" | Out-File -Append -Encoding ascii $env:GITHUB_ENV
+            }
           } elseif ($isTag) {
             throw "secrets.DOCFLOW_LICENCE_PUBKEY is required for tag releases."
           } else {
-            Write-Warning "No DOCFLOW_LICENCE_PUBKEY secret — using committed dev key. Do NOT ship this jar."
+            $ciKeys = "$env:RUNNER_TEMP\ci-keys"
+            New-Item -ItemType Directory -Force -Path $ciKeys | Out-Null
+            $cli = "$env:GITHUB_WORKSPACE\docflow-licence-cli\target\docflow-licence.jar"
+            "secretpassphrase`nsecretpassphrase" | & java -jar $cli init --key $ciKeys --name ci
+            Copy-Item "$ciKeys\ci.pub" docflow-engine/src/main/resources/docflow.pub -Force
+            "CI_LICENCE_PRIV=$ciKeys\ci.priv.pem" | Out-File -Append -Encoding ascii $env:GITHUB_ENV
+            "CI_LICENCE_PUB=$ciKeys\ci.pub"       | Out-File -Append -Encoding ascii $env:GITHUB_ENV
+            Write-Host "No DOCFLOW_LICENCE_PUBKEY secret — baked CI pub key. Do NOT ship this jar."
           }
           mvn -B -ntp -pl docflow-engine clean package -Pobfuscate -DskipTests
+
+      - name: Lockdown smoke — release jar must IGNORE --docflow.licence.public-key-file
+        # Signs a licence under a FOREIGN key and launches the obfuscated jar
+        # with --docflow.licence.public-key-file=<foreign.pub>. Expectation:
+        # the override is ignored, the foreign signature does not verify
+        # against the baked-in key, licence status = INVALID_SIGNATURE and
+        # the engine is read-only. Protects the BuildFlags gate from drift.
+        shell: bash
+        run: bash scripts/release-key-lockdown-smoke.sh
 
       - name: Verify embedded key is NOT the test key
         # Protects against a CI-side mistake: the dev/test private key could
@@ -215,19 +283,21 @@ jobs:
           Expand-Archive (Get-ChildItem dist\*.zip | Select-Object -First 1).FullName `
             -DestinationPath "$env:USERPROFILE\Documents\Mes outils accentués"
 
-          # Mint a CI test licence using the BUILD-WORKSPACE licence CLI —
-          # NEVER the installed product (which must not carry key material
-          # or issuing capability; see release-audit.sh assertion).
+          # Reuse the CI keypair baked into the release jar at the Pin-public-key
+          # step. No client-side --docflow.licence.public-key-file override is
+          # used: release builds ignore that flag (BuildFlags lockdown).
           $licenceCli = Join-Path $env:GITHUB_WORKSPACE "docflow-licence-cli\target\docflow-licence.jar"
-          "secretpassphrase`nsecretpassphrase" | & java -jar $licenceCli `
-            init --key "$target\data\keys" --name ci
-          "secretpassphrase" | & java -jar $licenceCli `
-            issue --key "$target\data\keys\ci.priv.pem" --client "CI" --until 2029-01-01 `
-                  --allow '*' --out "$target\data\licence.json"
+          New-Item -ItemType Directory -Force -Path "$target\data" | Out-Null
+          if ($env:CI_LICENCE_PRIV) {
+            "secretpassphrase" | & java -jar $licenceCli `
+              issue --key $env:CI_LICENCE_PRIV --client "CI" --until 2029-01-01 `
+                    --allow '*' --out "$target\data\licence.json"
+          } else {
+            Write-Host "Tag release with prod pub baked in — no matching priv on CI, running without a licence."
+          }
 
-          # Launch the server in the background
-          $proc = Start-Process -FilePath "$target\Docflow.exe" -PassThru `
-            -ArgumentList "--docflow.licence.public-key-file=$target\data\keys\ci.pub"
+          # Launch the server in the background — no public-key override.
+          $proc = Start-Process -FilePath "$target\Docflow.exe" -PassThru
           # Cold-start JVM on CI can take up to a minute — poll instead of a fixed sleep.
           $health = $null
           for ($i = 0; $i -lt 30; $i++) {
@@ -239,8 +309,12 @@ jobs:
             Write-Host ($health | ConvertTo-Json -Compress)
             if ($health.pdf -ne $true)                      { throw "pdf: false — LibreOffice not detected" }
             if ($health.mappings.Count -lt 3)               { throw "expected 3 mappings, got $($health.mappings.Count)" }
-            if ($health.licence.status -ne 'OK')            { throw "licence status is $($health.licence.status), expected OK" }
-            if ($health.licence.readOnly -ne $false)        { throw "engine is readOnly=$($health.licence.readOnly) despite a valid licence" }
+            if ($env:CI_LICENCE_PRIV) {
+              if ($health.licence.status -ne 'OK')          { throw "licence status is $($health.licence.status), expected OK" }
+              if ($health.licence.readOnly -ne $false)      { throw "engine is readOnly=$($health.licence.readOnly) despite a valid licence" }
+            } else {
+              if ($health.licence.readOnly -ne $true)       { throw "tag-release zip with no licence should be readOnly=true" }
+            }
           } finally {
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
           }
@@ -251,23 +325,30 @@ jobs:
           $setup = (Get-ChildItem dist\Docflow-Setup-*.exe | Select-Object -First 1).FullName
           $dataRoot   = "$env:LOCALAPPDATA\Docflow"
           $docflowBin = "$env:LOCALAPPDATA\Programs\Docflow"
-          # Mint licence via the build-workspace CLI — NOT via any binary in
-          # the installed product. The installer must not ship a key-issuing
-          # tool (see the installer-audit step).
+          # Reuse the CI keypair baked into the release jar. The installed
+          # product itself carries no key-issuing tool (release-audit asserts).
+          # No --docflow.licence.public-key-file override: release builds
+          # ignore it (BuildFlags lockdown), so we rely on the baked-in pub.
           $licenceCli = Join-Path $env:GITHUB_WORKSPACE "docflow-licence-cli\target\docflow-licence.jar"
+          function Assert-LicenceOrFlag($h, $tag) {
+            if ($env:CI_LICENCE_PRIV) {
+              if ($h.licence.status -ne 'OK') { throw "$tag: expected OK, got $($h.licence.status)" }
+            } else {
+              if ($h.licence.readOnly -ne $true) { throw "$tag: expected readOnly=true, got $($h.licence.readOnly)" }
+            }
+          }
           Write-Host "Silent install #1 …"
           Start-Process -Wait -FilePath $setup -ArgumentList "/VERYSILENT","/CURRENTUSER","/NORESTART"
-          New-Item -ItemType Directory -Force -Path "$dataRoot\keys", "$dataRoot\data" | Out-Null
-          "secretpassphrase`nsecretpassphrase" | & java -jar $licenceCli `
-              init --key "$dataRoot\keys" --name ci
-          "secretpassphrase" | & java -jar $licenceCli `
-              issue --key "$dataRoot\keys\ci.priv.pem" --client "CI" --until 2029-01-01 `
-                    --allow "*" --out "$dataRoot\data\licence.json"
-          $p = Start-Process -FilePath "$docflowBin\Docflow.exe" -PassThru `
-              -ArgumentList "--docflow.licence.public-key-file=$dataRoot\keys\ci.pub"
+          New-Item -ItemType Directory -Force -Path "$dataRoot\data" | Out-Null
+          if ($env:CI_LICENCE_PRIV) {
+            "secretpassphrase" | & java -jar $licenceCli `
+                issue --key $env:CI_LICENCE_PRIV --client "CI" --until 2029-01-01 `
+                      --allow "*" --out "$dataRoot\data\licence.json"
+          }
+          $p = Start-Process -FilePath "$docflowBin\Docflow.exe" -PassThru
           $h = $null
           for ($i=0; $i -lt 30; $i++) { Start-Sleep 2; try { $h = Invoke-RestMethod http://localhost:8080/api/v1/health; break } catch {} }
-          if ($h.licence.status -ne 'OK') { throw "licence not OK after install: $($h.licence.status)" }
+          Assert-LicenceOrFlag $h "after install"
           # Launch a SECOND Docflow.exe — must open the browser on the running engine and exit immediately.
           $p2 = Start-Process -FilePath "$docflowBin\Docflow.exe" -PassThru
           Start-Sleep 3
@@ -279,10 +360,9 @@ jobs:
           Write-Host "Silent upgrade …"
           Start-Process -Wait -FilePath $setup -ArgumentList "/VERYSILENT","/CURRENTUSER","/NORESTART"
           # Numbering state must survive.
-          $p = Start-Process -FilePath "$docflowBin\Docflow.exe" -PassThru `
-              -ArgumentList "--docflow.licence.public-key-file=$dataRoot\keys\ci.pub"
+          $p = Start-Process -FilePath "$docflowBin\Docflow.exe" -PassThru
           for ($i=0; $i -lt 30; $i++) { Start-Sleep 2; try { $h = Invoke-RestMethod http://localhost:8080/api/v1/health; break } catch {} }
-          if ($h.licence.status -ne 'OK') { throw "licence lost across upgrade" }
+          Assert-LicenceOrFlag $h "after upgrade"
           Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
           # Uninstall keeping data (installer "Yes" path), then reinstall and re-check numbering.
           # Inno's unins000.exe asks the InitializeUninstall dialog; /VERYSILENT skips it which defaults to "Yes".

@@ -88,8 +88,12 @@
       </dd>
       <dt>Jours restants</dt>
       <dd th:text="${licence.daysUntilExpiry() + ' j'}">—</dd>
+      <dt>Identifiant licence</dt>
+      <dd th:text="${licenceId != null ? licenceId : '—'}" id="licence-id">—</dd>
       <dt>Version moteur</dt>
-      <dd th:text="${licence.engineVersion()}">—</dd>
+      <dd th:text="${engineVersion}">—</dd>
+      <dt>Build</dt>
+      <dd th:text="${buildTimestamp}">—</dd>
     </dl>
     <div class="status-block" th:classappend="${'status-' + licence.status().name()}">
       <div style="font-weight:700; letter-spacing:.04em; text-transform:uppercase; font-size:.78rem;"
@@ -106,9 +110,101 @@
       <dd th:each="m : ${mappings}">
         <span th:text="${m.mapping().name()}">—</span>
         <span style="color:var(--text-faint); margin-left:.4rem;" th:text="${m.jarName()}"></span>
+        <span th:if="${pendingValidation.contains(m.id())}"
+              style="margin-left:.6rem; background:var(--warning-tint); color:#92400e;
+                     padding:.1rem .5rem; border-radius:var(--radius-xs); font-size:.78rem;">
+          À VALIDER
+        </span>
+        <button type="button" class="btn btn-primary"
+                th:if="${pendingValidation.contains(m.id())}"
+                style="padding:.2rem .55rem; font-size:.78rem; margin-left:.4rem;"
+                th:attr="data-mapping-id=${m.id()}"
+                onclick="validateModule(this.dataset.mappingId)">
+          Valider ce modèle
+        </button>
+        <button type="button" class="btn btn-ghost"
+                style="padding:.2rem .55rem; font-size:.78rem; margin-left:.6rem;"
+                th:attr="data-mapping-id=${m.id()}"
+                onclick="rollbackModule(this.dataset.mappingId)">
+          Revenir à la version précédente
+        </button>
       </dd>
     </dl>
   </div>
+
+  <div class="card">
+    <div class="card-header"><h2>Ajouter / mettre à jour un modèle</h2></div>
+    <p style="color:var(--text-muted); font-size:.85rem; margin:.3rem 0 1rem;">
+      Déposez un paquet <code>.dfmod</code> signé fourni par Aryamind. Le moteur
+      vérifie la signature, le numéro de version et votre licence avant
+      l'installation. Un module déjà présent est archivé — vous pouvez
+      revenir à la version précédente à tout moment.
+    </p>
+    <form id="module-form"
+          onsubmit="event.preventDefault(); previewModule(this);">
+      <input type="file" name="file" accept=".dfmod" required
+             style="margin-bottom:.8rem;"/>
+      <div style="display:flex; gap:.6rem;">
+        <button type="submit" class="btn btn-ghost">Prévisualiser</button>
+        <button type="button" id="module-install-btn" class="btn btn-primary"
+                disabled onclick="installModule()">Installer</button>
+      </div>
+    </form>
+    <pre id="module-preview" class="licence-text" style="display:none;"></pre>
+  </div>
+
+  <script th:inline="javascript">
+    let previewOk = false;
+
+    async function previewModule(form) {
+      previewOk = false;
+      document.getElementById("module-install-btn").disabled = true;
+      const data = new FormData(form);
+      const r = await fetch("/api/v1/modules/preview", { method: "POST", body: data });
+      const j = await r.json();
+      const pre = document.getElementById("module-preview");
+      pre.style.display = "block";
+      if (j.error) { pre.textContent = "Erreur : " + j.error; return; }
+      pre.textContent =
+        "Module      : " + j.id + "\n" +
+        "Version     : " + (j.fromVersion || "(nouveau)") + "  →  " + j.toVersion + "\n" +
+        "Min moteur  : " + j.minEngineVersion + " (moteur " + j.engineVersion + ")\n" +
+        "Client cible: " + (j.client || "tous") + " (licence : " + (j.licenceClient || "—") + ")\n" +
+        "Autorisés   : " + (j.allowedMappings || []).join(", ") + "\n\n" +
+        (j.releaseNotesFr || "(aucune note)") +
+        (j.blockingReason ? "\n\nBlocage : " + j.blockingReason : "");
+      previewOk = !!j.canInstall;
+      document.getElementById("module-install-btn").disabled = !previewOk;
+    }
+
+    async function installModule() {
+      if (!previewOk) return;
+      const data = new FormData(document.getElementById("module-form"));
+      const r = await fetch("/api/v1/modules/install", { method: "POST", body: data });
+      const j = await r.json();
+      if (j.error) { alert("Échec : " + j.error); return; }
+      location.reload();
+    }
+
+    async function rollbackModule(id) {
+      if (!confirm("Revenir à la version précédente de « " + id + " » ?")) return;
+      const r = await fetch("/api/v1/modules/" + encodeURIComponent(id) + "/rollback",
+        { method: "POST" });
+      const j = await r.json();
+      if (j.error) { alert("Échec : " + j.error); return; }
+      location.reload();
+    }
+
+    async function validateModule(id) {
+      if (!confirm("Valider le modèle « " + id + " » pour la production ? "
+                 + "Les prochains documents émis utiliseront cette version.")) return;
+      const r = await fetch("/api/v1/modules/" + encodeURIComponent(id) + "/validate",
+        { method: "POST" });
+      const j = await r.json();
+      if (j.error) { alert("Échec : " + j.error); return; }
+      location.reload();
+    }
+  </script>
 
   <div class="card">
     <div class="card-header"><h2>Contrat de licence</h2></div>

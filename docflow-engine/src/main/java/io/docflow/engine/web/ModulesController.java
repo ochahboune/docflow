@@ -66,6 +66,20 @@ public class ModulesController {
         }
     }
 
+    /** Clears the "en attente de validation" flag set when the operator
+     *  installed a major-version bump. Documents issued after this call
+     *  stop being forced into draft. */
+    @PostMapping("/{id}/validate")
+    public ResponseEntity<Map<String, Object>> validate(@PathVariable String id) {
+        try {
+            boolean cleared = service.validate(id);
+            return ResponseEntity.ok(Map.of("id", id, "wasPending", cleared));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().body(Map.of("error",
+                "Erreur serveur : " + e.getMessage()));
+        }
+    }
+
     private static Map<String, Object> previewJson(ModuleInstallService.Preview p) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id",              p.id());

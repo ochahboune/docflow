@@ -2,6 +2,7 @@ package io.docflow.engine.modules;
 
 import io.docflow.api.pkg.ModuleManifest;
 import io.docflow.api.pkg.ModulePackage;
+import io.docflow.engine.BuildFlags;
 import io.docflow.engine.licence.Ed25519;
 import io.docflow.engine.licence.LicenceService;
 import io.docflow.engine.load.LoadedMapping;
@@ -48,18 +49,25 @@ public class ModuleInstallService {
     private final Path            mappingsDir;
     private final Path            previousDir;
     private final String          modulePubKeyOverride;
+    /** One mapping id per line: modules awaiting the client's "Valider ce
+     *  modèle" click after a major-version bump. Issued docs stay as drafts
+     *  until the id is removed from this file. */
+    private final Path            pendingValidationFile;
 
     public ModuleInstallService(
             MappingLoader loader, LicenceService licence,
             @Value("${docflow.mappings-dir:./mappings}") String mappingsDir,
+            @Value("${docflow.data-dir:./data}") String dataDir,
             @Value("${docflow.modules.public-key-file:}") String modulePubKeyOverride) throws Exception {
         this.loader = loader;
         this.licence = licence;
         this.mappingsDir = Path.of(mappingsDir);
         this.previousDir = this.mappingsDir.resolve("previous");
+        this.pendingValidationFile = Path.of(dataDir).resolve("pending-validation.txt");
         this.modulePubKeyOverride = modulePubKeyOverride;
         Files.createDirectories(this.mappingsDir);
         Files.createDirectories(this.previousDir);
+        Files.createDirectories(Path.of(dataDir));
     }
 
     public record Preview(
@@ -123,6 +131,16 @@ public class ModuleInstallService {
             // Drop any OTHER existing jars for the same id (same-prefix name
             // but different version) — otherwise ServiceLoader picks two.
             cleanupDuplicates(m.id(), m.version());
+
+            // Major-version bump against an existing install → the mapping
+            // is marked "pending validation". Documents created with it stay
+            // as drafts until the operator clicks "Valider ce modèle" in the
+            // À propos page.
+            if (prevVersion != null && isMajorBump(prevVersion, m.version())) {
+                markPendingValidation(m.id());
+                log.info("Major-version bump {} → {} : module {} is PENDING VALIDATION.",
+                    prevVersion, m.version(), m.id());
+            }
 
             loader.reload();
             log.info("Installed module {} v{} (previous = {})", m.id(), m.version(), prevVersion);
@@ -189,9 +207,63 @@ public class ModuleInstallService {
         return null;
     }
 
+    /** Client-side "Valider ce modèle" — clears the pending flag so docs can
+     *  be issued (no longer stuck as drafts). No-op when the id wasn't pending. */
+    public boolean validate(String id) throws java.io.IOException {
+        return clearPendingValidation(id);
+    }
+
+    /** True iff {@code id} is awaiting the client's post-major-bump sign-off. */
+    public boolean isPendingValidation(String id) {
+        return pendingValidation().contains(id);
+    }
+
+    public java.util.Set<String> pendingValidation() {
+        try {
+            if (!Files.exists(pendingValidationFile)) return java.util.Set.of();
+            return new java.util.HashSet<>(Files.readAllLines(pendingValidationFile));
+        } catch (Exception e) { return java.util.Set.of(); }
+    }
+
+    private void markPendingValidation(String id) throws java.io.IOException {
+        java.util.Set<String> all = new java.util.TreeSet<>(pendingValidation());
+        all.add(id);
+        Files.write(pendingValidationFile, all);
+    }
+
+    private boolean clearPendingValidation(String id) throws java.io.IOException {
+        java.util.Set<String> all = new java.util.TreeSet<>(pendingValidation());
+        boolean removed = all.remove(id);
+        if (removed) Files.write(pendingValidationFile, all);
+        return removed;
+    }
+
+    /** Major-version bump = MAJOR component strictly increases. {@code
+     *  ModuleManifest.compareVersions} already orders semver, but we need to
+     *  know if the delta was MAJOR specifically. */
+    static boolean isMajorBump(String from, String to) {
+        try {
+            int fromMajor = Integer.parseInt(from.split("\\.")[0]);
+            int toMajor   = Integer.parseInt(to.split("\\.")[0]);
+            return toMajor > fromMajor;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private PublicKey modulePublicKey() throws Exception {
-        if (modulePubKeyOverride != null && !modulePubKeyOverride.isBlank()) {
+        // In release builds the compiled-in /docflow-module.pub is the ONLY
+        // trusted anchor — the docflow.modules.public-key-file override is
+        // disabled so a client cannot graft their own module signer in via a
+        // CLI arg or property.
+        if (!BuildFlags.RELEASE_BUILD
+                && modulePubKeyOverride != null && !modulePubKeyOverride.isBlank()) {
             return Ed25519.loadPublicKeyFromFile(Path.of(modulePubKeyOverride));
+        }
+        if (BuildFlags.RELEASE_BUILD && modulePubKeyOverride != null
+                && !modulePubKeyOverride.isBlank()) {
+            log.warn("Release build — ignoring docflow.modules.public-key-file={} attempt.",
+                modulePubKeyOverride);
         }
         return Ed25519.loadPublicKeyFromClasspath("/docflow-module.pub");
     }

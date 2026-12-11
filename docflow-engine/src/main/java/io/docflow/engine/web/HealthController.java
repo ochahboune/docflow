@@ -31,7 +31,12 @@ public class HealthController {
     public Map<String, Object> health() {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("status", "UP");
-        m.put("version", "1.0.0");
+        // Version is baked at build time from ${project.version} via resource
+        // filtering (see BuildFlags). Hard-coded "1.0.0" was wrong for every
+        // non-matching snapshot/release — we pull from the compiled constant
+        // so /health always reports what the shipped jar actually is.
+        m.put("version", io.docflow.engine.BuildFlags.BUILD_VERSION);
+        m.put("buildTimestamp", io.docflow.engine.BuildFlags.BUILD_TIMESTAMP);
         m.put("pdf", pdf.isAvailable());
         // ── Runtime inventory — pointed at every operator diagnostic so a
         // support engineer can cross-check a client's exposure against our
@@ -58,6 +63,10 @@ public class HealthController {
         lic.put("client",    s.licence() == null ? null : s.licence().client());
         lic.put("expiresAt", s.licence() == null ? null : s.licence().expiresAt().toString());
         lic.put("allowed",   s.licence() == null ? null : s.licence().allowedMappings());
+        // Licence id — derived from a short SHA-256 of the signed envelope,
+        // so support can quote one short string that matches what the
+        // operator sees in À propos and what the registry knows about.
+        lic.put("id",        licence.licenceId());
         m.put("licence",     lic);
 
         m.put("timestamp", Instant.now().toString());

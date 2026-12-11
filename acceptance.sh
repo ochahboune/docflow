@@ -43,4 +43,12 @@ mvn -q -pl docflow-engine clean package -Pobfuscate -DskipTests 2>&1 | tail -3
 bash scripts/obfuscated-smoke.sh | tail -8
 
 echo ""
+echo "=== Release-build key-override lockdown smoke ==="
+# Proves the obfuscated jar IGNORES --docflow.licence.public-key-file and
+# --docflow.licence.public-keys-dir. Catches any BuildFlags drift that would
+# re-enable the override at release time (the hole fixed in Phase 1 of the
+# release/1.0.1 branch).
+bash scripts/release-key-lockdown-smoke.sh | tail -10
+
+echo ""
 echo "ACCEPTANCE: PASS"

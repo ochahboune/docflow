@@ -57,9 +57,14 @@ public class HomeController {
     }
 
     @GetMapping("/ui/a-propos")
-    public String aboutPage(Model model) {
-        model.addAttribute("mappings", loader.all());
-        model.addAttribute("licence",  licenceService.state());
+    public String aboutPage(Model model,
+            io.docflow.engine.modules.ModuleInstallService modules) {
+        model.addAttribute("mappings",    loader.all());
+        model.addAttribute("licence",     licenceService.state());
+        model.addAttribute("licenceId",   licenceService.licenceId());
+        model.addAttribute("engineVersion",  io.docflow.engine.BuildFlags.BUILD_VERSION);
+        model.addAttribute("buildTimestamp", io.docflow.engine.BuildFlags.BUILD_TIMESTAMP);
+        model.addAttribute("pendingValidation", modules.pendingValidation());
         return "about";
     }
 

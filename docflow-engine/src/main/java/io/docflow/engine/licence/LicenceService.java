@@ -1,8 +1,11 @@
 package io.docflow.engine.licence;
 
+import io.docflow.engine.BuildFlags;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -86,6 +89,24 @@ public class LicenceService {
     }
 
     public State state() { return state.get(); }
+
+    /** Stable, short identifier for the currently loaded licence envelope:
+     *  the first 12 hex chars of SHA-256(envelope bytes). Returned as
+     *  {@code null} when no licence is loaded. Operators can quote it in a
+     *  support ticket and the Aryamind-side registry can cross-reference
+     *  without exposing the signature or the full envelope. */
+    public String licenceId() {
+        try {
+            if (!Files.exists(licencePath)) return null;
+            byte[] bytes = Files.readAllBytes(licencePath);
+            byte[] hash = java.security.MessageDigest.getInstance("SHA-256").digest(bytes);
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 6; i++) sb.append(String.format("%02x", hash[i]));
+            return sb.toString();
+        } catch (Exception e) {
+            return null;
+        }
+    }
 
     /** Day-granularity recheck. Called on boot and once per day. */
     @Scheduled(cron = "0 0 3 * * *")
@@ -188,36 +209,60 @@ public class LicenceService {
 
     /** Ordered list of public keys to try. Priority:
      *  <ol>
-     *    <li>Single-file override (tests, bring-your-own-key).</li>
-     *    <li>Every {@code *.pub} in the keys-dir override (rotation set).</li>
-     *    <li>The baked-in {@code /docflow.pub} production key.</li>
+     *    <li>Single-file override — <strong>DEV BUILDS ONLY</strong>. Ignored when
+     *        {@link BuildFlags#RELEASE_BUILD} is true, so a client cannot inject
+     *        a foreign trust anchor via a CLI arg, env var or JVM property.</li>
+     *    <li>Every {@code *.pub} in the keys-dir override — DEV BUILDS ONLY,
+     *        same reason.</li>
+     *    <li>The baked-in {@code /docflow.pub} current production key.</li>
+     *    <li>Every {@code *.pub} baked into the jar under {@code /trusted-keys/}
+     *        (rotated-out keys that still need to verify old licences).</li>
      *  </ol>
      *  Any entry that fails to load is skipped with a warning so one
      *  corrupt file never kills verification. */
     private List<PublicKey> trustedKeys() {
         List<PublicKey> out = new ArrayList<>();
-        if (publicKeyFileOverride != null && !publicKeyFileOverride.isBlank()) {
-            try { out.add(Ed25519.loadPublicKeyFromFile(Path.of(publicKeyFileOverride))); }
-            catch (Exception e) { log.warn("Bad public-key-file {}: {}",
-                publicKeyFileOverride, e.getMessage()); }
-        }
-        if (publicKeysDirOverride != null && !publicKeysDirOverride.isBlank()) {
-            Path dir = Path.of(publicKeysDirOverride);
-            if (Files.isDirectory(dir)) {
-                try (Stream<Path> files = Files.list(dir)) {
-                    files.filter(p -> p.getFileName().toString().endsWith(".pub"))
-                         .sorted()
-                         .forEach(p -> {
-                             try { out.add(Ed25519.loadPublicKeyFromFile(p)); }
-                             catch (Exception e) { log.warn("Bad key {}: {}", p, e.getMessage()); }
-                         });
-                } catch (IOException e) {
-                    log.warn("Cannot list keys-dir {}: {}", dir, e.getMessage());
+        if (!BuildFlags.RELEASE_BUILD) {
+            if (publicKeyFileOverride != null && !publicKeyFileOverride.isBlank()) {
+                try { out.add(Ed25519.loadPublicKeyFromFile(Path.of(publicKeyFileOverride))); }
+                catch (Exception e) { log.warn("Bad public-key-file {}: {}",
+                    publicKeyFileOverride, e.getMessage()); }
+            }
+            if (publicKeysDirOverride != null && !publicKeysDirOverride.isBlank()) {
+                Path dir = Path.of(publicKeysDirOverride);
+                if (Files.isDirectory(dir)) {
+                    try (Stream<Path> files = Files.list(dir)) {
+                        files.filter(p -> p.getFileName().toString().endsWith(".pub"))
+                             .sorted()
+                             .forEach(p -> {
+                                 try { out.add(Ed25519.loadPublicKeyFromFile(p)); }
+                                 catch (Exception e) { log.warn("Bad key {}: {}", p, e.getMessage()); }
+                             });
+                    } catch (IOException e) {
+                        log.warn("Cannot list keys-dir {}: {}", dir, e.getMessage());
+                    }
                 }
             }
+        } else if ((publicKeyFileOverride != null && !publicKeyFileOverride.isBlank())
+                || (publicKeysDirOverride != null && !publicKeysDirOverride.isBlank())) {
+            // Loud marker in the log: operator or attacker tried to pass an override
+            // at a release build. We ignore it but make the attempt discoverable.
+            log.warn("Release build — ignoring licence public-key override attempt "
+                   + "(file={}, dir={}).", publicKeyFileOverride, publicKeysDirOverride);
         }
         try { out.add(Ed25519.loadPublicKeyFromClasspath("/docflow.pub")); }
         catch (Exception e) { log.debug("No baked-in /docflow.pub: {}", e.getMessage()); }
+        try {
+            Resource[] rs = new PathMatchingResourcePatternResolver()
+                .getResources("classpath*:/trusted-keys/*.pub");
+            for (Resource r : rs) {
+                try { out.add(Ed25519.loadPublicKeyFromStream(r.getInputStream())); }
+                catch (Exception e) { log.warn("Bad bundled trusted key {}: {}",
+                    r.getFilename(), e.getMessage()); }
+            }
+        } catch (Exception e) {
+            log.debug("No /trusted-keys/ scan: {}", e.getMessage());
+        }
         return out;
     }
 

@@ -1,6 +1,10 @@
 package io.docflow.engine.web;
 
 import io.docflow.api.doc.SourceDocument;
+import io.docflow.api.render.PdfConverter;
+import io.docflow.api.render.Renderer;
+import io.docflow.engine.docs.DocumentService;
+import io.docflow.engine.docs.DocumentStore;
 import io.docflow.engine.load.LoadedMapping;
 import io.docflow.engine.load.MappingLoader;
 import org.springframework.beans.factory.annotation.Value;
@@ -12,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.util.*;
 
@@ -19,14 +24,20 @@ import java.util.*;
 @Controller
 public class HomeController {
 
-    private final MappingLoader loader;
-    private final Generator     generator;
-    private final Path          outputDir;
+    private final MappingLoader                            loader;
+    private final Generator                                generator;
+    private final DocumentService                          documents;
+    private final io.docflow.engine.licence.LicenceService licenceService;
+    private final Path                                     outputDir;
 
     public HomeController(MappingLoader loader, Generator generator,
+                          DocumentService documents,
+                          io.docflow.engine.licence.LicenceService licenceService,
                           @Value("${docflow.output-dir:./output}") String outputDir) throws IOException {
         this.loader = loader;
         this.generator = generator;
+        this.documents = documents;
+        this.licenceService = licenceService;
         this.outputDir = Path.of(outputDir);
         Files.createDirectories(this.outputDir);
     }
@@ -34,7 +45,22 @@ public class HomeController {
     @GetMapping("/")
     public String home(Model model) {
         model.addAttribute("mappings", loader.all());
+        model.addAttribute("licence",  licenceService.state());
         return "home";
+    }
+
+    @GetMapping("/ui/history")
+    public String historyPage(Model model) {
+        model.addAttribute("mappings", loader.all());
+        model.addAttribute("licence",  licenceService.state());
+        return "history";
+    }
+
+    @GetMapping("/ui/a-propos")
+    public String aboutPage(Model model) {
+        model.addAttribute("mappings", loader.all());
+        model.addAttribute("licence",  licenceService.state());
+        return "about";
     }
 
     @GetMapping("/mapping/{id}")
@@ -44,48 +70,47 @@ public class HomeController {
         Class<?> targetClass = inferTargetClass(lm);
         model.addAttribute("mapping", lm);
         model.addAttribute("fields", FieldMeta.of(targetClass));
+        model.addAttribute("roles",  lm.mapping().sources()); // one drop zone per role
+        model.addAttribute("licence", licenceService.state());
         return "mapping";
     }
 
     /**
      * Live recompute — never consumes a sequence number, never returns 500.
-     * Body: {{@code aBase64}, {@code filename}, {@code inputs}}.
-     * Returns {{@code target}, {@code checks}, {@code numero_provisoire},
-     * optional {@code error}}.
+     * Body: legacy {@code {aBase64, filename, inputs}} OR multi-source
+     * {@code {sources: {role: {base64, filename}}, inputs}}.
      */
     @PostMapping("/mapping/{id}/preview")
     @ResponseBody
     public Map<String, Object> preview(@PathVariable String id,
                                        @RequestBody Map<String, Object> body) {
         LoadedMapping lm = loader.byId(id).orElse(null);
-        if (lm == null) return Map.of("error", "Transformation inconnue : " + id,
-                                       "target", Map.of(), "checks", List.of());
+        if (lm == null) return Map.of(
+            "error", "Transformation inconnue : " + id,
+            "target", Map.of(), "checks", List.of(), "fieldErrors", Map.of());
         try {
-            SourceDocument sd = readSource(body);
-            Generator.Output out = generator.generate(lm, sd, inputsOf(body), /*dryRun*/ true);
+            io.docflow.api.Sources sources = buildSources(body);
+            Map<String, String> fieldErrors = lm.mapping().fieldErrors(sources);
+            Generator.Output out = generator.preview(lm, sources, inputsOf(body));
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("numero_provisoire", out.sequenceDisplay());
             result.put("target", out.target());
             result.put("checks", out.checks());
+            result.put("fieldErrors", fieldErrors);
             return result;
-        } catch (IllegalArgumentException e) {
-            // Mapping.read threw a French error → return 200 + {error, ...} so the UI can show it inline.
-            return Map.of(
-                "error",             e.getMessage(),
-                "target",            Map.of(),
-                "checks",            List.of(),
-                "numero_provisoire", ""
-            );
         } catch (Exception e) {
             return Map.of(
                 "error",             "Erreur serveur : " + e.getMessage(),
                 "target",            Map.of(),
                 "checks",            List.of(),
+                "fieldErrors",       Map.of(),
                 "numero_provisoire", ""
             );
         }
     }
 
+    /** Save a BROUILLON. No sequence consumed; the drafts live under
+     *  {@code output/<mapping>/drafts/<uuid>.docx|.pdf}, watermarked. */
     @PostMapping("/mapping/{id}/render")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> render(@PathVariable String id,
@@ -94,42 +119,29 @@ public class HomeController {
         if (lm == null)
             return ResponseEntity.badRequest().body(Map.of("error", "Transformation inconnue : " + id));
         try {
-            SourceDocument sd = readSource(body);
-            Generator.Output out = generator.generate(lm, sd, inputsOf(body), /*dryRun*/ false);
-            if (out.docxBytes() == null) {
-                // Any red check: 400 with a French summary + the per-check breakdown.
-                List<String> failing = out.checks().stream()
-                    .filter(c -> !c.passed())
-                    .map(c -> c.name() + " : " + c.message())
-                    .toList();
-                String msg = failing.isEmpty()
-                    ? "Les vérifications ont échoué."
-                    : "Les vérifications ont échoué : " + String.join(" ; ", failing);
+            io.docflow.api.Sources sources = buildSources(body);
+            Map<String, DocumentService.RawSource> raw = buildRawSources(body);
+            DocumentService.DraftResult dr = documents.saveDraft(
+                lm, sources, inputsOf(body), raw);
+            if (!dr.ok()) {
                 return ResponseEntity.badRequest().body(Map.of(
-                    "error",  msg,
-                    "checks", out.checks(),
-                    "target", out.target()
+                    "error",  dr.error(),
+                    "checks", dr.checks(),
+                    "target", dr.target()
                 ));
             }
-            Path dir = outputDir.resolve(id);
-            Files.createDirectories(dir);
-            String base = out.sequenceDisplay().isBlank()
-                ? "doc-" + System.currentTimeMillis()
-                : out.sequenceDisplay();
-            Files.write(dir.resolve(base + ".docx"), out.docxBytes());
-            if (out.pdfBytes() != null) Files.write(dir.resolve(base + ".pdf"), out.pdfBytes());
             Map<String, Object> ok = new LinkedHashMap<>();
             ok.put("ok",        true);
-            ok.put("numero",    out.sequenceDisplay());
-            ok.put("sequence",  out.sequence());
+            ok.put("id",        dr.document().id());
+            ok.put("status",    "BROUILLON");
+            ok.put("numero",    "");                              // not allocated yet
             ok.put("timestamp", Instant.now().toString());
-            ok.put("docxUrl",   "/mapping/" + id + "/download?file=" + base + ".docx");
-            ok.put("pdfUrl",    out.pdfBytes() != null ? "/mapping/" + id + "/download?file=" + base + ".pdf" : "");
-            ok.put("checks",    out.checks());
-            ok.put("target",    out.target());
+            ok.put("docxUrl",   "/api/v1/documents/" + dr.document().id() + "/docx");
+            ok.put("pdfUrl",    dr.hasPdf() ? "/api/v1/documents/" + dr.document().id() + "/pdf" : "");
+            ok.put("checks",    dr.checks());
+            ok.put("target",    dr.target());
             return ResponseEntity.ok(ok);
         } catch (IllegalArgumentException e) {
-            // Mapping.read failures (missing A values) → 400 with the French message.
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error",
@@ -137,31 +149,16 @@ public class HomeController {
         }
     }
 
-    /** History under the form — last N generated files for this mapping. */
+    /** Per-mapping history: proxies to /api/v1/history?mapping=<id>. Kept
+     *  for backward compat with the per-mapping UI. */
     @GetMapping("/mapping/{id}/history")
     @ResponseBody
     public List<Map<String, Object>> history(@PathVariable String id) {
-        Path dir = outputDir.resolve(id);
-        if (!Files.exists(dir)) return List.of();
-        try (var stream = Files.list(dir)) {
-            return stream
-                .filter(p -> p.getFileName().toString().endsWith(".docx"))
-                .sorted(Comparator.comparing(
-                    (Path p) -> readTime(p)).reversed())
-                .limit(20)
-                .map(p -> {
-                    String base = p.getFileName().toString().replaceAll("\\.docx$", "");
-                    boolean hasPdf = Files.exists(p.resolveSibling(base + ".pdf"));
-                    Map<String, Object> m = new LinkedHashMap<>();
-                    m.put("numero",  base);
-                    m.put("docxUrl", "/mapping/" + id + "/download?file=" + base + ".docx");
-                    m.put("pdfUrl",  hasPdf ? "/mapping/" + id + "/download?file=" + base + ".pdf" : "");
-                    try { m.put("timestamp", Files.getLastModifiedTime(p).toInstant().toString()); }
-                    catch (IOException e) { m.put("timestamp", ""); }
-                    return m;
-                })
-                .toList();
-        } catch (IOException e) { return List.of(); }
+        return documents.store().search(
+            new DocumentStore.Filter(id, null, null, null, null))
+            .stream()
+            .map(DocumentsController::docJson)
+            .toList();
     }
 
     private static long readTime(Path p) {
@@ -194,6 +191,72 @@ public class HomeController {
         byte[] aBytes  = aBase64 != null ? Base64.getDecoder().decode(aBase64) : new byte[0];
         String filename = String.valueOf(body.getOrDefault("filename", "a.docx"));
         return generator.read(aBytes, filename);
+    }
+
+    /** Hard limit on every uploaded source document. Keep this low — drafts
+     *  store the full base64 in the H2 CLOB column, so a bloated upload
+     *  balloons both the DB and later re-renders. */
+    private static final int MAX_SOURCE_BYTES = 5 * 1024 * 1024; // 5 MiB
+
+    /** Turn the request body into a typed {@link io.docflow.api.Sources}.
+     *  Accepts both the legacy single-source shape and the new multi-source
+     *  one. Throws {@link IllegalArgumentException} with a French message
+     *  when any slot exceeds the 5 MiB limit. */
+    @SuppressWarnings("unchecked")
+    private io.docflow.api.Sources buildSources(Map<String, Object> body) throws Exception {
+        Map<String, SourceDocument> parsed = new LinkedHashMap<>();
+        Object sources = body.get("sources");
+        if (sources instanceof Map<?, ?> m) {
+            for (var entry : ((Map<String, Map<String, String>>) m).entrySet()) {
+                String role = entry.getKey();
+                Map<String, String> raw = entry.getValue();
+                if (raw == null) continue;
+                String b64 = raw.get("base64");
+                if (b64 == null || b64.isBlank()) continue;
+                byte[] bytes = Base64.getDecoder().decode(b64);
+                if (bytes.length > MAX_SOURCE_BYTES) {
+                    throw new IllegalArgumentException(
+                        "Le fichier \"" + role + "\" dépasse la taille maximale de 5 Mo ("
+                        + (bytes.length / 1024 / 1024) + " Mo).");
+                }
+                String fname = raw.getOrDefault("filename", role + ".docx");
+                parsed.put(role, generator.read(bytes, fname));
+            }
+        }
+        if (parsed.isEmpty()) {
+            // Legacy single-source body
+            String b64 = (String) body.get("aBase64");
+            byte[] bytes = b64 != null ? Base64.getDecoder().decode(b64) : new byte[0];
+            if (bytes.length > MAX_SOURCE_BYTES) {
+                throw new IllegalArgumentException(
+                    "Le fichier source dépasse la taille maximale de 5 Mo ("
+                    + (bytes.length / 1024 / 1024) + " Mo).");
+            }
+            parsed.put("source", readSource(body));
+        }
+        return new io.docflow.api.Sources(parsed);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, DocumentService.RawSource> buildRawSources(Map<String, Object> body) {
+        Map<String, DocumentService.RawSource> out = new LinkedHashMap<>();
+        Object sources = body.get("sources");
+        if (sources instanceof Map<?, ?> m) {
+            for (var entry : ((Map<String, Map<String, String>>) m).entrySet()) {
+                Map<String, String> raw = entry.getValue();
+                if (raw == null || raw.get("base64") == null) continue;
+                out.put(entry.getKey(), new DocumentService.RawSource(
+                    raw.get("base64"), raw.getOrDefault("filename", entry.getKey() + ".docx")));
+            }
+        }
+        if (out.isEmpty()) {
+            String b64 = (String) body.get("aBase64");
+            if (b64 != null && !b64.isBlank()) {
+                out.put("source", new DocumentService.RawSource(
+                    b64, String.valueOf(body.getOrDefault("filename", "a.docx"))));
+            }
+        }
+        return out;
     }
 
     @SuppressWarnings("unchecked")

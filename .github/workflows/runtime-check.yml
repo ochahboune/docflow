@@ -1,0 +1,84 @@
+name: Bundled runtime watch
+# Nightly check: is the JRE or LibreOffice we bundle in the Windows release
+# behind the latest maintenance release? When it is, open a GitHub issue
+# (deduplicated by title). Never blocks a build — this is an alerting job.
+on:
+  schedule:
+    - cron: '30 2 * * *'   # 02:30 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read bundled versions from components.txt
+        id: current
+        run: |
+          # Shipped versions are declared in docs/components.txt — one
+          # line per bundled runtime. Format: `name=version`.
+          grep -E '^(jre|libreoffice)=' docs/components.txt | tee components.local
+
+      - name: Latest Temurin JRE 21.x
+        id: jre
+        run: |
+          latest=$(curl -s \
+            'https://api.adoptium.net/v3/info/available_releases' \
+            | python3 -c 'import sys, json; d=json.load(sys.stdin); print(d.get("most_recent_lts", "unknown"))')
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          echo "Adoptium LTS most-recent major = $latest"
+
+      - name: Latest LibreOffice
+        id: lo
+        run: |
+          latest=$(curl -s \
+            'https://api.github.com/repos/LibreOffice/core/releases/latest' \
+            | python3 -c 'import sys, json; d=json.load(sys.stdin); print(d.get("tag_name","unknown"))')
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          echo "LibreOffice latest tag = $latest"
+
+      - name: Open issue when bundled runtimes are behind
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const current = fs.readFileSync('components.local', 'utf-8');
+            const bundledJre  = /jre=([^\s]+)/.exec(current)?.[1];
+            const bundledLo   = /libreoffice=([^\s]+)/.exec(current)?.[1];
+            const latestJre   = "${{ steps.jre.outputs.latest }}";
+            const latestLo    = "${{ steps.lo.outputs.latest }}";
+            const behind = [];
+            if (bundledJre && latestJre && !String(bundledJre).startsWith(String(latestJre)))
+              behind.push(`JRE: bundled ${bundledJre} / Adoptium LTS ${latestJre}`);
+            if (bundledLo && latestLo && bundledLo !== latestLo)
+              behind.push(`LibreOffice: bundled ${bundledLo} / latest ${latestLo}`);
+            if (behind.length === 0) { console.log("Bundled runtimes up to date."); return; }
+            const title = `Bundled runtime behind upstream (${behind.length} entries)`;
+            // Dedup: close PRs / issues with same title already open.
+            const { data: existing } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner, repo: context.repo.repo,
+              state: 'open', labels: 'runtime-watch', per_page: 50
+            });
+            if (existing.some(i => i.title === title)) {
+              console.log("Issue already open:", title); return;
+            }
+            await github.rest.issues.create({
+              owner: context.repo.owner, repo: context.repo.repo,
+              title,
+              labels: ['runtime-watch', 'security'],
+              body: [
+                '## Runtimes bundled in the Windows release are behind upstream.',
+                '',
+                behind.map(b => `- ${b}`).join('\n'),
+                '',
+                'Action requise :',
+                '1. Mettre à jour `docs/components.txt`.',
+                '2. Rebuilder une Setup.exe → bump patch + release note "sécurité".',
+                '3. Fermer cette issue en liant la release.'
+              ].join('\n')
+            });

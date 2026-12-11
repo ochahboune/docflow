@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+                             https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>io.docflow</groupId>
+    <artifactId>docflow</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>docflow-mapping-welink-cra-facture</artifactId>
+  <version>1.0.0</version>
+  <name>Docflow Mapping — Welink CRA → Facture</name>
+  <packaging>jar</packaging>
+
+  <dependencies>
+    <dependency>
+      <groupId>io.docflow</groupId>
+      <artifactId>docflow-api</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <!-- generate-sources: read templates/welink-cra-facture.docx + out/B_exemple.docx →
+           write WelinkCraFactureTarget.java. Never hand-edit the generated record. -->
+      <plugin>
+        <groupId>io.docflow</groupId>
+        <artifactId>docflow-codegen-maven-plugin</artifactId>
+        <version>1.0.0</version>
+        <executions>
+          <execution>
+            <id>generate-target</id>
+            <goals><goal>generate</goal></goals>
+            <configuration>
+              <template>${project.basedir}/src/main/resources/templates/welink-cra-facture.docx</template>
+              <example>${project.basedir}/out/B_exemple.docx</example>
+              <packageName>io.docflow.mapping.welinkcrafacture</packageName>
+              <className>WelinkCraFactureTarget</className>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

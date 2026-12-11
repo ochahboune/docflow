@@ -63,6 +63,99 @@
           </execution>
         </executions>
       </plugin>
+      <!-- Dev-loop foot-gun: engine loads mapping jars from mappings\ at startup, but
+           mvn install rebuilds them under docflow-mapping-*\target\ and never copies
+           them over. A stale jar silently ignores overrides and @FromSource edits.
+           This execution refreshes mappings\ from each sibling module's fresh jar
+           on every install, so `java -jar target\docflow-engine.jar` always runs
+           the newest mapping code. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-antrun-plugin</artifactId>
+        <version>3.1.0</version>
+        <executions>
+          <execution>
+            <id>sync-mapping-jars</id>
+            <phase>package</phase>
+            <goals><goal>run</goal></goals>
+            <configuration>
+              <target>
+                <copy todir="${project.basedir}/mappings" overwrite="true" flatten="true">
+                  <fileset dir="${project.basedir}/../docflow-mapping-cra-facture/target"
+                           includes="docflow-mapping-cra-facture-*.jar"
+                           excludes="*original*,*sources*,*javadoc*"/>
+                  <fileset dir="${project.basedir}/../docflow-mapping-invoice-chain/target"
+                           includes="docflow-mapping-invoice-chain-*.jar"
+                           excludes="*original*,*sources*,*javadoc*"/>
+                </copy>
+              </target>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
     </plugins>
   </build>
+
+  <profiles>
+    <!-- Activated for release builds: obfuscates the engine's own classes
+         (target/classes) via ProGuard BEFORE spring-boot:repackage wraps
+         them as BOOT-INF/classes/ in the fat jar. See proguard-rules.pro
+         for the full keep-rule rationale. The CI workflow (release-windows.yml)
+         sets `-Pobfuscate` during the Windows portable build. -->
+    <profile>
+      <id>obfuscate</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>com.github.wvengen</groupId>
+            <artifactId>proguard-maven-plugin</artifactId>
+            <version>2.7.0</version>
+            <executions>
+              <execution>
+                <!-- Run AFTER test (surefire@test runs at phase=test) so the
+                     test suite exercises the un-obfuscated classes. The
+                     obfuscated artefact is validated via the release-time
+                     acceptance smoke (scripts/obfuscated-smoke.sh). -->
+                <phase>prepare-package</phase>
+                <goals><goal>proguard</goal></goals>
+              </execution>
+            </executions>
+            <configuration>
+              <proguardVersion>7.6.0</proguardVersion>
+              <obfuscate>true</obfuscate>
+              <options>
+                <option>@${project.basedir}/proguard-rules.pro</option>
+              </options>
+              <!-- Operate on the compiled class-directory, not the final jar
+                   (which doesn't exist yet at process-classes time). Output
+                   back into the same directory so maven-jar-plugin picks up
+                   the obfuscated classes. -->
+              <injar>classes</injar>
+              <outjar>classes</outjar>
+              <outputDirectory>${project.build.directory}</outputDirectory>
+              <libs>
+                <lib>${java.home}/jmods/java.base.jmod</lib>
+                <lib>${java.home}/jmods/java.sql.jmod</lib>
+                <lib>${java.home}/jmods/java.xml.jmod</lib>
+                <lib>${java.home}/jmods/java.desktop.jmod</lib>
+                <lib>${java.home}/jmods/java.management.jmod</lib>
+                <lib>${java.home}/jmods/java.naming.jmod</lib>
+                <lib>${java.home}/jmods/java.security.jgss.jmod</lib>
+                <lib>${java.home}/jmods/java.scripting.jmod</lib>
+                <lib>${java.home}/jmods/jdk.unsupported.jmod</lib>
+                <lib>${java.home}/jmods/java.net.http.jmod</lib>
+              </libs>
+            </configuration>
+            <dependencies>
+              <dependency>
+                <groupId>com.guardsquare</groupId>
+                <artifactId>proguard-base</artifactId>
+                <version>7.6.0</version>
+              </dependency>
+            </dependencies>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

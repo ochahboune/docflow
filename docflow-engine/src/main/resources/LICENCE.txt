@@ -1,0 +1,58 @@
+DOCFLOW — LICENCE PROPRIÉTAIRE D'UTILISATION
+Copyright © Aryamind Technologies SARL AU. Tous droits réservés.
+
+Ce logiciel (le « Logiciel ») est concédé en licence et non vendu. Son
+utilisation est strictement limitée aux termes ci-dessous.
+
+1. CONCESSION DE LICENCE
+   Sous réserve du paiement des droits applicables et du respect intégral
+   des présentes conditions, Aryamind concède au Client une licence
+   personnelle, non exclusive, non transférable et révocable pour utiliser
+   le Logiciel exclusivement dans le cadre de ses opérations internes.
+
+2. RESTRICTIONS
+   Le Client s'engage à NE PAS :
+   (a) copier, distribuer, revendre, louer, prêter, sous-licencier ou
+       transférer le Logiciel, en tout ou en partie, à quelque tiers que
+       ce soit ;
+   (b) décompiler, désassembler, procéder à de l'ingénierie inverse,
+       tenter de reconstruire le code source ou d'extraire les secrets
+       techniques du Logiciel, y compris à des fins d'interopérabilité
+       au-delà de ce qu'autorise impérativement la loi applicable ;
+   (c) contourner, désactiver ou interférer avec les dispositifs de
+       licence, de signature cryptographique ou d'identification machine
+       intégrés au Logiciel ;
+   (d) utiliser le Logiciel au-delà de la date d'expiration figurant dans
+       la clé de licence, ou sur une machine non autorisée lorsque la clé
+       le stipule.
+
+3. PROPRIÉTÉ INTELLECTUELLE
+   Le Logiciel, son code source, ses binaires, ses modèles, ses
+   configurations et toute la documentation associée demeurent la propriété
+   exclusive d'Aryamind. Aucun droit autre que ceux explicitement concédés
+   dans la présente licence n'est transféré au Client.
+
+4. ABSENCE DE GARANTIE
+   Le Logiciel est fourni « EN L'ÉTAT », sans garantie d'aucune sorte,
+   expresse ou implicite, y compris mais sans s'y limiter les garanties
+   de qualité marchande, d'adéquation à un usage particulier et de non-
+   contrefaçon. Aryamind ne garantit pas l'absence d'erreurs ni un
+   fonctionnement ininterrompu.
+
+5. LIMITATION DE RESPONSABILITÉ
+   Dans toute la mesure permise par la loi applicable, Aryamind ne saurait
+   être tenue responsable des dommages indirects, accessoires, consécutifs,
+   ou de la perte de bénéfices, de données ou d'opportunités commerciales,
+   même si Aryamind a été informée de l'éventualité de tels dommages.
+
+6. RÉSILIATION
+   Toute violation d'une clause des présentes entraîne la résiliation
+   automatique de la licence. Le Client doit alors cesser immédiatement
+   toute utilisation du Logiciel et détruire toutes les copies en sa
+   possession ou sous son contrôle.
+
+7. DROIT APPLICABLE
+   La présente licence est régie par le droit marocain. Tout litige relève
+   de la compétence exclusive des tribunaux de Rabat.
+
+Pour toute question : legal@aryamind.ma — Rabat, Maroc.

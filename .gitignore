@@ -10,3 +10,21 @@ target/
 .DS_Store
 docflow-data/
 /tmp/
+
+# Runtime state — never commit.
+data/
+output/
+logs/
+dist/
+*.mv.db
+*.trace.db
+docflow-engine/data/
+docflow-engine/logs/
+docflow-engine/output/
+docflow-engine/.lock
+docflow.lock
+
+# Licence private keys — NEVER commit.
+*.priv.pem
+.docflow-licence/
+dev.priv.pem

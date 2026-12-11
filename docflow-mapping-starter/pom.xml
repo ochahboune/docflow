@@ -36,4 +36,29 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <!-- Generates <Module>Target.java from out/template.docx + out/B_exemple.docx at
+           generate-sources. You never hand-edit the target record — only map(). -->
+      <plugin>
+        <groupId>io.docflow</groupId>
+        <artifactId>docflow-codegen-maven-plugin</artifactId>
+        <version>${docflow.version}</version>
+        <executions>
+          <execution>
+            <id>generate-target</id>
+            <goals><goal>generate</goal></goals>
+            <configuration>
+              <template>${project.basedir}/out/template.docx</template>
+              <example>${project.basedir}/out/B_exemple.docx</example>
+              <!-- Replace both with your package + class name. -->
+              <packageName>com.example.mapping</packageName>
+              <className>StarterTarget</className>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Docflow suppressions file — one <suppress> per CVE we knowingly accept.
+
+  RULES:
+    * `reason` attribute is required and must say WHY the CVE doesn't apply here
+      ("code path not reached", "fix merged upstream but not released", etc.).
+    * `expiresOn` attribute is required (YYYY-MM-DD). ≤ 90 days away.
+    * Expired entries FAIL the build — run `scripts/security/check-suppressions.sh`
+      locally before committing.
+    * Reviewed by the release manager at every release.
+
+  Currently empty. Example (commented out — real entries must not be commented):
+
+    <suppress reason="Advisory affects a Jackson DataFormat we don't register."
+              expiresOn="2026-12-31">
+      <cve>CVE-2024-99999</cve>
+    </suppress>
+-->
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+</suppressions>

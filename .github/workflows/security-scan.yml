@@ -1,0 +1,75 @@
+name: Security scan
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '0 3 * * *'   # 03:00 UTC = 04:00 Casablanca
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+  issues: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Validate suppressions.xml
+        run: bash scripts/security/check-suppressions.sh
+
+      - name: Build + SBOM
+        run: mvn -B -ntp -DskipTests install
+
+      - name: Gather SBOMs
+        run: |
+          mkdir -p dist/sbom
+          find . -path '*/target/bom.json' -not -path '*/dist/*' | while read b; do
+            mod=$(echo "$b" | awk -F/ '{print $(NF-2)}')
+            cp "$b" "dist/sbom/$mod.bom.json"
+          done
+          ls -la dist/sbom/
+
+      - name: OWASP Dependency-Check
+        uses: dependency-check/Dependency-Check_Action@main
+        with:
+          project: Docflow
+          path: .
+          format: ALL
+          args: >
+            --suppression scripts/security/suppressions.xml
+            --failOnCVSS 7
+            --enableRetired
+            --nvdApiKey "${{ secrets.NVD_API_KEY }}"
+
+      - name: Upload Dependency-Check report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-check-report
+          path: reports/
+
+      - name: Trivy — scan each SBOM
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: sbom
+          scan-ref: dist/sbom/
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          ignore-unfixed: true          # only fail on CVEs that have a fix available
+
+      - name: Upload SBOMs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: dist/sbom/

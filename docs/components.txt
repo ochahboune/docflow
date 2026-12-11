@@ -1,0 +1,8 @@
+# Bundled-runtime inventory — single source of truth for the nightly
+# runtime-watch job. One `name=version` line per component we ship with
+# the Windows release.
+#
+# When you re-bundle a newer JRE or LibreOffice, bump the value here in
+# the SAME commit that updates the installer / release workflow.
+jre=21
+libreoffice=24.8.3

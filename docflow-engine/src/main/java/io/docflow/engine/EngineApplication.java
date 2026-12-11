@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 import java.io.IOException;
 import java.net.ServerSocket;
@@ -13,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 @SpringBootApplication
+@EnableScheduling    // drives LicenceService's daily @Scheduled re-check
 public class EngineApplication {
 
     public static void main(String[] args) throws Exception {
@@ -26,6 +28,22 @@ public class EngineApplication {
         // {@code jpackage.app-path} points at the launcher.
         resolveBundlePaths();
 
+        // Single-instance: if another engine already serves this data-dir,
+        // open the browser on it and exit. Opt out with --docflow.single-instance=false
+        // (tests do this because the data-dir is per-test and the lock is cheap).
+        boolean singleInstance = !"false".equalsIgnoreCase(
+            System.getProperty("docflow.single-instance", "true"));
+        if (singleInstance) {
+            Path dataDir = Path.of(System.getProperty("docflow.data-dir", "./data"));
+            SingleInstance.Decision d = SingleInstance.acquireOrBrowse(dataDir,
+                "true".equalsIgnoreCase(System.getProperty("docflow.open-browser", "false")));
+            if (!d.shouldStart()) {
+                System.out.println("Docflow déjà démarré sur http://localhost:"
+                    + d.runningPort() + " — fenêtre ouverte.");
+                System.exit(0);
+            }
+        }
+
         if (System.getProperty("server.port") == null) {
             System.setProperty("server.port", pickPort());
         }
@@ -34,14 +52,25 @@ public class EngineApplication {
 
     /** Bundle root = the folder containing Docflow.exe (or docflow-engine.jar).
      *  Fills docflow.mappings-dir/data-dir/output-dir/log-dir/libreoffice.path
-     *  from that root when not already set. */
+     *  from that root when not already set.
+     *
+     *  <p>Install-mode vs portable-mode: the Inno Setup installer drops the
+     *  app under {@code %LOCALAPPDATA%\Programs\Docflow} and writes data into
+     *  a <em>separate</em> location ({@code %LOCALAPPDATA%\Docflow}) so the
+     *  program directory stays read-only and upgrades are safe. If a file
+     *  called {@code portable.flag} sits next to the exe, we revert to
+     *  portable semantics (data in the bundle root) — that's the shape the
+     *  zip ships.</p> */
     private static void resolveBundlePaths() {
         Path root = bundleRoot();
         if (root == null) return;
+        boolean portable = Files.exists(root.resolve("portable.flag"));
+        Path dataRoot = portable ? root : installModeDataRoot(root);
         setIfUnset("docflow.mappings-dir", root.resolve("mappings").toAbsolutePath().toString());
-        setIfUnset("docflow.data-dir",     root.resolve("data")    .toAbsolutePath().toString());
-        setIfUnset("docflow.output-dir",   root.resolve("output")  .toAbsolutePath().toString());
-        setIfUnset("docflow.log-dir",      root.resolve("logs")    .toAbsolutePath().toString());
+        setIfUnset("docflow.data-dir",     dataRoot.resolve("data")   .toAbsolutePath().toString());
+        setIfUnset("docflow.output-dir",   dataRoot.resolve("output") .toAbsolutePath().toString());
+        setIfUnset("docflow.log-dir",      dataRoot.resolve("logs")   .toAbsolutePath().toString());
+        setIfUnset("docflow.backups-dir",  dataRoot.resolve("backups").toAbsolutePath().toString());
 
         // Bundled LibreOffice: Windows → soffice.exe, Linux/macOS → soffice.
         Path lo = root.resolve("libreoffice");
@@ -51,6 +80,17 @@ public class EngineApplication {
             if (Files.exists(win))      setIfUnset("docflow.libreoffice.path", win.toAbsolutePath().toString());
             else if (Files.exists(nix)) setIfUnset("docflow.libreoffice.path", nix.toAbsolutePath().toString());
         }
+    }
+
+    /** Install-mode data root: Windows → %LOCALAPPDATA%\Docflow, else bundle
+     *  root (the zip has no concept of a per-user install location). */
+    private static Path installModeDataRoot(Path root) {
+        String os = System.getProperty("os.name", "").toLowerCase();
+        if (os.startsWith("windows")) {
+            String local = System.getenv("LOCALAPPDATA");
+            if (local != null && !local.isBlank()) return Path.of(local, "Docflow");
+        }
+        return root;
     }
 
     /** Best-effort: jpackage.app-path (set by Docflow.exe launcher) or the jar's parent. */

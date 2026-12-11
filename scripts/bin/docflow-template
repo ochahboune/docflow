@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# docflow-template: wraps the Java CLI shipped in docflow-codegen-maven-plugin-<v>-cli.jar.
+# Replaces literal values in a B.docx with {{tag}} placeholders while keeping every
+# run, style and non-value byte intact. NEVER edit the DOCX XML by hand.
+set -euo pipefail
+JAR="${DOCFLOW_TEMPLATE_JAR:-$HOME/.m2/repository/io/docflow/docflow-codegen-maven-plugin/1.0.0/docflow-codegen-maven-plugin-1.0.0-cli.jar}"
+if [ ! -f "$JAR" ]; then
+  # Local-dev fallback: look for the shaded jar in the repo
+  for guess in \
+    "$(dirname "$0")/../../docflow-codegen-maven-plugin/target/docflow-codegen-maven-plugin-1.0.0-cli.jar" \
+    "/home/othman/projects/docflow/docflow-codegen-maven-plugin/target/docflow-codegen-maven-plugin-1.0.0-cli.jar"
+  do
+    if [ -f "$guess" ]; then JAR="$guess"; break; fi
+  done
+fi
+if [ ! -f "$JAR" ]; then
+  echo "docflow-template: shaded jar not found. Run \`mvn -pl docflow-codegen-maven-plugin install\` first." >&2
+  exit 127
+fi
+exec java -jar "$JAR" "$@"

@@ -1,6 +1,7 @@
 package io.docflow.engine.web;
 
 import io.docflow.api.render.PdfConverter;
+import io.docflow.engine.licence.LicenceService;
 import io.docflow.engine.load.LoadedMapping;
 import io.docflow.engine.load.MappingLoader;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,12 +17,14 @@ import java.util.Map;
 @RequestMapping("/api/v1")
 public class HealthController {
 
-    private final MappingLoader loader;
-    private final PdfConverter  pdf;
+    private final MappingLoader   loader;
+    private final PdfConverter    pdf;
+    private final LicenceService  licence;
 
-    public HealthController(MappingLoader loader, PdfConverter pdf) {
+    public HealthController(MappingLoader loader, PdfConverter pdf, LicenceService licence) {
         this.loader = loader;
         this.pdf = pdf;
+        this.licence = licence;
     }
 
     @GetMapping("/health")
@@ -30,10 +33,33 @@ public class HealthController {
         m.put("status", "UP");
         m.put("version", "1.0.0");
         m.put("pdf", pdf.isAvailable());
+        // ── Runtime inventory — pointed at every operator diagnostic so a
+        // support engineer can cross-check a client's exposure against our
+        // vuln database without touching the box.
+        Map<String, Object> runtime = new LinkedHashMap<>();
+        runtime.put("java",         System.getProperty("java.version"));
+        runtime.put("jreVendor",    System.getProperty("java.vendor"));
+        runtime.put("os",           System.getProperty("os.name") + " "
+                                  + System.getProperty("os.version"));
+        runtime.put("libreoffice",  io.docflow.engine.web.RuntimeInfo.libreOfficeVersion());
+        runtime.put("sbomDate",     io.docflow.engine.web.RuntimeInfo.sbomDate());
+        m.put("runtime", runtime);
         List<Map<String, String>> mappings = loader.all().stream()
             .map(lm -> Map.of("id", lm.id(), "name", lm.mapping().name(), "jar", lm.jarName()))
             .toList();
         m.put("mappings", mappings);
+
+        LicenceService.State s = licence.state();
+        Map<String, Object> lic = new LinkedHashMap<>();
+        lic.put("status",    s.status().name());
+        lic.put("readOnly",  s.isReadOnly());
+        lic.put("daysLeft",  s.daysUntilExpiry());
+        lic.put("warning",   s.bannerMessage());
+        lic.put("client",    s.licence() == null ? null : s.licence().client());
+        lic.put("expiresAt", s.licence() == null ? null : s.licence().expiresAt().toString());
+        lic.put("allowed",   s.licence() == null ? null : s.licence().allowedMappings());
+        m.put("licence",     lic);
+
         m.put("timestamp", Instant.now().toString());
         return m;
     }

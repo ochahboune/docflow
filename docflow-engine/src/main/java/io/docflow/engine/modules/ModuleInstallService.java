@@ -1,0 +1,227 @@
+package io.docflow.engine.modules;
+
+import io.docflow.api.pkg.ModuleManifest;
+import io.docflow.api.pkg.ModulePackage;
+import io.docflow.engine.licence.Ed25519;
+import io.docflow.engine.licence.LicenceService;
+import io.docflow.engine.load.LoadedMapping;
+import io.docflow.engine.load.MappingLoader;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import java.nio.file.*;
+import java.security.PublicKey;
+import java.time.Instant;
+import java.util.*;
+
+/**
+ * Takes a {@code .dfmod} byte blob and installs it:
+ * <ol>
+ *   <li>Verify Ed25519 signature against the engine-embedded MODULE pubkey
+ *       (separate from the licence key; see {@code /docflow-module.pub}).</li>
+ *   <li>Enforce {@code minEngineVersion}.</li>
+ *   <li>Enforce the licence's {@code allowedMappings}: a module can only be
+ *       installed when the current licence lists its id (or {@code "*"}).</li>
+ *   <li>If a {@code client} lock is set on the manifest, enforce an exact
+ *       match against the licence's client name.</li>
+ *   <li>If a jar for the same id is already live, copy it to
+ *       {@code mappings/previous/&lt;id&gt;-&lt;old-version&gt;.jar} before
+ *       writing the new one — so {@code /rollback} is a file swap away.</li>
+ *   <li>Write the new jar to {@code mappings/&lt;id&gt;-&lt;version&gt;.jar}
+ *       and call {@link MappingLoader#reload()} to pick it up.</li>
+ * </ol>
+ *
+ * <p>The verifier, versions and licence checks run BEFORE anything touches
+ * the filesystem — if any step fails, nothing on disk changes.</p>
+ */
+@Component
+public class ModuleInstallService {
+
+    private static final Logger log = LoggerFactory.getLogger(ModuleInstallService.class);
+
+    public static final String ENGINE_VERSION = "1.0.0";
+
+    private final MappingLoader   loader;
+    private final LicenceService  licence;
+    private final Path            mappingsDir;
+    private final Path            previousDir;
+    private final String          modulePubKeyOverride;
+
+    public ModuleInstallService(
+            MappingLoader loader, LicenceService licence,
+            @Value("${docflow.mappings-dir:./mappings}") String mappingsDir,
+            @Value("${docflow.modules.public-key-file:}") String modulePubKeyOverride) throws Exception {
+        this.loader = loader;
+        this.licence = licence;
+        this.mappingsDir = Path.of(mappingsDir);
+        this.previousDir = this.mappingsDir.resolve("previous");
+        this.modulePubKeyOverride = modulePubKeyOverride;
+        Files.createDirectories(this.mappingsDir);
+        Files.createDirectories(this.previousDir);
+    }
+
+    public record Preview(
+        String id, String fromVersion, String toVersion,
+        String minEngineVersion, String engineVersion,
+        String client, String licenceClient,
+        List<String> allowedMappings,
+        String releaseNotesFr,
+        boolean canInstall,
+        String blockingReason
+    ) {}
+
+    public record Installed(String id, String version, String previousVersion, Instant at) {}
+
+    // ── preview (dry-run) ─────────────────────────────────────────
+
+    public Preview preview(byte[] dfmodBytes) throws Exception {
+        Path tmp = Files.createTempFile("dfmod-", ".dfmod");
+        Files.write(tmp, dfmodBytes);
+        try {
+            ModulePackage.Parsed parsed = ModulePackage.read(tmp);
+            ModulePackage.verify(parsed, modulePublicKey());
+
+            ModuleManifest m = parsed.manifest();
+            String blocker = blocksFor(m);
+            String fromVersion = loader.byId(m.id())
+                .map(LoadedMapping::version).orElse(null);
+            LicenceService.State st = licence.state();
+            return new Preview(
+                m.id(), fromVersion, m.version(),
+                m.minEngineVersion(), ENGINE_VERSION,
+                m.client(), st.licence() == null ? null : st.licence().client(),
+                st.licence() == null ? List.of() : st.licence().allowedMappings(),
+                m.releaseNotesFr(),
+                blocker == null, blocker
+            );
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
+    }
+
+    // ── install (confirm) ─────────────────────────────────────────
+
+    public Installed install(byte[] dfmodBytes) throws Exception {
+        Path tmp = Files.createTempFile("dfmod-", ".dfmod");
+        Files.write(tmp, dfmodBytes);
+        try {
+            ModulePackage.Parsed parsed = ModulePackage.read(tmp);
+            ModulePackage.verify(parsed, modulePublicKey());
+            ModuleManifest m = parsed.manifest();
+            String blocker = blocksFor(m);
+            if (blocker != null) throw new IllegalStateException(blocker);
+
+            String prevVersion = loader.byId(m.id())
+                .map(LoadedMapping::version).orElse(null);
+            if (prevVersion != null) archiveCurrent(m.id(), prevVersion);
+
+            Path target = mappingsDir.resolve(m.id() + "-" + m.version() + ".jar");
+            Files.write(target, parsed.jarBytes(),
+                StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+            // Drop any OTHER existing jars for the same id (same-prefix name
+            // but different version) — otherwise ServiceLoader picks two.
+            cleanupDuplicates(m.id(), m.version());
+
+            loader.reload();
+            log.info("Installed module {} v{} (previous = {})", m.id(), m.version(), prevVersion);
+            return new Installed(m.id(), m.version(), prevVersion, Instant.now());
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
+    }
+
+    // ── rollback ──────────────────────────────────────────────────
+
+    public Installed rollback(String id) throws Exception {
+        List<Path> candidates = new ArrayList<>();
+        try (var s = Files.list(previousDir)) {
+            s.filter(p -> p.getFileName().toString().startsWith(id + "-"))
+             .filter(p -> p.getFileName().toString().endsWith(".jar"))
+             .forEach(candidates::add);
+        }
+        if (candidates.isEmpty())
+            throw new IllegalStateException(
+                "Pas de version précédente à restaurer pour « " + id + " ».");
+        // Newest-first (last-modified descending).
+        candidates.sort(Comparator.<Path, Long>comparing(p -> {
+            try { return Files.getLastModifiedTime(p).toMillis(); }
+            catch (java.io.IOException e) { return 0L; }
+        }).reversed());
+        Path previous = candidates.get(0);
+        String name = previous.getFileName().toString();
+        // "<id>-<version>.jar"
+        String version = name.substring(id.length() + 1, name.length() - ".jar".length());
+
+        // Archive the current jar as the new "previous" so rollback is reversible.
+        String currentVersion = loader.byId(id).map(LoadedMapping::version).orElse(null);
+        if (currentVersion != null) archiveCurrent(id, currentVersion);
+
+        Path target = mappingsDir.resolve(name);
+        Files.move(previous, target, StandardCopyOption.REPLACE_EXISTING);
+        cleanupDuplicates(id, version);
+
+        loader.reload();
+        log.info("Rolled back module {} to v{} (current was {})", id, version, currentVersion);
+        return new Installed(id, version, currentVersion, Instant.now());
+    }
+
+    // ── internals ─────────────────────────────────────────────────
+
+    /** Returns a French blocker message, or null when the install is allowed. */
+    private String blocksFor(ModuleManifest m) {
+        if (ModuleManifest.compareVersions(ENGINE_VERSION, m.minEngineVersion()) < 0) {
+            return "Ce module requiert Docflow ≥ " + m.minEngineVersion()
+                 + " ; version installée : " + ENGINE_VERSION + ".";
+        }
+        LicenceService.State st = licence.state();
+        if (!licence.mappingAllowed(m.id())) {
+            return "La licence actuelle n'autorise pas le module « " + m.id() + " ».";
+        }
+        if (m.client() != null && !m.client().isBlank()) {
+            String lic = st.licence() == null ? "" : st.licence().client();
+            if (!m.client().equals(lic)) {
+                return "Ce module est réservé au client « " + m.client()
+                     + " » ; votre licence est émise pour « " + lic + " ».";
+            }
+        }
+        return null;
+    }
+
+    private PublicKey modulePublicKey() throws Exception {
+        if (modulePubKeyOverride != null && !modulePubKeyOverride.isBlank()) {
+            return Ed25519.loadPublicKeyFromFile(Path.of(modulePubKeyOverride));
+        }
+        return Ed25519.loadPublicKeyFromClasspath("/docflow-module.pub");
+    }
+
+    private void archiveCurrent(String id, String version) throws java.io.IOException {
+        try (var s = Files.list(mappingsDir)) {
+            for (Path p : (Iterable<Path>) s::iterator) {
+                if (Files.isDirectory(p)) continue;
+                String name = p.getFileName().toString();
+                if (!name.endsWith(".jar")) continue;
+                if (!name.startsWith(id + "-")) continue;
+                Path dest = previousDir.resolve(name);
+                Files.move(p, dest, StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
+    }
+
+    private void cleanupDuplicates(String id, String keepVersion) throws java.io.IOException {
+        String keep = id + "-" + keepVersion + ".jar";
+        try (var s = Files.list(mappingsDir)) {
+            for (Path p : (Iterable<Path>) s::iterator) {
+                if (Files.isDirectory(p)) continue;
+                String name = p.getFileName().toString();
+                if (!name.endsWith(".jar")) continue;
+                if (!name.startsWith(id + "-")) continue;
+                if (!name.equals(keep)) {
+                    Path dest = previousDir.resolve(name);
+                    Files.move(p, dest, StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+        }
+    }
+}

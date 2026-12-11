@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>À propos — Docflow</title>
+  <link rel="stylesheet" th:href="@{/app.css}"/>
+  <style>
+    .kv { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1.1rem;
+      margin: 0; }
+    .kv dt { color: var(--text-muted); font-size: .78rem; font-weight: 700;
+      letter-spacing: .05em; text-transform: uppercase; }
+    .kv dd { margin: 0; color: var(--text); font-family: var(--font-mono); font-size: .88rem; }
+    .kv dd.mono { font-family: var(--font-mono); }
+    .pill-row { display: flex; flex-wrap: wrap; gap: .3rem; }
+    .pill { font-family: var(--font-mono); font-size: .78rem;
+      background: var(--brand-tint); color: var(--brand-ink);
+      padding: .1rem .5rem; border-radius: var(--radius-xs); }
+    .status-block { padding: 1rem; border-radius: var(--radius); margin-top: 1rem; }
+    .status-OK            { background: var(--success-tint); color: #065f46; }
+    .status-WARN_EXPIRING { background: var(--warning-tint); color: #92400e; }
+    .status-GRACE,
+    .status-EXPIRED,
+    .status-WRONG_MACHINE,
+    .status-NONE,
+    .status-ROLLBACK,
+    .status-INVALID_SIGNATURE { background: var(--danger-tint); color: #7f1d1d; }
+    .licence-text { white-space: pre-wrap; font-family: var(--font-mono);
+      font-size: .78rem; background: var(--surface-sunk); padding: 1rem;
+      border-radius: var(--radius); border: 1px solid var(--border);
+      color: var(--text-muted); max-height: 260px; overflow-y: auto; }
+  </style>
+</head>
+<body>
+
+<div th:replace="~{fragments/banner :: licence}"></div>
+
+<header class="topbar">
+  <a class="brand" href="/" aria-label="Docflow">
+    <span class="brand-mark" aria-hidden="true">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+        <polyline points="14 2 14 8 20 8"/>
+      </svg>
+    </span>
+    Docflow
+  </a>
+  <span class="divider">/</span>
+  <span class="crumbs">
+    <a href="/">Transformations</a>
+    <span style="margin:0 .4rem; color: var(--text-faint);">/</span>
+    <span class="current">À propos</span>
+  </span>
+  <span class="spacer"></span>
+  <a class="btn btn-ghost" href="/ui/history" style="padding:.35rem .75rem; font-size:.85rem;">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="10"/>
+      <polyline points="12 6 12 12 16 14"/>
+    </svg>
+    Historique
+  </a>
+</header>
+
+<main>
+  <div class="page-title">
+    <div>
+      <h1>À propos de Docflow</h1>
+      <div class="subtitle">Licence, modules chargés, version du moteur.</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h2>Licence</h2></div>
+    <dl class="kv">
+      <dt>Client</dt>
+      <dd th:text="${licence.licence() != null ? licence.licence().client() : '—'}">—</dd>
+      <dt>Expire le</dt>
+      <dd th:text="${licence.licence() != null ? licence.licence().expiresAt() : '—'}">—</dd>
+      <dt>Modules autorisés</dt>
+      <dd>
+        <span th:if="${licence.licence() != null and !licence.licence().allowedMappings().isEmpty()}"
+              class="pill-row">
+          <span class="pill" th:each="m : ${licence.licence().allowedMappings()}" th:text="${m}">x</span>
+        </span>
+        <span th:unless="${licence.licence() != null and !licence.licence().allowedMappings().isEmpty()}">—</span>
+      </dd>
+      <dt>Jours restants</dt>
+      <dd th:text="${licence.daysUntilExpiry() + ' j'}">—</dd>
+      <dt>Version moteur</dt>
+      <dd th:text="${licence.engineVersion()}">—</dd>
+    </dl>
+    <div class="status-block" th:classappend="${'status-' + licence.status().name()}">
+      <div style="font-weight:700; letter-spacing:.04em; text-transform:uppercase; font-size:.78rem;"
+           th:text="${licence.status().name()}">OK</div>
+      <div th:if="${licence.bannerMessage() != null and !licence.bannerMessage().isEmpty()}"
+           th:text="${licence.bannerMessage()}" style="margin-top:.3rem;"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h2>Modules chargés</h2></div>
+    <dl class="kv">
+      <dt th:each="m : ${mappings}" th:text="${m.id()}"></dt>
+      <dd th:each="m : ${mappings}">
+        <span th:text="${m.mapping().name()}">—</span>
+        <span style="color:var(--text-faint); margin-left:.4rem;" th:text="${m.jarName()}"></span>
+      </dd>
+    </dl>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h2>Contrat de licence</h2></div>
+    <pre class="licence-text" th:text="${@licenceText.text}">—</pre>
+  </div>
+</main>
+
+</body>
+</html>

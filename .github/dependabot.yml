@@ -1,0 +1,36 @@
+version: 2
+# Dependabot — weekly updates for Maven deps and the GitHub Actions used
+# by the release/security workflows. Updates to Docflow's own module
+# versions are managed by hand (per the release checklist), so this is
+# scoped to third-party only via the `ignore` block below where useful.
+updates:
+  - package-ecosystem: "maven"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Africa/Casablanca"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+      include: "scope"
+    labels:
+      - "dependencies"
+    # Don't propose version bumps on our own first-party group — the
+    # release manager bumps those explicitly as part of a tag.
+    ignore:
+      - dependency-name: "io.docflow:*"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Africa/Casablanca"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(ci)"
+    labels:
+      - "ci"

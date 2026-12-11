@@ -7,6 +7,16 @@ on:
     branches: [ main ]
 
 jobs:
+  change-requests:
+    name: Validate change requests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validator self-test (RED → GREEN fixtures)
+        run: ./scripts/change-requests/validate.sh --self-test
+      - name: Validate the real tree
+        run: ./scripts/change-requests/validate.sh
+
   build-and-test-h2:
     name: Build and test (H2)
     runs-on: ubuntu-latest

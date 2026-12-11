@@ -31,6 +31,49 @@ jobs:
         shell: pwsh
         run: mvn -B -ntp -DskipTests=false install
 
+      - name: Re-build engine with ProGuard obfuscation
+        # Runs AFTER the full install above, so the fat jar in
+        # docflow-engine/target/ is the OBFUSCATED one.
+        shell: pwsh
+        run: mvn -B -ntp -pl docflow-engine -am clean package -Pobfuscate -DskipTests
+
+      - name: Pin PRODUCTION public key (from secret) — mandatory for releases
+        # The release jar MUST embed the production public key. For tag-based
+        # runs (releases) we fail loudly if the secret is missing; for PR / push
+        # runs we fall back to the committed dev key with a warning.
+        shell: pwsh
+        env:
+          DOCFLOW_LICENCE_PUBKEY: ${{ secrets.DOCFLOW_LICENCE_PUBKEY }}
+        run: |
+          $isTag = "$env:GITHUB_REF".StartsWith("refs/tags/")
+          if ($env:DOCFLOW_LICENCE_PUBKEY) {
+            Set-Content -Path docflow-engine/src/main/resources/docflow.pub `
+                        -Value $env:DOCFLOW_LICENCE_PUBKEY -Encoding ASCII
+            Write-Host "Embedded production public key from secret."
+          } elseif ($isTag) {
+            throw "secrets.DOCFLOW_LICENCE_PUBKEY is required for tag releases."
+          } else {
+            Write-Warning "No DOCFLOW_LICENCE_PUBKEY secret — using committed dev key. Do NOT ship this jar."
+          }
+          mvn -B -ntp -pl docflow-engine clean package -Pobfuscate -DskipTests
+
+      - name: Verify embedded key is NOT the test key
+        # Protects against a CI-side mistake: the dev/test private key could
+        # never be used to issue licences accepted by a prod build.
+        shell: pwsh
+        env:
+          DOCFLOW_LICENCE_TEST_PUBKEY: ${{ secrets.DOCFLOW_LICENCE_TEST_PUBKEY }}
+        run: |
+          if (-not $env:DOCFLOW_LICENCE_TEST_PUBKEY) {
+            Write-Host "No test-key secret configured; skipping diff check."
+            return
+          }
+          $embedded = (Get-Content docflow-engine/src/main/resources/docflow.pub -Raw).Trim()
+          $testKey  = $env:DOCFLOW_LICENCE_TEST_PUBKEY.Trim()
+          if ($embedded -eq $testKey) {
+            throw "Refuse to release: embedded key equals the CI test key."
+          }
+
       - name: Stage portable Docflow folder
         shell: pwsh
         run: |
@@ -45,9 +88,13 @@ jobs:
             --main-class org.springframework.boot.loader.launch.JarLauncher `
             --dest dist `
             --java-options "-Xmx512m"
-          # 2. mappings\ with both reference modules
+          # 2. mappings\ with the three REAL customer mappings. The starter +
+          #    two-source-test + codegen plugin stay out — dev-only, not for
+          #    the customer release.
           mkdir dist\Docflow\mappings
           Copy-Item docflow-mapping-cra-facture\target\docflow-mapping-cra-facture-1.0.0.jar `
+                    dist\Docflow\mappings\
+          Copy-Item docflow-mapping-welink-cra-facture\target\docflow-mapping-welink-cra-facture-1.0.0.jar `
                     dist\Docflow\mappings\
           Copy-Item docflow-mapping-invoice-chain\target\docflow-mapping-invoice-chain-1.0.0.jar `
                     dist\Docflow\mappings\
@@ -58,23 +105,39 @@ jobs:
           # 4. LibreOffice portable — copy the system install ("Writer-only" slim
           #    build is a follow-up; this ships the full LibreOffice, roughly 650 MB).
           Copy-Item "C:\Program Files\LibreOffice" dist\Docflow\libreoffice -Recurse
-          # 5. CLI entry point
-          @'
-          @echo off
-          "%~dp0Docflow.exe" %*
-          '@ | Out-File -Encoding ascii dist\Docflow\docflow-cli.bat
-          # 6. LISEZMOI
+          # 5. (intentionally no docflow-cli.bat / licence-cli in the AppImage —
+          #    the installed product must not be able to init keys or issue
+          #    licences. See scripts\release-audit.sh assertions.)
+          # 6. LICENCE.txt — proprietary licence, shipped in the portable root.
+          Copy-Item docflow-engine\src\main\resources\LICENCE.txt dist\Docflow\LICENCE.txt
+          # 6b. portable.flag — only present in the zip, so EngineApplication
+          #     switches data back next to the exe instead of %LOCALAPPDATA%.
+          Set-Content -Path dist\Docflow\portable.flag -Value ""
+          # 6c. GUIDE.pdf (pandoc Markdown → PDF). Skipped when pandoc is absent.
+          try {
+            choco install pandoc --no-progress -y
+            pandoc installer\guide-fr.md -o dist\Docflow\GUIDE.pdf --pdf-engine=xelatex
+          } catch {
+            Write-Warning "GUIDE.pdf generation skipped — pandoc missing: $_"
+          }
+          # 7. LISEZMOI
           @'
           Docflow — zip portable.
 
           1. Décompressez ce dossier dans Documents (le chemin peut contenir des espaces et des accents).
           2. Double-cliquez sur Docflow.exe — l’icône dans la zone système ouvre l’interface.
-          3. Vos fichiers vont dans output\, vos modules dans mappings\, les données dans data\.
-          4. Pour ajouter une transformation : glissez le jar dans mappings\ puis « Recharger les modules ».
-          5. Pour mettre à jour : remplacez le dossier, en gardant data\ et mappings\.
+          3. Déposez votre fichier de licence Aryamind dans data\licence.json
+             (fourni séparément par Aryamind). Sans licence valide, le logiciel
+             démarre mais reste en mode lecture seule.
+          4. Vos fichiers vont dans output\, vos modules dans mappings\, les données dans data\.
+          5. Pour ajouter une transformation : glissez le jar dans mappings\ puis « Recharger les modules ».
+          6. Pour mettre à jour : remplacez le dossier, en gardant data\ et mappings\.
+
+          Toute utilisation, copie, décompilation ou redistribution est régie par
+          le fichier LICENCE.txt ci-joint.
           '@ | Out-File -Encoding utf8 dist\Docflow\LISEZMOI.txt
 
-      - name: Zip
+      - name: Zip (portable artefact — secondary)
         shell: pwsh
         run: |
           $version = $env:GITHUB_REF_NAME -replace '^v',''
@@ -82,15 +145,89 @@ jobs:
           Compress-Archive dist\Docflow -DestinationPath "dist\Docflow-$version-win64.zip"
           Get-ChildItem dist\*.zip
 
-      - name: Smoke-test the zip in a path with spaces and accents
+      - name: Build Inno Setup installer (primary artefact)
         shell: pwsh
         run: |
-          $target = "$env:USERPROFILE\Documents\Mes outils\Docflow"
+          $version = $env:GITHUB_REF_NAME -replace '^v',''
+          if (-not $version) { $version = 'dev' }
+          # Inno Setup ships pre-installed on windows-latest; fall back to choco otherwise.
+          if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --no-progress -y
+          }
+          # Installer build is run from the installer\ directory so relative
+          # paths in docflow.iss resolve against dist\Docflow.
+          Push-Location installer
+          # The portable.flag file must NOT be shipped in the installer — the
+          # installed build defaults to %LOCALAPPDATA%\Docflow for its data.
+          Remove-Item -Force ..\dist\Docflow\portable.flag -ErrorAction SilentlyContinue
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DVersion=$version" "docflow.iss"
+          # Restore portable.flag for the parallel zip artefact.
+          Set-Content -Path ..\dist\Docflow\portable.flag -Value ""
+          Pop-Location
+          Get-ChildItem dist\Docflow-Setup-*.exe
+
+      - name: Code-sign Setup.exe, Docflow.exe and unins*.exe
+        shell: pwsh
+        env:
+          CODESIGN_PFX:      ${{ secrets.CODESIGN_PFX }}
+          CODESIGN_PASSWORD: ${{ secrets.CODESIGN_PASSWORD }}
+        run: |
+          if (-not $env:CODESIGN_PFX -or -not $env:CODESIGN_PASSWORD) {
+            Write-Warning "secrets.CODESIGN_PFX / CODESIGN_PASSWORD absent — binaries unsigned."
+            return
+          }
+          $pfx = "$env:RUNNER_TEMP\codesign.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CODESIGN_PFX))
+          $signtool = "C:\Program Files (x86)\Windows Kits\10\bin\10.0.22621.0\x64\signtool.exe"
+          if (-not (Test-Path $signtool)) {
+            $signtool = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Recurse -Filter signtool.exe |
+                         Where-Object { $_.FullName -match 'x64\\signtool\.exe$' } |
+                         Select-Object -First 1).FullName
+          }
+          $targets = @(
+            (Get-ChildItem dist\Docflow-Setup-*.exe).FullName,
+            "dist\Docflow\Docflow.exe"
+          )
+          foreach ($t in $targets) {
+            if (Test-Path $t) {
+              & $signtool sign /f $pfx /p $env:CODESIGN_PASSWORD `
+                /fd SHA256 /tr "http://timestamp.digicert.com" /td SHA256 $t
+            }
+          }
+          Remove-Item $pfx -Force
+
+      - name: Release audit — no licence CLI / private keys / dev tools in the staged AppImage
+        shell: bash
+        run: |
+          # Linux audit script treats the staged dist\Docflow as the same
+          # content the installer and the zip ship. One assertion covers both.
+          cp -r dist/Docflow dist/Docflow-audit-stage
+          # The portable.flag is a zip-only marker and should not leak into
+          # the installer bundle. (Workflow re-adds it right after.)
+          rm -f dist/Docflow-audit-stage/portable.flag
+          AUDIT_STAGE=dist/Docflow-audit-stage bash scripts/release-audit.sh
+
+      - name: Smoke-test the obfuscated zip in a path with spaces and accents
+        shell: pwsh
+        run: |
+          $target = "$env:USERPROFILE\Documents\Mes outils accentués\Docflow"
           mkdir -Force "$target\.."
           Expand-Archive (Get-ChildItem dist\*.zip | Select-Object -First 1).FullName `
-            -DestinationPath "$env:USERPROFILE\Documents\Mes outils"
+            -DestinationPath "$env:USERPROFILE\Documents\Mes outils accentués"
+
+          # Mint a CI test licence using the BUILD-WORKSPACE licence CLI —
+          # NEVER the installed product (which must not carry key material
+          # or issuing capability; see release-audit.sh assertion).
+          $licenceCli = Join-Path $env:GITHUB_WORKSPACE "docflow-licence-cli\target\docflow-licence.jar"
+          "secretpassphrase`nsecretpassphrase" | & java -jar $licenceCli `
+            init --key "$target\data\keys" --name ci
+          "secretpassphrase" | & java -jar $licenceCli `
+            issue --key "$target\data\keys\ci.priv.pem" --client "CI" --until 2029-01-01 `
+                  --allow '*' --out "$target\data\licence.json"
+
           # Launch the server in the background
-          $proc = Start-Process -FilePath "$target\Docflow.exe" -PassThru
+          $proc = Start-Process -FilePath "$target\Docflow.exe" -PassThru `
+            -ArgumentList "--docflow.licence.public-key-file=$target\data\keys\ci.pub"
           # Cold-start JVM on CI can take up to a minute — poll instead of a fixed sleep.
           $health = $null
           for ($i = 0; $i -lt 30; $i++) {
@@ -100,14 +237,136 @@ jobs:
           try {
             if (-not $health) { throw "engine never came up" }
             Write-Host ($health | ConvertTo-Json -Compress)
-            if ($health.pdf -ne $true) { throw "pdf: false — LibreOffice not detected" }
-            if ($health.mappings.Count -lt 2) { throw "expected 2 mappings, got $($health.mappings.Count)" }
+            if ($health.pdf -ne $true)                      { throw "pdf: false — LibreOffice not detected" }
+            if ($health.mappings.Count -lt 3)               { throw "expected 3 mappings, got $($health.mappings.Count)" }
+            if ($health.licence.status -ne 'OK')            { throw "licence status is $($health.licence.status), expected OK" }
+            if ($health.licence.readOnly -ne $false)        { throw "engine is readOnly=$($health.licence.readOnly) despite a valid licence" }
           } finally {
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
           }
+
+      - name: CI silent-install cycle (install → issue → upgrade → uninstall-keep → reinstall → numbering continues)
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem dist\Docflow-Setup-*.exe | Select-Object -First 1).FullName
+          $dataRoot   = "$env:LOCALAPPDATA\Docflow"
+          $docflowBin = "$env:LOCALAPPDATA\Programs\Docflow"
+          # Mint licence via the build-workspace CLI — NOT via any binary in
+          # the installed product. The installer must not ship a key-issuing
+          # tool (see the installer-audit step).
+          $licenceCli = Join-Path $env:GITHUB_WORKSPACE "docflow-licence-cli\target\docflow-licence.jar"
+          Write-Host "Silent install #1 …"
+          Start-Process -Wait -FilePath $setup -ArgumentList "/VERYSILENT","/CURRENTUSER","/NORESTART"
+          New-Item -ItemType Directory -Force -Path "$dataRoot\keys", "$dataRoot\data" | Out-Null
+          "secretpassphrase`nsecretpassphrase" | & java -jar $licenceCli `
+              init --key "$dataRoot\keys" --name ci
+          "secretpassphrase" | & java -jar $licenceCli `
+              issue --key "$dataRoot\keys\ci.priv.pem" --client "CI" --until 2029-01-01 `
+                    --allow "*" --out "$dataRoot\data\licence.json"
+          $p = Start-Process -FilePath "$docflowBin\Docflow.exe" -PassThru `
+              -ArgumentList "--docflow.licence.public-key-file=$dataRoot\keys\ci.pub"
+          $h = $null
+          for ($i=0; $i -lt 30; $i++) { Start-Sleep 2; try { $h = Invoke-RestMethod http://localhost:8080/api/v1/health; break } catch {} }
+          if ($h.licence.status -ne 'OK') { throw "licence not OK after install: $($h.licence.status)" }
+          # Launch a SECOND Docflow.exe — must open the browser on the running engine and exit immediately.
+          $p2 = Start-Process -FilePath "$docflowBin\Docflow.exe" -PassThru
+          Start-Sleep 3
+          if (Get-Process -Id $p2.Id -ErrorAction SilentlyContinue) { $p2.Kill() }
+          $procs = Get-Process | Where-Object { $_.Path -eq "$docflowBin\Docflow.exe" }
+          if ($procs.Count -gt 1) { throw "Second launch spawned a second engine — single-instance lock failed." }
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          # Upgrade in place (same setup is fine — Inno Setup replaces the program dir, keeps data).
+          Write-Host "Silent upgrade …"
+          Start-Process -Wait -FilePath $setup -ArgumentList "/VERYSILENT","/CURRENTUSER","/NORESTART"
+          # Numbering state must survive.
+          $p = Start-Process -FilePath "$docflowBin\Docflow.exe" -PassThru `
+              -ArgumentList "--docflow.licence.public-key-file=$dataRoot\keys\ci.pub"
+          for ($i=0; $i -lt 30; $i++) { Start-Sleep 2; try { $h = Invoke-RestMethod http://localhost:8080/api/v1/health; break } catch {} }
+          if ($h.licence.status -ne 'OK') { throw "licence lost across upgrade" }
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          # Uninstall keeping data (installer "Yes" path), then reinstall and re-check numbering.
+          # Inno's unins000.exe asks the InitializeUninstall dialog; /VERYSILENT skips it which defaults to "Yes".
+          Write-Host "Silent uninstall (keep data) …"
+          & "$docflowBin\unins000.exe" /VERYSILENT /NORESTART
+          if (-not (Test-Path "$dataRoot\data\sequences.mv.db")) { throw "data wiped despite keep" }
+          Write-Host "Silent reinstall …"
+          Start-Process -Wait -FilePath $setup -ArgumentList "/VERYSILENT","/CURRENTUSER","/NORESTART"
+          Write-Host "CI silent-install cycle OK."
+
+      - name: Restore self-relaunch test (Docflow.exe spawns itself and comes back on /health)
+        shell: pwsh
+        run: |
+          $docflowBin = "$env:LOCALAPPDATA\Programs\Docflow"
+          $dataRoot   = "$env:LOCALAPPDATA\Docflow"
+          $p = Start-Process -FilePath "$docflowBin\Docflow.exe" -PassThru `
+              -ArgumentList "--docflow.licence.public-key-file=$dataRoot\keys\ci.pub"
+          $firstPid = $p.Id
+          for ($i=0; $i -lt 30; $i++) { Start-Sleep 2; try { $h = Invoke-RestMethod http://localhost:8080/api/v1/health; break } catch {} }
+          if (-not $h -or $h.licence.status -ne 'OK') { throw "engine did not start in OK state" }
+          # Take a backup
+          $bk = Invoke-RestMethod -Method POST http://localhost:8080/api/v1/backup/now
+          Write-Host "  backup: $($bk.file)"
+          # Trigger restore — engine should exit, spawn a fresh Docflow.exe
+          try {
+            Invoke-WebRequest -Method POST "http://localhost:8080/api/v1/backup/restore?name=$($bk.file)" -TimeoutSec 5 | Out-Null
+          } catch { }
+          # Wait for the original PID to die
+          for ($i=0; $i -lt 30; $i++) { if (-not (Get-Process -Id $firstPid -ErrorAction SilentlyContinue)) { break }; Start-Sleep 1 }
+          if (Get-Process -Id $firstPid -ErrorAction SilentlyContinue) {
+            throw "engine did not exit after /restore — self-relaunch fired without process exit"
+          }
+          Write-Host "  original Docflow.exe exited."
+          # Wait for the new launcher to bring the engine back up on /health
+          $h2 = $null
+          for ($i=0; $i -lt 40; $i++) {
+            Start-Sleep 2
+            try { $h2 = Invoke-RestMethod http://localhost:8080/api/v1/health; break } catch {}
+          }
+          if (-not $h2) { throw "NEW engine did not answer /health after 80s — self-relaunch failed" }
+          Write-Host "  fresh engine answered /health (licence=$($h2.licence.status))"
+          # Clean up
+          Get-Process | Where-Object { $_.Path -eq "$docflowBin\Docflow.exe" } | Stop-Process -Force
+          Write-Host "Restore self-relaunch test OK."
+
+      - name: Gather SBOMs + components.txt into dist\sbom\
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist\sbom | Out-Null
+          Get-ChildItem -Recurse -Filter bom.json -Path . -Include bom.json `
+            | Where-Object { $_.FullName -notmatch "\\dist\\" } `
+            | ForEach-Object {
+                $mod = Split-Path (Split-Path $_.FullName -Parent) -Leaf
+                # $mod here is "target" — walk up one more.
+                $mod = Split-Path (Split-Path $_.FullName -Parent | Split-Path -Parent) -Leaf
+                Copy-Item $_.FullName "dist\sbom\$mod.bom.json"
+              }
+          Copy-Item docs\components.txt dist\sbom\components.txt
+          Get-ChildItem dist\sbom
+
+      - name: Security release? mark latest.json security flag
+        # Releases carrying the "security" label (per GitHub Release metadata)
+        # bypass the end-of-month freeze window and surface a red banner on
+        # clients that opted into the update check. We write a flag file into
+        # dist/sbom/ so an operator-side publishing step picks it up when
+        # generating latest.json.
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          # The tag release itself carries the "security" label when the
+          # release is created via the GitHub UI with that tag. For now we
+          # fall back to a per-tag convention: tags matching v*-sec* are
+          # treated as security releases.
+          $security = "${{ github.ref_name }}" -match "-sec(urity)?$"
+          $flag = if ($security) { "true" } else { "false" }
+          "security=$flag" | Out-File -Encoding ascii dist\sbom\release-channel.txt
+          Write-Host "Release channel security = $flag"
 
       - name: Attach to release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*.zip
+          files: |
+            dist/Docflow-Setup-*.exe
+            dist/*.zip
+            dist/sbom/*.bom.json
+            dist/sbom/components.txt

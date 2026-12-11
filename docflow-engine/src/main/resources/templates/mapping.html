@@ -2,120 +2,291 @@
 <html xmlns:th="http://www.thymeleaf.org" lang="fr">
 <head>
   <meta charset="UTF-8"/>
-  <title th:text="${mapping.mapping().name()}">Docflow</title>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 0; background: #f5f5f5; color: #222; }
-    header { background: #0f766e; color: white; padding: .75rem 1.25rem; }
-    header a { color: rgba(255,255,255,.9); text-decoration: none; }
-    header h1 { margin: 0; font-size: 1.05rem; }
-    main { max-width: 920px; margin: 1rem auto; padding: 0 1rem; }
-    .panel { background: white; border-radius: 8px; padding: 1rem; margin-bottom: .75rem; border: 1px solid #e2e8f0; }
-    .panel h2 { margin: 0 0 .5rem; font-size: .95rem; color: #0f766e; }
-    label { display: block; font-size: .85rem; font-weight: 500; margin-bottom: .2rem; color: #334155; }
-    input[type=text], input[type=number] { width: 100%; padding: .35rem .6rem; border: 1px solid #cbd5e1; border-radius: 4px; font-size: .9rem; box-sizing: border-box; }
-    .row { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem .9rem; margin-bottom: .4rem; }
-    .cell { min-width: 0; }
-    .drop-zone { border: 2px dashed #94a3b8; border-radius: 6px; padding: 1.25rem; text-align: center; color: #64748b; cursor: pointer; }
-    .drop-zone:hover { border-color: #0f766e; color: #0f766e; }
-    input[type=file] { display: none; }
-    button { padding: .5rem 1rem; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; background: #0f766e; color: white; }
-    button:disabled { opacity: .45; cursor: not-allowed; }
-    .file-indicator { margin-top: .4rem; font-size: .85rem; color: #0f766e; min-height: 1.2em; }
-    .error-banner { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; padding: .4rem .6rem; border-radius: 4px; font-size: .85rem; margin: .4rem 0; display: none; }
-    .error-banner.visible { display: block; }
-    .result-row { display: flex; justify-content: space-between; padding: .2rem 0; border-bottom: 1px solid #f1f5f9; font-size: .85rem; }
-    .check-pass { color: #15803d; }
-    .check-fail { color: #dc2626; }
-    .readonly { background: #f8fafc; color: #64748b; }
-    .hidden { display: none !important; }
-    .provisional-badge { font-family: monospace; background: #f1f5f9; padding: .15rem .5rem; border-radius: 4px; font-size: .85rem; }
-    .history-row { display: flex; gap: 1rem; padding: .25rem 0; font-size: .85rem; border-bottom: 1px solid #f1f5f9; }
-    .history-row a { color: #0f766e; }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title th:text="${mapping.mapping().name()} + ' — Docflow'">Docflow</title>
+  <link rel="stylesheet" th:href="@{/app.css}"/>
+  <link rel="icon" type="image/svg+xml"
+        href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230f766e'/%3E%3Cpath d='M7 8h10M7 12h10M7 16h6' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"/>
 </head>
 <body>
-<header>
-  <h1><a href="/">← transformations</a> &nbsp; / &nbsp; <span th:text="${mapping.mapping().name()}"></span></h1>
+
+<div th:replace="~{fragments/banner :: licence}"></div>
+
+<header class="topbar">
+  <a class="brand" href="/" aria-label="Docflow">
+    <span class="brand-mark" aria-hidden="true">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+        <polyline points="14 2 14 8 20 8"/>
+      </svg>
+    </span>
+    Docflow
+  </a>
+  <span class="divider">/</span>
+  <span class="crumbs">
+    <a href="/">Transformations</a>
+    <span style="margin:0 .4rem;color:var(--text-faint);">/</span>
+    <span class="current" th:text="${mapping.mapping().name()}"></span>
+  </span>
+  <span class="spacer"></span>
+  <a class="btn btn-ghost" href="/ui/history" style="padding:.35rem .75rem; font-size:.85rem;">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="10"/>
+      <polyline points="12 6 12 12 16 14"/>
+    </svg>
+    Historique
+  </a>
+  <span class="meta-pill" th:text="${mapping.id()}">id</span>
 </header>
+
 <main>
-  <div class="panel">
-    <h2>1. Document source (A)</h2>
-    <label>
-      <div class="drop-zone" id="dz"
-           ondragover="event.preventDefault();this.style.borderColor='#0f766e'"
-           ondragleave="this.style.borderColor='#94a3b8'"
-           ondrop="handleDrop(event)">
-        <div>Glissez un fichier <strong>.docx</strong> ou <strong>.pdf</strong></div>
-      </div>
-      <input type="file" id="f" accept=".docx,.pdf" onchange="onADrop(this.files[0])"/>
-    </label>
-    <div class="file-indicator" id="file-indicator"></div>
+  <div class="page-title">
+    <div>
+      <h1 th:text="${mapping.mapping().name()}">Transformation</h1>
+      <div class="subtitle">Déposez le document source, ajustez les valeurs, générez.</div>
+    </div>
+    <span id="prov" class="seq-badge hidden">
+      <span class="label">N° provisoire</span>
+      <span id="prov-value">—</span>
+    </span>
   </div>
 
-  <div class="panel">
-    <h2>2. Valeurs cibles
-      <span class="provisional-badge" id="prov" style="margin-left:1rem"></span>
-    </h2>
-    <div class="error-banner" id="error-banner"></div>
-    <div class="row" th:each="f : ${fields}">
-      <div class="cell" th:classappend="${f.role() == 'hidden'} ? 'hidden'">
-        <label th:text="${f.label()}">Label</label>
+  <!-- 1. Document source(s) -->
+  <div class="card">
+    <div class="card-header">
+      <h2><span class="step-num">1</span>Documents source</h2>
+    </div>
+    <div th:each="role,iter : ${roles}"
+         th:style="${iter.index == 0} ? '' : 'margin-top:.75rem;'">
+      <label class="visually-hidden" th:for="${'f-' + role.name()}">
+        <span th:text="${role.label()}">Fichier source</span>
+      </label>
+      <div class="drop-zone" th:id="${'dz-' + role.name()}" role="button" tabindex="0"
+           th:attr="data-role=${role.name()}, data-required=${role.required()},
+                     aria-label=${role.label()}">
+        <span class="dz-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+        </span>
+        <div>
+          <strong th:text="${role.label()}">Document</strong>
+          <span th:if="${!role.required()}"
+                style="color:var(--text-faint); font-weight:400;"> · optionnel</span>
+        </div>
+        <div class="dz-sub">Glissez un fichier ou cliquez · <strong>.docx</strong> · <strong>.pdf</strong></div>
+      </div>
+      <input type="file" th:id="${'f-' + role.name()}"
+             accept=".docx,.pdf" class="hidden"
+             th:onchange="|onDrop('${role.name()}', this.files[0])|"/>
+      <div class="file-indicator" th:id="${'file-indicator-' + role.name()}"></div>
+    </div>
+  </div>
+
+  <!-- 2. Target values -->
+  <div class="card">
+    <div class="card-header">
+      <h2><span class="step-num">2</span>Valeurs cibles</h2>
+    </div>
+    <div class="field-grid">
+      <div class="field" th:each="f : ${fields}"
+           th:classappend="${f.role() == 'hidden'} ? 'hidden'">
+        <div class="field-label">
+          <span th:text="${f.label()}">Label</span>
+          <span class="role-pill"
+                th:classappend="${f.role()}"
+                th:text="${f.role() == 'from_source' ? 'A' : (f.role() == 'input' ? 'saisie' : (f.role() == 'computed' ? 'calculé' : (f.role() == 'sequence' ? 'séquence' : '')))}"
+                th:unless="${f.role() == 'hidden'}">role</span>
+          <span class="modified-badge hidden" th:id="${'mod-' + f.name()}">modifié</span>
+        </div>
         <input type="text"
                th:id="${'in-' + f.name()}"
                th:name="${f.name()}"
-               th:placeholder="${f.format()}"
+               th:placeholder="${f.example()}"
                th:value="${f.defaultValue()}"
-               th:readonly="${f.role() == 'computed' or f.role() == 'sequence' or f.role() == 'from_source'}"
-               th:classappend="${f.role() == 'computed' or f.role() == 'sequence' or f.role() == 'from_source'} ? 'readonly'"
-               oninput="schedulePreview()"
-               onblur="runPreview()"/>
+               th:readonly="${f.role() == 'computed' or f.role() == 'sequence'}"
+               th:data-role="${f.role()}"
+               oninput="onInputChange(this)"
+               onblur="runPreview()"
+               autocomplete="off"/>
+        <div class="field-error" th:id="${'err-' + f.name()}"></div>
       </div>
     </div>
-    <div style="margin-top:.75rem">
-      <button id="gen-btn" onclick="render()" disabled>Générer DOCX + PDF</button>
+    <div style="margin-top:1.1rem; display:flex; gap:.5rem; align-items:center;">
+      <button id="gen-btn" class="btn" onclick="render()" disabled>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+          <polyline points="17 21 17 13 7 13 7 21"/>
+          <polyline points="7 3 7 8 15 8"/>
+        </svg>
+        <span class="btn-label">Enregistrer en brouillon</span>
+      </button>
+      <span id="gen-hint" style="color:var(--text-faint); font-size:.82rem;"></span>
     </div>
   </div>
 
-  <div class="panel" id="checks-panel" style="display:none">
-    <h2>Vérifications</h2>
-    <div id="checks-body"></div>
+  <!-- Checks -->
+  <div class="card hidden" id="checks-panel">
+    <div class="card-header">
+      <h2>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+        Vérifications
+      </h2>
+    </div>
+    <div class="checks-list" id="checks-body"></div>
   </div>
 
-  <div class="panel" id="result" style="display:none">
-    <h2>Résultat</h2>
-    <div id="result-body"></div>
-    <div id="dl-links" style="margin-top:.5rem"></div>
+  <!-- Result -->
+  <div class="card hidden" id="result">
+    <div class="card-header">
+      <h2>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="20 6 9 17 4 12"/>
+        </svg>
+        Brouillon enregistré
+      </h2>
+      <span id="result-num" class="seq-badge" style="background:var(--warning-tint); border-color:#fed7aa; color:#7c2d12;">
+        <span class="label">Statut</span>
+        <span>BROUILLON</span>
+      </span>
+    </div>
+    <div style="color:var(--text-muted); font-size:.88rem; margin-bottom:.75rem;">
+      Le document est enregistré. Rendez-vous dans l'<a href="/ui/history">Historique</a>
+      pour l'émettre (allocation du numéro définitif), le dupliquer, ou le supprimer.
+    </div>
+    <div class="result-grid" id="result-body"></div>
+    <div class="download-row" id="dl-links"></div>
   </div>
 
-  <div class="panel" id="history-panel" style="display:none">
-    <h2>Historique</h2>
-    <div id="history-body"></div>
+  <!-- History -->
+  <div class="card hidden" id="history-panel">
+    <div class="card-header">
+      <h2>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/>
+          <polyline points="12 6 12 12 16 14"/>
+        </svg>
+        Historique
+      </h2>
+    </div>
+    <div class="history-list" id="history-body"></div>
   </div>
 </main>
+
+<div class="toast-stack" id="toasts" aria-live="polite" aria-atomic="true"></div>
 
 <script th:inline="javascript">
   /*<![CDATA[*/
   const mappingId = /*[[${mapping.id()}]]*/ '';
-  let aBytesB64 = null;
-  let aFilename = null;
+  // One entry per declared SourceRole: { role → {base64, filename, required} }
+  const sourceRoles = /*[[${roles}]]*/ [];
+  const rolesMeta   = {};
+  const sources     = {};        // role → { base64, filename }
+  (sourceRoles || []).forEach(r => {
+    rolesMeta[r.name] = { label: r.label, required: r.required };
+  });
+
   let previewTimer = null;
   let previewSeq = 0;
+  // Snapshot of the values we most recently got from the primary source
+  let aValues = {};
 
-  document.getElementById('dz').addEventListener('click', () => document.getElementById('f').click());
-  function handleDrop(e) { e.preventDefault(); onADrop(e.dataTransfer.files[0]); }
-
-  async function onADrop(file) {
-    if (!file) return;
-    aFilename = file.name;
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    aBytesB64 = btoa(String.fromCharCode(...bytes));
-    document.getElementById('file-indicator').textContent = aFilename + " — lu";
-    // Reset EVERY editable input so stale values can't leak between drops.
-    document.querySelectorAll('[id^="in-"]').forEach(el => {
-      if (!el.readOnly) el.value = el.defaultValue || '';
+  // ── drop zones (one per role) ───────────────────────────────────────
+  (sourceRoles || []).forEach(r => {
+    const name = r.name;
+    const dz   = document.getElementById('dz-' + name);
+    const file = document.getElementById('f-' + name);
+    dz.addEventListener('click', () => file.click());
+    dz.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); file.click(); }
     });
+    ['dragenter', 'dragover'].forEach(evt =>
+      dz.addEventListener(evt, e => { e.preventDefault(); dz.classList.add('is-hover'); }));
+    ['dragleave', 'drop'].forEach(evt =>
+      dz.addEventListener(evt, e => { e.preventDefault(); dz.classList.remove('is-hover'); }));
+    dz.addEventListener('drop', e => onDrop(name, e.dataTransfer.files[0]));
+  });
+
+  const MAX_SOURCE_BYTES = 5 * 1024 * 1024; // 5 MiB — matches server-side limit
+
+  async function onDrop(role, file) {
+    if (!file) return;
+    if (file.size > MAX_SOURCE_BYTES) {
+      toast('err', 'Le fichier « ' + file.name + ' » dépasse 5 Mo.');
+      return;
+    }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    sources[role] = {
+      base64:   btoa(String.fromCharCode(...bytes)),
+      filename: file.name
+    };
+    renderSlotIndicator(role, file.name);
+    // Any slot change — primary or secondary — re-runs read() via preview,
+    // which in turn refreshes every from-source field that was populated by
+    // THIS slot (user-edited values stay). Only the primary slot resets the
+    // form snapshot (`aValues`) because the "modifié" badge is anchored to it.
+    if (role === (sourceRoles[0] && sourceRoles[0].name)) {
+      document.querySelectorAll('[id^="in-"]').forEach(el => {
+        if (!el.readOnly) el.value = el.defaultValue || '';
+        const mod = document.getElementById('mod-' + el.name); if (mod) mod.classList.add('hidden');
+        const err = document.getElementById('err-' + el.name); if (err) err.textContent = '';
+        delete el.dataset.userEdited;
+      });
+      aValues = {};
+    }
     clearRenderLinks();
     await runPreview();
+  }
+
+  /** Clear an optional slot: forget the base64 locally + re-run preview.
+   *  Required slots can only be REPLACED (not cleared) via the file dialog. */
+  async function clearSlot(role) {
+    delete sources[role];
+    renderSlotIndicator(role, null);
+    clearRenderLinks();
+    await runPreview();
+  }
+
+  function renderSlotIndicator(role, filename) {
+    const el = document.getElementById('file-indicator-' + role);
+    if (!filename) { el.innerHTML = ''; return; }
+    const meta = rolesMeta[role] || {};
+    const check =
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"' +
+      ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M20 6L9 17l-5-5"/></svg>';
+    const clearBtn = meta.required
+      ? ''
+      : ' <button type="button" class="btn-link-clear" onclick="clearSlot(\'' + role + '\')">Retirer</button>';
+    el.innerHTML = check + '<span>' + escapeHtml(filename) + ' — lu</span>' + clearBtn;
+  }
+
+  function haveAllRequired() {
+    return (sourceRoles || []).every(r => !r.required || sources[r.name]);
+  }
+
+  function requestBody() {
+    return JSON.stringify({ sources: sources, inputs: collectInputs() });
+  }
+
+  function onInputChange(el) {
+    const originalFromA = aValues[el.name];
+    const mod = document.getElementById('mod-' + el.name);
+    if (mod && originalFromA !== undefined) {
+      mod.classList.toggle('hidden', el.value === originalFromA);
+    }
+    schedulePreview();
   }
 
   function schedulePreview() {
@@ -125,79 +296,148 @@
   }
 
   async function runPreview() {
+    if (!haveAllRequired()) return; // wait until all required slots are filled
     const mySeq = ++previewSeq;
-    const r = await fetch('/mapping/' + mappingId + '/preview', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({aBase64: aBytesB64, filename: aFilename, inputs: collectInputs()})
-    });
-    if (mySeq !== previewSeq) return;  // out-of-order response: drop
+    let r;
+    try {
+      r = await fetch('/mapping/' + mappingId + '/preview', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: requestBody()
+      });
+    } catch (e) {
+      toast('err', 'Erreur réseau durant l\'aperçu'); return;
+    }
+    if (mySeq !== previewSeq) return;
     const data = await r.json();
     applyPreview(data);
   }
 
   function applyPreview(data) {
-    document.getElementById('prov').textContent = data.numero_provisoire
-      ? 'N° provisoire : ' + data.numero_provisoire : '';
-    const eb = document.getElementById('error-banner');
-    if (data.error) { eb.textContent = data.error; eb.classList.add('visible'); }
-    else            { eb.textContent = '';         eb.classList.remove('visible'); }
+    const provEl = document.getElementById('prov');
+    if (data.numero_provisoire) {
+      provEl.classList.remove('hidden');
+      document.getElementById('prov-value').textContent = data.numero_provisoire;
+    } else {
+      provEl.classList.add('hidden');
+    }
+
     const target = data.target || {};
+    const fieldErrors = data.fieldErrors || {};
     document.querySelectorAll('[id^="in-"]').forEach(el => {
-      if (el.readOnly) el.value = target[el.name] != null ? target[el.name] : '';
-      else if (!el.value && target[el.name]) el.value = target[el.name]; // populate inputs on first load
+      const name = el.name;
+      if (el.dataset.role === 'from_source' && !el.dataset.userEdited) {
+        aValues[name] = target[name] != null ? String(target[name]) : '';
+        el.value = fieldErrors[name] ? '' : aValues[name];
+      } else if (el.dataset.role === 'input' && !el.value && !el.dataset.userEdited) {
+        el.value = target[name] != null ? String(target[name]) : '';
+      } else if (el.readOnly) {
+        el.value = target[name] != null ? String(target[name]) : '';
+      }
+      const err = document.getElementById('err-' + name);
+      if (err) err.textContent = fieldErrors[name] || '';
     });
+
     const checks = data.checks || [];
     const cp = document.getElementById('checks-panel');
     const cb = document.getElementById('checks-body');
-    if (checks.length === 0 && !data.error) { cp.style.display = 'none'; }
-    else {
-      cp.style.display = '';
-      cb.innerHTML = checks.map(c =>
-        '<div class="result-row"><span>' + c.name + '</span>' +
-        '<span class="' + (c.passed ? 'check-pass' : 'check-fail') + '">' +
-        (c.passed ? '✓' : '✗ ' + (c.message || '')) + '</span></div>'
-      ).join('');
+    if (checks.length === 0 && !data.error) {
+      cp.classList.add('hidden');
+    } else {
+      cp.classList.remove('hidden');
+      cb.innerHTML = checks.map(c => {
+        const ok = !!c.passed;
+        return '<div class="check-item ' + (ok ? 'ok' : 'ko') + '">' +
+          '<span class="name"><span class="dot"></span>' + escapeHtml(c.name) + '</span>' +
+          '<span class="status">' +
+            (ok ? '✓ validé' : '✗ ' + escapeHtml(c.message || 'échec')) +
+          '</span></div>';
+      }).join('');
     }
+
     const anyFail = checks.some(c => !c.passed);
-    document.getElementById('gen-btn').disabled = anyFail || !!data.error || !aBytesB64;
+    const gen = document.getElementById('gen-btn');
+    const hint = document.getElementById('gen-hint');
+    const missingRequired = !haveAllRequired();
+    const blocked = anyFail || !!data.error || missingRequired || Object.keys(fieldErrors).length > 0;
+    gen.disabled = blocked;
+    if (blocked) {
+      if (missingRequired) {
+        const missing = (sourceRoles || []).filter(r => r.required && !sources[r.name])
+          .map(r => r.label).join(', ');
+        hint.textContent = 'Document(s) manquant(s) : ' + missing + '.';
+      }
+      else if (Object.keys(fieldErrors).length) hint.textContent = 'Corrigez les champs en rouge.';
+      else if (anyFail)                         hint.textContent = 'Une vérification a échoué.';
+      else                                       hint.textContent = '';
+    } else {
+      hint.textContent = '';
+    }
   }
 
   function collectInputs() {
     const inputs = {};
     document.querySelectorAll('[id^="in-"]').forEach(el => {
-      if (!el.readOnly) inputs[el.name] = el.value;
+      if (!el.readOnly) {
+        inputs[el.name] = el.value;
+        if (el.value && el.value !== (aValues[el.name] || '')) el.dataset.userEdited = 'true';
+      }
     });
     return inputs;
   }
 
   async function render() {
-    const r = await fetch('/mapping/' + mappingId + '/render', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({aBase64: aBytesB64, filename: aFilename, inputs: collectInputs()})
-    });
-    const data = await r.json();
-    if (!r.ok) { alert(data.error || 'Erreur de génération'); return; }
+    const btn = document.getElementById('gen-btn');
+    btn.classList.add('is-loading'); btn.disabled = true;
+    let r, data;
+    try {
+      r = await fetch('/mapping/' + mappingId + '/render', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: requestBody()
+      });
+      data = await r.json();
+    } catch (e) {
+      toast('err', 'Erreur réseau'); btn.classList.remove('is-loading'); btn.disabled = false; return;
+    } finally {
+      btn.classList.remove('is-loading');
+    }
+    if (!r.ok) {
+      toast('err', data.error || 'Erreur de génération');
+      btn.disabled = false; return;
+    }
+    toast('ok', 'Document généré — ' + data.numero);
     showResult(data);
     refreshHistory();
+    runPreview();
   }
 
   function showResult(data) {
     const panel = document.getElementById('result');
-    const body = document.getElementById('result-body');
-    panel.style.display = '';
-    body.innerHTML = '<div class="result-row"><strong>Numéro</strong><span class="provisional-badge">' + data.numero + '</span></div>';
+    const body  = document.getElementById('result-body');
+    const num   = document.getElementById('result-num');
+    panel.classList.remove('hidden');
+    num.innerHTML = '<span class="label">Numéro</span><span>' + escapeHtml(data.numero) + '</span>';
+    const rows = [];
     for (const [k, v] of Object.entries(data.target || {})) {
-      body.innerHTML += '<div class="result-row"><span>' + k + '</span><span>' + v + '</span></div>';
+      rows.push('<div class="k">' + escapeHtml(k) + '</div>' +
+                '<div class="v">' + escapeHtml(String(v)) + '</div>');
     }
+    body.innerHTML = rows.join('');
     document.getElementById('dl-links').innerHTML =
-      '<a href="' + data.docxUrl + '" style="background:#0f766e;color:white;padding:.4rem .8rem;border-radius:4px;text-decoration:none">DOCX</a>' +
-      (data.pdfUrl ? '&nbsp;<a href="' + data.pdfUrl + '" style="background:#0f766e;color:white;padding:.4rem .8rem;border-radius:4px;text-decoration:none">PDF</a>' : '');
+      '<a href="' + data.docxUrl + '" class="btn">' + fileIcon() + ' DOCX</a>' +
+      (data.pdfUrl ? '<a href="' + data.pdfUrl + '" class="btn btn-secondary">' + fileIcon() + ' PDF</a>' : '');
+  }
+
+  function fileIcon() {
+    return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
+         + ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+         + '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>'
+         + '<polyline points="14 2 14 8 20 8"/></svg>';
   }
 
   function clearRenderLinks() {
-    document.getElementById('result').style.display = 'none';
+    document.getElementById('result').classList.add('hidden');
     document.getElementById('dl-links').innerHTML = '';
   }
 
@@ -205,21 +445,38 @@
     const r = await fetch('/mapping/' + mappingId + '/history');
     const items = await r.json();
     const panel = document.getElementById('history-panel');
-    const body = document.getElementById('history-body');
-    if (!items.length) { panel.style.display = 'none'; return; }
-    panel.style.display = '';
+    const body  = document.getElementById('history-body');
+    if (!items.length) { panel.classList.add('hidden'); return; }
+    panel.classList.remove('hidden');
     body.innerHTML = items.map(it =>
-      '<div class="history-row">' +
-      '<span class="provisional-badge">' + it.numero + '</span>' +
-      '<span style="flex:1;color:#64748b;font-size:.8rem">' + (it.timestamp || '') + '</span>' +
-      '<a href="' + it.docxUrl + '">DOCX</a>' +
-      (it.pdfUrl ? '<a href="' + it.pdfUrl + '">PDF</a>' : '') +
+      '<div class="history-item">' +
+        '<span class="num">' + escapeHtml(it.numero) + '</span>' +
+        '<span class="ts">' + escapeHtml(it.timestamp || '') + '</span>' +
+        '<a href="' + it.docxUrl + '" class="btn btn-ghost">' + fileIcon() + ' DOCX</a>' +
+        (it.pdfUrl
+          ? '<a href="' + it.pdfUrl + '" class="btn btn-ghost">' + fileIcon() + ' PDF</a>'
+          : '<span></span>') +
       '</div>'
     ).join('');
+  }
+
+  // ── toasts ──────────────────────────────────────────────────────────
+  function toast(kind, message) {
+    const el = document.createElement('div');
+    el.className = 'toast ' + (kind || '');
+    el.textContent = message;
+    document.getElementById('toasts').appendChild(el);
+    setTimeout(() => el.remove(), 4000);
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
   refreshHistory();
   /*]]>*/
 </script>
+
 </body>
 </html>

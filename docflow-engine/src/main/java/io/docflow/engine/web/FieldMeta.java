@@ -7,21 +7,20 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Introspects a TargetDto record once at startup and tells the UI how to
- * render each field: the role ({@code input}, {@code from_source},
- * {@code computed}, {@code hidden}, {@code sequence}), the label, the
- * format pattern, the Java type, and — for sequence fields — the format
- * template.
+ * UI-facing introspection of a TargetDto: role (input / from_source / computed /
+ * hidden / sequence), French label, format pattern, type, default value, and
+ * a per-field user-friendly {@code example} string (never a format pattern).
  */
 public record FieldMeta(
     String name,
     String label,
-    String role,           // "input" | "from_source" | "computed" | "hidden" | "sequence"
+    String role,
     String format,
+    String example,       // placeholder text ("ex : 19")
     String type,
-    String defaultValue,   // for inputs
-    String sequenceFormat, // for sequence fields
-    String sequencePrefix  // derived from sequenceFormat
+    String defaultValue,
+    String sequenceFormat,
+    String sequencePrefix
 ) {
 
     public static List<FieldMeta> of(Class<?> dto) {
@@ -32,6 +31,8 @@ public record FieldMeta(
             String label = lb != null ? lb.value() : rc.getName();
             String format = rc.getAnnotation(Format.class) != null
                 ? rc.getAnnotation(Format.class).value() : "";
+            String example = rc.getAnnotation(Example.class) != null
+                ? rc.getAnnotation(Example.class).value() : "";
             String role;
             String def = "";
             String seqFmt = "";
@@ -46,14 +47,13 @@ public record FieldMeta(
             } else if (rc.getAnnotation(Sequence.class) != null) {
                 role = "sequence";
                 seqFmt = rc.getAnnotation(Sequence.class).format();
-                seqPrefix = seqFmt.replaceAll("[-_].*$", "");  // "FAC-{yyyy}-{seq:4}" → "FAC"
+                seqPrefix = seqFmt.replaceAll("[-_].*$", "");
             } else if (rc.getAnnotation(Computed.class) != null) {
                 role = "computed";
             } else {
-                role = "computed"; // default
+                role = "computed";
             }
-            out.add(new FieldMeta(
-                rc.getName(), label, role, format,
+            out.add(new FieldMeta(rc.getName(), label, role, format, example,
                 rc.getType().getSimpleName().toLowerCase(),
                 def, seqFmt, seqPrefix));
         }

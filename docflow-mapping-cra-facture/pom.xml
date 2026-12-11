@@ -33,4 +33,28 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <!-- generate-sources: read template.docx + B_exemple.docx → write CraFactureTarget.java.
+           Never hand-edit the generated record. -->
+      <plugin>
+        <groupId>io.docflow</groupId>
+        <artifactId>docflow-codegen-maven-plugin</artifactId>
+        <version>1.0.0</version>
+        <executions>
+          <execution>
+            <id>generate-target</id>
+            <goals><goal>generate</goal></goals>
+            <configuration>
+              <template>${project.basedir}/src/main/resources/templates/facture.docx</template>
+              <example>${project.basedir}/src/test/resources/fixtures/B_facture_attendue.docx</example>
+              <packageName>io.docflow.mapping.cra</packageName>
+              <className>CraFactureTarget</className>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>

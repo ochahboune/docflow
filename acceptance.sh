@@ -7,7 +7,10 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 echo "=== Building the new stack (docflow-api, engine, mapping-* modules) ==="
-mvn -q install -DskipTests 2>&1 | tail -3
+# `clean` is required: the `-Pobfuscate` profile rewrites target/classes in
+# place, and Maven's incremental compiler won't overwrite them on the next
+# non-obfuscated run. Without a clean, tests would see the obfuscated classes.
+mvn -q clean install -DskipTests 2>&1 | tail -3
 
 echo ""
 echo "=== Running unit tests across the new stack ==="
@@ -31,6 +34,13 @@ find . -name "docflow-mapping-*-1.0.0.jar" -not -path "*/target/original-*" | he
 echo ""
 echo "=== /api/v1/health smoke (new engine) ==="
 bash scripts/live-smoke.sh
+
+echo ""
+echo "=== Obfuscated-build smoke (reflection, Thymeleaf, Jackson, ServiceLoader) ==="
+# Rebuild engine jar with the obfuscate profile, then run the end-to-end
+# smoke against the obfuscated jar. Catches any ProGuard keep-rule drift.
+mvn -q -pl docflow-engine clean package -Pobfuscate -DskipTests 2>&1 | tail -3
+bash scripts/obfuscated-smoke.sh | tail -8
 
 echo ""
 echo "ACCEPTANCE: PASS"

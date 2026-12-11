@@ -1,0 +1,246 @@
+package io.docflow.engine.licence;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.PublicKey;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
+
+/**
+ * Startup + daily re-check of the shipped Ed25519 licence file.
+ *
+ * <ul>
+ *   <li>Loads {@code <data-dir>/licence.json} (overridable via
+ *       {@code DOCFLOW_LICENCE_FILE} env / {@code docflow.licence-file} property).</li>
+ *   <li>Verifies the Ed25519 signature against the public key baked into
+ *       {@code /docflow.pub} on the engine's classpath.</li>
+ *   <li>Checks the machine fingerprint when the licence declares one.</li>
+ *   <li>Persists today's date in {@code <data-dir>/licence-seen} so a
+ *       clock set backwards by &gt; 1 day flips the engine to read-only.</li>
+ *   <li>Re-checks every 24 h (Spring {@code @Scheduled}).</li>
+ * </ul>
+ */
+@Component
+public class LicenceService {
+
+    private static final Logger log = LoggerFactory.getLogger(LicenceService.class);
+
+    public static final int WARN_DAYS = 30;
+    public static final int GRACE_DAYS = 7;
+
+    private final Path     licencePath;
+    private final Path     seenPath;
+    private final String   thisFingerprint;
+    /** Optional override: path to a public-key PEM file. When set, the engine
+     *  loads the key from disk instead of the built-in {@code /docflow.pub}.
+     *  Integration tests use this to sign their own licences with an ephemeral
+     *  keypair; production never sets it, so the baked-in production key wins. */
+    private final String   publicKeyFileOverride;
+    /** Optional directory of {@code *.pub} files. Every file is tried until
+     *  one verifies the signature. Enables key rotation: after rotating, keep
+     *  the old {@code .pub} alongside the new one so previously issued
+     *  licences stay valid. Takes precedence over the baked-in key when any
+     *  file in it matches. */
+    private final String   publicKeysDirOverride;
+    private final AtomicReference<State> state = new AtomicReference<>(
+        new State(LicenceStatus.NONE, null, 0, "Aucune licence installée.", "0.0.0"));
+
+    public LicenceService(
+            @Value("${docflow.data-dir:./data}") String dataDir,
+            @Value("${docflow.licence-file:}") String licenceOverride,
+            @Value("${docflow.licence.public-key-file:}") String publicKeyFileOverride,
+            @Value("${docflow.licence.public-keys-dir:}") String publicKeysDirOverride) throws Exception {
+        Path data = Path.of(dataDir).toAbsolutePath();
+        Files.createDirectories(data);
+        this.licencePath = !licenceOverride.isBlank()
+            ? Path.of(licenceOverride)
+            : data.resolve("licence.json");
+        this.seenPath   = data.resolve("licence-seen");
+        this.publicKeyFileOverride = publicKeyFileOverride;
+        this.publicKeysDirOverride = publicKeysDirOverride;
+        this.thisFingerprint = MachineFingerprint.compute();
+        reload();
+    }
+
+    /** Record of the last computed state. Public so controllers + Thymeleaf
+     *  can render the banner without re-reading disk on every request. */
+    public record State(
+        LicenceStatus status,
+        Licence       licence,
+        int           daysUntilExpiry,     // negative past expiry
+        String        bannerMessage,       // French user-facing message
+        String        engineVersion
+    ) {
+        public boolean isReadOnly() { return status.isReadOnly(); }
+    }
+
+    public State state() { return state.get(); }
+
+    /** Day-granularity recheck. Called on boot and once per day. */
+    @Scheduled(cron = "0 0 3 * * *")
+    public synchronized void reload() {
+        LocalDate today = LocalDate.now();
+
+        // Anti-rollback: if the clock went back by > 1 day vs the last seen date,
+        // flip to ROLLBACK regardless of the licence state.
+        LocalDate seen = readSeen();
+        if (seen != null && today.isBefore(seen.minusDays(1))) {
+            state.set(new State(LicenceStatus.ROLLBACK, null, 0,
+                "Horloge système suspecte (retour en arrière détecté). Mode lecture seule.",
+                engineVersion()));
+            return;
+        }
+        writeSeen(today);
+
+        if (!Files.exists(licencePath)) {
+            state.set(new State(LicenceStatus.NONE, null, 0,
+                "Aucune licence installée.", engineVersion()));
+            return;
+        }
+
+        LicenceJson.Parsed parsed;
+        try {
+            parsed = LicenceJson.parseEnvelope(Files.readString(licencePath));
+        } catch (Exception e) {
+            log.warn("Licence file unreadable: {}", e.getMessage());
+            state.set(new State(LicenceStatus.INVALID_SIGNATURE, null, 0,
+                "Fichier de licence illisible. Mode lecture seule.", engineVersion()));
+            return;
+        }
+
+        if (!verifySignature(parsed)) {
+            state.set(new State(LicenceStatus.INVALID_SIGNATURE, null, 0,
+                "Signature de licence invalide. Mode lecture seule.", engineVersion()));
+            return;
+        }
+
+        Licence lic = parsed.licence();
+
+        if (lic.machineFingerprint() != null && !lic.machineFingerprint().isBlank()
+                && thisFingerprint != null
+                && !lic.machineFingerprint().equals(thisFingerprint)) {
+            state.set(new State(LicenceStatus.WRONG_MACHINE, lic, 0,
+                "Licence liée à un autre poste. Mode lecture seule.", engineVersion()));
+            return;
+        }
+
+        int daysLeft = (int) (lic.expiresAt().toEpochDay() - today.toEpochDay());
+        LicenceStatus status;
+        String msg;
+        if (daysLeft < -GRACE_DAYS) {
+            status = LicenceStatus.EXPIRED;
+            msg = "Licence expirée le " + fr(lic.expiresAt()) + " — contactez Aryamind pour renouveler.";
+        } else if (daysLeft < 0) {
+            status = LicenceStatus.GRACE;
+            msg = "Licence expirée le " + fr(lic.expiresAt())
+                + " — période de grâce de " + GRACE_DAYS + " jours en cours. Renouvelez auprès d'Aryamind.";
+        } else if (daysLeft <= WARN_DAYS) {
+            status = LicenceStatus.WARN_EXPIRING;
+            msg = "Licence expirant dans " + daysLeft + " jour" + (daysLeft > 1 ? "s" : "")
+                + " (" + fr(lic.expiresAt()) + "). Pensez à renouveler.";
+        } else {
+            status = LicenceStatus.OK;
+            msg = "";
+        }
+        state.set(new State(status, lic, daysLeft, msg, engineVersion()));
+        log.info("Licence check: {} ({} days left) client={} machine={}",
+            status, daysLeft, lic.client(),
+            lic.machineFingerprint() == null ? "any" : "locked");
+    }
+
+    /** Is this mapping allowed by the current licence? {@code "*"} in
+     *  {@code allowedMappings} acts as a wildcard. When no licence is
+     *  loaded, nothing is allowed. */
+    public boolean mappingAllowed(String mappingId) {
+        State s = state.get();
+        if (s.licence() == null) return false;
+        List<String> allowed = s.licence().allowedMappings();
+        if (allowed == null || allowed.isEmpty()) return false;
+        return allowed.contains("*") || allowed.contains(mappingId);
+    }
+
+    // ── internals ──────────────────────────────────────────────────
+
+    private boolean verifySignature(LicenceJson.Parsed parsed) {
+        byte[] message = LicenceJson.canonicalBytes(parsed.licence());
+        byte[] sig = Base64.getDecoder().decode(parsed.signatureBase64());
+        for (PublicKey pub : trustedKeys()) {
+            try {
+                if (Ed25519.verify(pub, message, sig)) return true;
+            } catch (Exception e) {
+                // Try the next key — one bad file shouldn't disqualify a rotated set.
+                log.debug("Verify attempt failed, trying next key: {}", e.getMessage());
+            }
+        }
+        return false;
+    }
+
+    /** Ordered list of public keys to try. Priority:
+     *  <ol>
+     *    <li>Single-file override (tests, bring-your-own-key).</li>
+     *    <li>Every {@code *.pub} in the keys-dir override (rotation set).</li>
+     *    <li>The baked-in {@code /docflow.pub} production key.</li>
+     *  </ol>
+     *  Any entry that fails to load is skipped with a warning so one
+     *  corrupt file never kills verification. */
+    private List<PublicKey> trustedKeys() {
+        List<PublicKey> out = new ArrayList<>();
+        if (publicKeyFileOverride != null && !publicKeyFileOverride.isBlank()) {
+            try { out.add(Ed25519.loadPublicKeyFromFile(Path.of(publicKeyFileOverride))); }
+            catch (Exception e) { log.warn("Bad public-key-file {}: {}",
+                publicKeyFileOverride, e.getMessage()); }
+        }
+        if (publicKeysDirOverride != null && !publicKeysDirOverride.isBlank()) {
+            Path dir = Path.of(publicKeysDirOverride);
+            if (Files.isDirectory(dir)) {
+                try (Stream<Path> files = Files.list(dir)) {
+                    files.filter(p -> p.getFileName().toString().endsWith(".pub"))
+                         .sorted()
+                         .forEach(p -> {
+                             try { out.add(Ed25519.loadPublicKeyFromFile(p)); }
+                             catch (Exception e) { log.warn("Bad key {}: {}", p, e.getMessage()); }
+                         });
+                } catch (IOException e) {
+                    log.warn("Cannot list keys-dir {}: {}", dir, e.getMessage());
+                }
+            }
+        }
+        try { out.add(Ed25519.loadPublicKeyFromClasspath("/docflow.pub")); }
+        catch (Exception e) { log.debug("No baked-in /docflow.pub: {}", e.getMessage()); }
+        return out;
+    }
+
+    private LocalDate readSeen() {
+        try {
+            if (!Files.exists(seenPath)) return null;
+            return LocalDate.parse(Files.readString(seenPath).trim());
+        } catch (Exception e) { return null; }
+    }
+
+    private void writeSeen(LocalDate today) {
+        try { Files.writeString(seenPath, today.toString()); }
+        catch (Exception e) { log.warn("Could not write {}: {}", seenPath, e.getMessage()); }
+    }
+
+    private static String fr(LocalDate d) {
+        return d == null ? "" : String.format("%02d/%02d/%04d",
+            d.getDayOfMonth(), d.getMonthValue(), d.getYear());
+    }
+
+    private String engineVersion() {
+        Package pkg = getClass().getPackage();
+        String v = pkg == null ? null : pkg.getImplementationVersion();
+        return v == null ? "1.0.0" : v;
+    }
+}

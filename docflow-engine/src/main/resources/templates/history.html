@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Historique — Docflow</title>
+  <link rel="stylesheet" th:href="@{/app.css}"/>
+  <link rel="icon" type="image/svg+xml"
+        href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230f766e'/%3E%3Cpath d='M7 8h10M7 12h10M7 16h6' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"/>
+  <style>
+    .toolbar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .55rem; margin-bottom: 1rem; }
+    @media (max-width: 760px) { .toolbar { grid-template-columns: 1fr 1fr; } }
+    .toolbar select, .toolbar input {
+      padding: .45rem .6rem; font: inherit;
+      border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+      background: var(--surface); color: var(--text);
+    }
+    .toolbar input:focus, .toolbar select:focus {
+      outline: none; border-color: var(--brand);
+      box-shadow: 0 0 0 3px var(--ring);
+    }
+    .totals-bar {
+      display: flex; gap: 1.1rem; align-items: center;
+      padding: .7rem 1.1rem; margin-bottom: .75rem;
+      background: var(--brand-tint); color: var(--brand-ink);
+      border: 1px solid #a7f3d0; border-radius: var(--radius);
+      font-family: var(--font-mono); font-size: 0.9rem;
+    }
+    .totals-bar .lbl { font-family: var(--font-sans); font-size: .72rem;
+      font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+      opacity: .75; margin-right: .25rem; }
+    .totals-bar .spacer { flex: 1; }
+    .totals-bar .export {
+      background: var(--brand); color: white; padding: .35rem .8rem;
+      border-radius: var(--radius-sm); font-family: var(--font-sans);
+      font-weight: 600; font-size: .85rem; text-decoration: none;
+      display: inline-flex; gap: .4rem; align-items: center;
+    }
+    .totals-bar .export:hover { background: var(--brand-hover); text-decoration: none; }
+
+    table.history { width: 100%; border-collapse: separate; border-spacing: 0;
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    table.history th, table.history td {
+      padding: .55rem .75rem; text-align: left;
+      border-bottom: 1px solid var(--border); font-size: .88rem;
+    }
+    table.history thead th {
+      background: var(--surface-sunk); color: var(--text-muted);
+      font-size: .72rem; font-weight: 700; letter-spacing: .05em;
+      text-transform: uppercase;
+    }
+    table.history tbody tr:last-child td { border-bottom: 0; }
+    table.history tbody tr:hover td { background: var(--surface-sunk); }
+    table.history td.num { font-family: var(--font-mono); font-weight: 600; }
+    table.history td.amt { font-family: var(--font-mono); text-align: right; }
+    table.history td.actions { text-align: right; white-space: nowrap; }
+    table.history .action-btn {
+      padding: .25rem .55rem; margin-left: .25rem; font-size: .78rem;
+      border-radius: var(--radius-xs); background: var(--surface);
+      border: 1px solid var(--border-strong); color: var(--text);
+      cursor: pointer; font-weight: 600;
+    }
+    table.history .action-btn:hover { background: var(--surface-sunk); }
+    table.history .action-btn.primary { background: var(--brand); color: white; border-color: var(--brand); }
+    table.history .action-btn.primary:hover { background: var(--brand-hover); }
+    table.history .action-btn.danger { color: var(--danger); border-color: var(--danger-tint); }
+    table.history .action-btn.danger:hover { background: var(--danger-tint); }
+
+    .status-pill {
+      display: inline-flex; align-items: center; gap: .3rem;
+      font-size: .7rem; font-weight: 700; letter-spacing: .05em;
+      padding: .12rem .5rem; border-radius: 999px; text-transform: uppercase;
+    }
+    .status-BROUILLON { color: #92400e; background: var(--warning-tint); }
+    .status-EMISE    { color: #065f46; background: var(--brand-tint); }
+    .status-ANNULEE  { color: #991b1b; background: var(--danger-tint); }
+    .amt-neg { color: var(--danger); }
+    .empty-row td { color: var(--text-faint); font-style: italic; padding: 1.5rem; text-align: center; }
+  </style>
+</head>
+<body>
+
+<div th:replace="~{fragments/banner :: licence}"></div>
+
+<header class="topbar">
+  <a class="brand" href="/" aria-label="Docflow">
+    <span class="brand-mark" aria-hidden="true">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+        <polyline points="14 2 14 8 20 8"/>
+      </svg>
+    </span>
+    Docflow
+  </a>
+  <span class="divider">/</span>
+  <span class="crumbs">
+    <a href="/">Transformations</a>
+    <span style="margin:0 .4rem;color:var(--text-faint);">/</span>
+    <span class="current">Historique</span>
+  </span>
+  <span class="spacer"></span>
+  <span class="meta-pill" id="count-pill">— documents</span>
+</header>
+
+<main>
+  <div class="page-title">
+    <div>
+      <h1>Historique</h1>
+      <div class="subtitle">Brouillons, factures émises, avoirs.</div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <select id="f-mapping">
+      <option value="">Toutes les transformations</option>
+      <option th:each="m : ${mappings}" th:value="${m.id()}" th:text="${m.mapping().name()}">—</option>
+    </select>
+    <input id="f-client"  type="text" placeholder="Client"/>
+    <input id="f-periode" type="text" placeholder="Période"/>
+    <select id="f-status">
+      <option value="">Tous les statuts</option>
+      <option value="BROUILLON">BROUILLON</option>
+      <option value="EMISE">EMISE</option>
+      <option value="ANNULEE">ANNULEE</option>
+    </select>
+    <input id="f-query" type="text" placeholder="Rechercher (numéro, client, période)…"/>
+  </div>
+
+  <div class="totals-bar">
+    <span><span class="lbl">HT</span><span id="t-ht">—</span></span>
+    <span><span class="lbl">TVA</span><span id="t-tva">—</span></span>
+    <span><span class="lbl">TTC</span><span id="t-ttc">—</span></span>
+    <span class="spacer"></span>
+    <a class="export" id="csv-link" href="#">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="7 10 12 15 17 10"/>
+        <line x1="12" y1="15" x2="12" y2="3"/>
+      </svg>
+      Exporter CSV
+    </a>
+  </div>
+
+  <table class="history">
+    <thead>
+      <tr>
+        <th>Numéro</th><th>Période</th><th>Client</th><th>Date</th>
+        <th style="text-align:right">HT</th><th style="text-align:right">TTC</th>
+        <th>Statut</th><th style="text-align:right">Actions</th>
+      </tr>
+    </thead>
+    <tbody id="history-body">
+      <tr class="empty-row"><td colspan="8">Chargement…</td></tr>
+    </tbody>
+  </table>
+</main>
+
+<div class="toast-stack" id="toasts" aria-live="polite" aria-atomic="true"></div>
+
+<script>
+  let debounceT = null;
+  ['f-mapping','f-client','f-periode','f-status','f-query'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => {
+      clearTimeout(debounceT); debounceT = setTimeout(refresh, 250);
+    });
+  });
+  document.getElementById('csv-link').addEventListener('click', e => {
+    e.preventDefault();
+    window.location = '/api/v1/history/export.csv' + queryString();
+  });
+
+  function queryString() {
+    const p = new URLSearchParams();
+    const m = document.getElementById('f-mapping').value; if (m) p.set('mapping', m);
+    const c = document.getElementById('f-client').value;  if (c) p.set('client',  c);
+    const pe= document.getElementById('f-periode').value; if (pe) p.set('periode', pe);
+    const s = document.getElementById('f-status').value;  if (s) p.set('status',  s);
+    const q = document.getElementById('f-query').value;   if (q) p.set('q',       q);
+    const qs = p.toString();
+    return qs ? '?' + qs : '';
+  }
+
+  async function refresh() {
+    const r = await fetch('/api/v1/history' + queryString());
+    const data = await r.json();
+    renderTable(data.documents || []);
+    renderTotals(data.totals || {});
+    document.getElementById('count-pill').textContent =
+      (data.totals && data.totals.count != null ? data.totals.count : data.documents.length) + ' documents';
+  }
+
+  function renderTotals(t) {
+    document.getElementById('t-ht').textContent  = money(t.ht);
+    document.getElementById('t-tva').textContent = money(t.tva);
+    document.getElementById('t-ttc').textContent = money(t.ttc);
+  }
+
+  function money(v) {
+    if (v == null) return '—';
+    const n = typeof v === 'number' ? v : parseFloat(v);
+    if (isNaN(n)) return v;
+    return n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function renderTable(docs) {
+    const body = document.getElementById('history-body');
+    if (!docs.length) {
+      body.innerHTML = '<tr class="empty-row"><td colspan="8">Aucun document.</td></tr>';
+      return;
+    }
+    const fmt = new Intl.DateTimeFormat('fr-FR',
+      { dateStyle: 'short', timeStyle: 'short' });
+    body.innerHTML = docs.map(d => {
+      const ts = d.createdAt ? fmt.format(new Date(d.createdAt)) : '';
+      const num = d.numero
+        ? escape(d.numero)
+        : '<span style="color:var(--text-faint); font-style:italic;">brouillon</span>';
+      const htClass  = (d.montantHt  != null && Number(d.montantHt)  < 0) ? 'amt amt-neg' : 'amt';
+      const ttcClass = (d.montantTtc != null && Number(d.montantTtc) < 0) ? 'amt amt-neg' : 'amt';
+      return '<tr>' +
+        '<td class="num">' + num + (d.referencesNumero
+            ? '<div style="font-size:.72rem;color:var(--text-faint);">→ ' + escape(d.referencesNumero) + '</div>' : '') + '</td>' +
+        '<td>' + escape(d.periode || '') + '</td>' +
+        '<td>' + escape(d.client  || '') + '</td>' +
+        '<td style="color:var(--text-muted); font-family:var(--font-mono); font-size:.78rem">' + ts + '</td>' +
+        '<td class="' + htClass  + '">' + money(d.montantHt)  + '</td>' +
+        '<td class="' + ttcClass + '">' + money(d.montantTtc) + '</td>' +
+        '<td><span class="status-pill status-' + d.status + '">' + d.status + '</span></td>' +
+        '<td class="actions">' + actions(d) + '</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  function actions(d) {
+    const parts = [];
+    if (d.docxUrl) parts.push('<a class="action-btn" href="' + d.docxUrl + '">DOCX</a>');
+    if (d.pdfUrl)  parts.push('<a class="action-btn" href="' + d.pdfUrl  + '">PDF</a>');
+    if (d.status === 'BROUILLON') {
+      parts.push('<button class="action-btn primary" onclick="issueDoc(\'' + d.id + '\', false)">Émettre</button>');
+      parts.push('<button class="action-btn danger"  onclick="deleteDoc(\'' + d.id + '\')">Supprimer</button>');
+    } else if (d.status === 'EMISE' && !d.referencesNumero) {
+      parts.push('<button class="action-btn"        onclick="duplicateDoc(\'' + d.id + '\')">Dupliquer</button>');
+      parts.push('<button class="action-btn danger" onclick="cancelDoc(\'' + d.id + '\')">Annuler</button>');
+    } else {
+      parts.push('<button class="action-btn"        onclick="duplicateDoc(\'' + d.id + '\')">Dupliquer</button>');
+    }
+    return parts.join(' ');
+  }
+
+  async function issueDoc(id, force) {
+    const url = '/api/v1/documents/' + id + '/issue' + (force ? '?force=true' : '');
+    const r = await fetch(url, { method: 'POST' });
+    const data = await r.json();
+    if (r.status === 409 && data.warning) {
+      if (confirm(data.warning + '\n\nÉmettre quand même ?')) return issueDoc(id, true);
+      return;
+    }
+    if (!r.ok) { toast('err', data.error || 'Émission refusée'); return; }
+    toast('ok', 'Facture émise — ' + data.numero);
+    refresh();
+  }
+
+  async function cancelDoc(id) {
+    if (!confirm('Annuler ce document ? Un avoir sera généré.')) return;
+    const r = await fetch('/api/v1/documents/' + id + '/cancel', { method: 'POST' });
+    const data = await r.json();
+    if (!r.ok) { toast('err', data.error || 'Annulation refusée'); return; }
+    toast('ok', 'Avoir généré — ' + data.numero);
+    refresh();
+  }
+
+  async function deleteDoc(id) {
+    if (!confirm('Supprimer définitivement ce brouillon ?')) return;
+    const r = await fetch('/api/v1/documents/' + id, { method: 'DELETE' });
+    if (!r.ok) { const d = await r.json(); toast('err', d.error || 'Suppression refusée'); return; }
+    toast('ok', 'Brouillon supprimé');
+    refresh();
+  }
+
+  async function duplicateDoc(id) {
+    const r = await fetch('/api/v1/documents/' + id + '/duplicate', { method: 'POST' });
+    const data = await r.json();
+    if (!r.ok) { toast('err', data.error || 'Duplication refusée'); return; }
+    toast('ok', 'Nouveau brouillon créé');
+    refresh();
+  }
+
+  function toast(kind, msg) {
+    const el = document.createElement('div');
+    el.className = 'toast ' + kind; el.textContent = msg;
+    document.getElementById('toasts').appendChild(el);
+    setTimeout(() => el.remove(), 4000);
+  }
+
+  function escape(s) {
+    return String(s).replace(/[&<>"']/g, c =>
+      ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  refresh();
+</script>
+
+</body>
+</html>

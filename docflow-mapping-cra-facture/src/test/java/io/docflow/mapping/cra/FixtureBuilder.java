@@ -2,26 +2,30 @@ package io.docflow.mapping.cra;
 
 import org.apache.poi.xwpf.usermodel.*;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
- * Generates the three static DOCX fixtures:
- * <ul>
- *   <li>{@code A_cra_novembre.docx} — CRA input</li>
- *   <li>{@code B_facture_attendue.docx} — oracle with full invoice layout
- *       (FACTURE title, Facture n°, Client, Période, 4-col table,
- *       Total HT/TVA/TTC, "Arrêtée la présente facture…")</li>
- *   <li>{@code templates/facture.docx} — same layout with {{tags}}</li>
- * </ul>
+ * B_facture_attendue.docx is the canonical static fixture — committed under
+ * {@code src/test/resources/fixtures/}. This class only helps author it
+ * once (via {@link #main}) and to derive the matching
+ * {@code templates/facture.docx} by in-place text-run replacement, so
+ * template and B share the exact same runs and styles.
+ *
+ * <p>No programmatic re-generation of B during tests: whatever is checked in
+ * is the source of truth.</p>
  */
 public final class FixtureBuilder {
 
     private FixtureBuilder() {}
+
+    // ── A_cra_novembre fixture ──────────────────────────────────────────────
 
     public static byte[] craA() throws IOException {
         return simpleDoc(
@@ -33,38 +37,21 @@ public final class FixtureBuilder {
         );
     }
 
-    private static final Map<String, String> TEMPLATE_VARS = new LinkedHashMap<>() {{
-        put("numero_facture",     "{{numero_facture}}");
-        put("date_facture",       "{{date_facture}}");
-        put("client",             "{{client}}");
-        put("mois",               "{{mois}}");
-        put("jours",              "{{jours}}");
-        put("taux",               "{{taux}}");
-        put("taux_tva",           "{{taux_tva}}");
-        put("montant_ht",         "{{montant_ht}}");
-        put("montant_tva",        "{{montant_tva}}");
-        put("montant_ttc",        "{{montant_ttc}}");
-        put("montant_en_lettres", "{{montant_en_lettres}}");
-    }};
+    /** CRA without the Nombre de jours line — used to exercise the per-field
+     *  "missing value empties only its own field" behaviour. */
+    public static byte[] craA_withoutJours() throws IOException {
+        return simpleDoc(
+            "CRA — Novembre 2026",
+            "Client : Atlas Conseil SARL",
+            "Mois : Novembre 2026",
+            "Taux journalier : 3000"
+        );
+    }
 
-    private static final Map<String, String> B_VARS = new LinkedHashMap<>() {{
-        put("numero_facture",     "FAC-2026-0001");
-        put("date_facture",       "30/11/2026");
-        put("client",             "Atlas Conseil SARL");
-        put("mois",               "Novembre 2026");
-        put("jours",              "19");
-        put("taux",               "3 000,00 DH");
-        put("taux_tva",           "20");
-        put("montant_ht",         "57 000,00 DH");
-        put("montant_tva",        "11 400,00 DH");
-        put("montant_ttc",        "68 400,00 DH");
-        put("montant_en_lettres", "soixante-huit mille quatre cents dirhams");
-    }};
+    // ── authoring the committed B fixture ───────────────────────────────────
 
-    public static byte[] template() throws IOException { return invoice(TEMPLATE_VARS); }
-    public static byte[] factureB() throws IOException { return invoice(B_VARS); }
-
-    private static byte[] invoice(Map<String, String> v) throws IOException {
+    /** Build the real B invoice layout. */
+    static byte[] buildB() throws IOException {
         try (XWPFDocument doc = new XWPFDocument()) {
             XWPFParagraph title = doc.createParagraph();
             title.setAlignment(ParagraphAlignment.CENTER);
@@ -73,32 +60,32 @@ public final class FixtureBuilder {
             titleRun.setFontSize(18);
             titleRun.setText("FACTURE");
 
-            addKV(doc, "Facture n° : ", v.get("numero_facture"));
-            addKV(doc, "Date : ",        v.get("date_facture"));
+            addKV(doc, "Facture n° : ", "FAC-2026-0001");
             blank(doc);
-            addKV(doc, "Client : ",  v.get("client"));
-            addKV(doc, "Période : ", v.get("mois"));
+            addKV(doc, "Client : ",  "Atlas Conseil SARL");
+            addKV(doc, "Période : ", "Novembre 2026");
             blank(doc);
 
+            // 4-column table — Taux journalier header; no "DH" suffix on cells
             XWPFTable t = doc.createTable(2, 4);
             setCell(t, 0, 0, "Désignation");
             setCell(t, 0, 1, "Jours");
-            setCell(t, 0, 2, "Taux");
+            setCell(t, 0, 2, "Taux journalier");
             setCell(t, 0, 3, "Montant HT");
-            setCell(t, 1, 0, "Prestation mensuelle");
-            setCell(t, 1, 1, v.get("jours"));
-            setCell(t, 1, 2, v.get("taux"));
-            setCell(t, 1, 3, v.get("montant_ht"));
+            setCell(t, 1, 0, "Prestation de conseil");
+            setCell(t, 1, 1, "19");
+            setCell(t, 1, 2, "3 000,00");
+            setCell(t, 1, 3, "57 000,00");
 
             blank(doc);
-            addKV(doc, "Total HT : ", v.get("montant_ht"));
-            addKV(doc, "TVA (" + v.get("taux_tva") + " %) : ", v.get("montant_tva"));
-            addKV(doc, "Total TTC : ", v.get("montant_ttc"));
+            addKV(doc, "Total HT : ",     "57 000,00 DH");
+            addKV(doc, "TVA (20 %) : ",   "11 400,00 DH");
+            addKV(doc, "Total TTC : ",    "68 400,00 DH");
             blank(doc);
 
             XWPFParagraph lettres = doc.createParagraph();
-            lettres.createRun().setText("Arrêtée la présente facture à la somme de : "
-                + v.get("montant_en_lettres") + ".");
+            lettres.createRun().setText(
+                "Arrêtée la présente facture à la somme de : soixante-huit mille quatre cents dirhams.");
 
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             doc.write(out);
@@ -106,19 +93,109 @@ public final class FixtureBuilder {
         }
     }
 
+    // ── templatify: take B, in-place replace values with {{tags}} ───────────
+
+    /** Paragraph-level substitutions (longer / unique contexts win). */
+    private static final Map<String, String> PARA_REPLACEMENTS = new LinkedHashMap<>() {{
+        put("Facture n° : FAC-2026-0001",                 "Facture n° : {{numero_facture}}");
+        put("Client : Atlas Conseil SARL",                "Client : {{client}}");
+        put("Période : Novembre 2026",                    "Période : {{mois}}");
+        put("Total HT : 57 000,00 DH",                    "Total HT : {{montant_ht}} DH");
+        put("TVA (20 %) : 11 400,00 DH",                  "TVA ({{taux_tva}} %) : {{montant_tva}} DH");
+        put("Total TTC : 68 400,00 DH",                   "Total TTC : {{montant_ttc}} DH");
+        put("Arrêtée la présente facture à la somme de : soixante-huit mille quatre cents dirhams.",
+            "Arrêtée la présente facture à la somme de : {{montant_en_lettres}}.");
+    }};
+
+    /** Table-cell whole-text substitutions. */
+    private static final Map<String, String> CELL_REPLACEMENTS = new LinkedHashMap<>() {{
+        put("19",         "{{jours}}");
+        put("3 000,00",   "{{taux}}");
+        put("57 000,00",  "{{montant_ht}}");
+    }};
+
+    /** Reads B, writes a byte-array with every dynamic value replaced by {{tag}}. */
+    public static byte[] templatifyB(byte[] bBytes) throws IOException {
+        try (XWPFDocument doc = new XWPFDocument(new ByteArrayInputStream(bBytes))) {
+            for (XWPFParagraph p : doc.getParagraphs()) replaceInRuns(p.getRuns());
+            for (XWPFTable t : doc.getTables()) {
+                for (XWPFTableRow row : t.getRows()) {
+                    for (XWPFTableCell cell : row.getTableCells()) {
+                        String txt = cell.getText().trim();
+                        if (CELL_REPLACEMENTS.containsKey(txt)) {
+                            replaceCellTextKeepingStyle(cell, CELL_REPLACEMENTS.get(txt));
+                        } else {
+                            for (XWPFParagraph p : cell.getParagraphs()) replaceInRuns(p.getRuns());
+                        }
+                    }
+                }
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            doc.write(out);
+            return out.toByteArray();
+        }
+    }
+
+    private static void replaceInRuns(List<XWPFRun> runs) {
+        for (XWPFRun r : runs) {
+            String txt = r.getText(0);
+            if (txt == null) continue;
+            String replaced = txt;
+            for (var e : PARA_REPLACEMENTS.entrySet()) {
+                replaced = replaced.replace(e.getKey(), e.getValue());
+            }
+            if (!replaced.equals(txt)) r.setText(replaced, 0);
+        }
+    }
+
+    private static void replaceCellTextKeepingStyle(XWPFTableCell cell, String newText) {
+        List<XWPFParagraph> paras = cell.getParagraphs();
+        if (paras.isEmpty()) {
+            cell.addParagraph().createRun().setText(newText);
+            return;
+        }
+        XWPFParagraph first = paras.get(0);
+        List<XWPFRun> runs = first.getRuns();
+        if (runs.isEmpty()) {
+            first.createRun().setText(newText);
+        } else {
+            runs.get(0).setText(newText, 0);
+            for (int i = runs.size() - 1; i > 0; i--) first.removeRun(i);
+        }
+        for (int i = paras.size() - 1; i > 0; i--) cell.removeParagraph(i);
+    }
+
+    // ── one-shot: commit B + template to the module's src/*/resources ───────
+
+    /** Writes B_facture_attendue.docx (test fixture) and templates/facture.docx
+     *  (main resource) to disk. Run from the module root. */
+    public static void main(String[] args) throws Exception {
+        byte[] b = buildB();
+        Path bOut = Path.of("src/test/resources/fixtures/B_facture_attendue.docx");
+        Files.createDirectories(bOut.getParent());
+        Files.write(bOut, b);
+        System.out.println("Wrote " + bOut.toAbsolutePath() + " (" + b.length + " bytes)");
+
+        byte[] tpl = templatifyB(b);
+        Path tplOut = Path.of("src/main/resources/templates/facture.docx");
+        Files.createDirectories(tplOut.getParent());
+        Files.write(tplOut, tpl);
+        System.out.println("Wrote " + tplOut.toAbsolutePath() + " (" + tpl.length + " bytes)");
+    }
+
+    // ── helpers ──────────────────────────────────────────────────────────────
+
     private static void addKV(XWPFDocument doc, String prefix, String value) {
         XWPFParagraph p = doc.createParagraph();
         p.createRun().setText(prefix + value);
     }
     private static void blank(XWPFDocument doc) { doc.createParagraph().createRun().setText(""); }
-
     private static void setCell(XWPFTable t, int r, int c, String text) {
         XWPFTableCell cell = t.getRow(r).getCell(c);
         cell.removeParagraph(0);
         XWPFParagraph p = cell.addParagraph();
         p.createRun().setText(text);
     }
-
     private static byte[] simpleDoc(String... lines) throws IOException {
         try (XWPFDocument doc = new XWPFDocument()) {
             for (String line : lines) doc.createParagraph().createRun().setText(line);
@@ -126,12 +203,5 @@ public final class FixtureBuilder {
             doc.write(out);
             return out.toByteArray();
         }
-    }
-
-    /** Overwrite {@code src/main/resources/templates/facture.docx} with the fresh layout. */
-    public static void ensureResourceTemplate() throws IOException {
-        Path res = Path.of("src/main/resources/templates/facture.docx");
-        Files.createDirectories(res.getParent());
-        Files.write(res, template());
     }
 }

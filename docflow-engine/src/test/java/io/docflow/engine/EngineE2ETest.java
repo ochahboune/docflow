@@ -56,15 +56,61 @@ class EngineE2ETest {
     @Test
     void h2SequenceStore_allocatesPersistentCounter() throws Exception {
         H2SequenceStore store1 = new H2SequenceStore(dataDir.toString());
-        int a = store1.allocate("cra-facture", "FAC", 2026);
-        int b = store1.allocate("cra-facture", "FAC", 2026);
+        // Trivial writer — commits every allocation unconditionally.
+        H2SequenceStore.Consumer ok = n -> {};
+        int a = store1.allocateAtomically("cra-facture", "FAC", 2026, ok);
+        int b = store1.allocateAtomically("cra-facture", "FAC", 2026, ok);
         assertThat(a).isEqualTo(1);
         assertThat(b).isEqualTo(2);
         // Simulate restart: fresh instance on the same dataDir
         H2SequenceStore store2 = new H2SequenceStore(dataDir.toString());
-        int c = store2.allocate("cra-facture", "FAC", 2026);
+        int c = store2.allocateAtomically("cra-facture", "FAC", 2026, ok);
         assertThat(c).as("counter persists across restart").isEqualTo(3);
         assertThat(store2.peek("cra-facture", "FAC", 2026)).isEqualTo(4);
+    }
+
+    @Test
+    void h2SequenceStore_failedWriter_rollsBackNumber_noGap() throws Exception {
+        H2SequenceStore store = new H2SequenceStore(dataDir.toString());
+        store.allocateAtomically("cra-facture", "FAC", 2026, n -> {}); // 1
+        store.allocateAtomically("cra-facture", "FAC", 2026, n -> {}); // 2
+        // Writer throws → number 3 must NOT be consumed.
+        try {
+            store.allocateAtomically("cra-facture", "FAC", 2026, n -> {
+                throw new RuntimeException("simulated PDF failure");
+            });
+            org.junit.jupiter.api.Assertions.fail("expected the writer failure to propagate");
+        } catch (RuntimeException expected) { /* ok */ }
+        // Peek must still point at 3 (nothing consumed).
+        assertThat(store.peek("cra-facture", "FAC", 2026))
+            .as("failed writer must not burn a number").isEqualTo(3);
+        // Next successful allocation takes 3 — no gap.
+        int next = store.allocateAtomically("cra-facture", "FAC", 2026, n -> {});
+        assertThat(next).isEqualTo(3);
+        // Continuity check reports no gaps.
+        assertThat(store.findGaps()).isEmpty();
+    }
+
+    @Test
+    void h2SequenceStore_continuityCheck_reportsGaps() throws Exception {
+        H2SequenceStore store = new H2SequenceStore(dataDir.toString());
+        store.allocateAtomically("cra-facture", "FAC", 2026, n -> {}); // 1
+        store.allocateAtomically("cra-facture", "FAC", 2026, n -> {}); // 2
+        // Simulate a legacy burned number: manually insert 4 (skipping 3).
+        try (var c = java.sql.DriverManager.getConnection(
+                "jdbc:h2:file:" + dataDir.toAbsolutePath() + "/sequences;AUTO_SERVER=TRUE", "sa", "");
+             var ps = c.prepareStatement(
+                "INSERT INTO seq_allocated(mapping_id, prefix, yr, number) VALUES (?, ?, ?, ?)")) {
+            ps.setString(1, "cra-facture"); ps.setString(2, "FAC");
+            ps.setInt(3, 2026); ps.setInt(4, 4);
+            ps.executeUpdate();
+        }
+        var gaps = store.findGaps();
+        assertThat(gaps).hasSize(1);
+        assertThat(gaps.get(0).mappingId()).isEqualTo("cra-facture");
+        assertThat(gaps.get(0).prefix()).isEqualTo("FAC");
+        assertThat(gaps.get(0).year()).isEqualTo(2026);
+        assertThat(gaps.get(0).missingNumbers()).containsExactly(3);
     }
 
     @Test

@@ -18,9 +18,17 @@
   <!-- Order matters: the engine's integration tests load real mapping jars
        from the siblings' target/ directories, so those must build first. -->
   <modules>
+    <!-- Codegen plugin builds first so mapping modules can use `docflow:generate`
+         in their generate-sources phase without hitting a chicken-and-egg problem. -->
+    <module>docflow-codegen-maven-plugin</module>
     <module>docflow-api</module>
     <module>docflow-mapping-cra-facture</module>
+    <module>docflow-mapping-cra-copy</module>
     <module>docflow-mapping-invoice-chain</module>
+    <module>docflow-mapping-welink-cra-facture</module>
+    <module>docflow-mapping-two-source-test</module>
+    <module>docflow-licence-cli</module>
+    <module>docflow-module-cli</module>
     <module>docflow-engine</module>
   </modules>
 
@@ -175,6 +183,36 @@
   </dependencyManagement>
 
   <build>
+    <!-- SBOM: every module (engine, mappings, CLIs) emits
+         target/classes/META-INF/sbom/bom.json on `mvn package`. The release
+         workflow collects those into dist\sbom\ and attaches them to the
+         GitHub release. A top-level components.txt (JRE + LibreOffice version)
+         is written by the Windows job during staging. -->
+    <plugins>
+      <plugin>
+        <groupId>org.cyclonedx</groupId>
+        <artifactId>cyclonedx-maven-plugin</artifactId>
+        <version>2.9.1</version>
+        <executions>
+          <execution>
+            <phase>package</phase>
+            <goals><goal>makeAggregateBom</goal></goals>
+          </execution>
+        </executions>
+        <configuration>
+          <projectType>application</projectType>
+          <schemaVersion>1.5</schemaVersion>
+          <includeBomSerialNumber>true</includeBomSerialNumber>
+          <includeCompileScope>true</includeCompileScope>
+          <includeProvidedScope>false</includeProvidedScope>
+          <includeRuntimeScope>true</includeRuntimeScope>
+          <includeSystemScope>false</includeSystemScope>
+          <includeTestScope>false</includeTestScope>
+          <outputFormat>all</outputFormat>
+          <outputName>bom</outputName>
+        </configuration>
+      </plugin>
+    </plugins>
     <pluginManagement>
       <plugins>
         <plugin>

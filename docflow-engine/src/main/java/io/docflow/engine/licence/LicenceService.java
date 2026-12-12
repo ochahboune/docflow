@@ -59,6 +59,12 @@ public class LicenceService {
     private final AtomicReference<State> state = new AtomicReference<>(
         new State(LicenceStatus.NONE, null, 0, "Aucune licence installée.", "0.0.0"));
 
+    /** Cached result of {@link #trustedKeys()}. The classpath scan is
+     *  expensive on Windows (Spring's resolver walks every nested jar in
+     *  the fat BOOT-INF/lib/ tree) and the key set never changes during a
+     *  process's lifetime, so we compute it once lazily. */
+    private volatile List<PublicKey> cachedTrustedKeys;
+
     public LicenceService(
             @Value("${docflow.data-dir:./data}") String dataDir,
             @Value("${docflow.licence-file:}") String licenceOverride,
@@ -196,7 +202,17 @@ public class LicenceService {
     private boolean verifySignature(LicenceJson.Parsed parsed) {
         byte[] message = LicenceJson.canonicalBytes(parsed.licence());
         byte[] sig = Base64.getDecoder().decode(parsed.signatureBase64());
-        for (PublicKey pub : trustedKeys()) {
+        List<PublicKey> keys = cachedTrustedKeys;
+        if (keys == null) {
+            synchronized (this) {
+                keys = cachedTrustedKeys;
+                if (keys == null) {
+                    keys = trustedKeys();
+                    cachedTrustedKeys = keys;
+                }
+            }
+        }
+        for (PublicKey pub : keys) {
             try {
                 if (Ed25519.verify(pub, message, sig)) return true;
             } catch (Exception e) {

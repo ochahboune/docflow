@@ -10,6 +10,9 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    # Hard cap. Previous runs wedged for 30+ min on a single hung fork; at 45
+    # min the whole job is killed so iteration stays fast.
+    timeout-minutes: 45
 
     steps:
       - uses: actions/checkout@v4
@@ -49,22 +52,26 @@ jobs:
                     docflow-engine/target/docflow-engine-test.jar -Force
 
       - name: Licence-flow smoke on the TEST build (overrides allowed)
+        timeout-minutes: 3
         shell: pwsh
         run: |
           $cli = "$env:GITHUB_WORKSPACE\docflow-licence-cli\target\docflow-licence.jar"
           $tmp = "$env:RUNNER_TEMP\licence-flow"
-          New-Item -ItemType Directory -Force -Path $tmp,"$tmp\data","$tmp\mappings" | Out-Null
+          New-Item -ItemType Directory -Force -Path $tmp,"$tmp\data","$tmp\mappings","$tmp\output","$tmp\logs" | Out-Null
           "testbuildpass!!!!`ntestbuildpass!!!!" | & java -jar $cli init --key $tmp --name tb
           "testbuildpass!!!!" | & java -jar $cli issue `
             --key "$tmp\tb.priv.pem" --client "CI test" --until 2029-01-01 `
             --allow '*' --out "$tmp\data\licence.json"
+          $logFile = "$tmp\engine.log"
           $p = Start-Process -FilePath java -PassThru -NoNewWindow `
+            -RedirectStandardOutput $logFile -RedirectStandardError "$tmp\engine.err" `
             -ArgumentList @(
               "-Dserver.port=8941",
               "-Ddocflow.data-dir=$tmp\data",
               "-Ddocflow.mappings-dir=$tmp\mappings",
               "-Ddocflow.output-dir=$tmp\output",
               "-Ddocflow.log-dir=$tmp\logs",
+              "-Ddocflow.single-instance=false",
               "-Ddocflow.licence.public-key-file=$tmp\tb.pub",
               "-jar","docflow-engine\target\docflow-engine-test.jar"
             )
@@ -74,7 +81,11 @@ jobs:
             try { $h = Invoke-RestMethod http://localhost:8941/api/v1/health; break } catch {}
           }
           try {
-            if (-not $h) { throw "test engine never came up" }
+            if (-not $h) {
+              Write-Host "=== engine.log tail ==="; if (Test-Path $logFile) { Get-Content $logFile -Tail 50 }
+              Write-Host "=== engine.err tail ==="; if (Test-Path "$tmp\engine.err") { Get-Content "$tmp\engine.err" -Tail 20 }
+              throw "test engine never came up"
+            }
             Write-Host ($h | ConvertTo-Json -Compress)
             if ($h.licence.status -ne 'OK') { throw "TEST build did not honour override; status=$($h.licence.status)" }
             if ($h.licence.readOnly -ne $false) { throw "TEST build readOnly despite OK licence" }
@@ -128,6 +139,7 @@ jobs:
         # the override is ignored, the foreign signature does not verify
         # against the baked-in key, licence status = INVALID_SIGNATURE and
         # the engine is read-only. Protects the BuildFlags gate from drift.
+        timeout-minutes: 3
         shell: bash
         run: bash scripts/release-key-lockdown-smoke.sh
 
@@ -282,6 +294,7 @@ jobs:
           AUDIT_STAGE=dist/Docflow-audit-stage bash scripts/release-audit.sh
 
       - name: Smoke-test the obfuscated zip in a path with spaces and accents
+        timeout-minutes: 4
         shell: pwsh
         run: |
           $target = "$env:USERPROFILE\Documents\Mes outils accentués\Docflow"
@@ -326,6 +339,7 @@ jobs:
           }
 
       - name: CI silent-install cycle (install → issue → upgrade → uninstall-keep → reinstall → numbering continues)
+        timeout-minutes: 8
         shell: pwsh
         run: |
           $setup = (Get-ChildItem dist\Docflow-Setup-*.exe | Select-Object -First 1).FullName
@@ -380,6 +394,7 @@ jobs:
           Write-Host "CI silent-install cycle OK."
 
       - name: Restore self-relaunch test (Docflow.exe spawns itself and comes back on /health)
+        timeout-minutes: 4
         shell: pwsh
         run: |
           $docflowBin = "$env:LOCALAPPDATA\Programs\Docflow"

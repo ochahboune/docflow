@@ -83,6 +83,19 @@
       </resource>
     </resources>
     <plugins>
+      <!-- Hang-guard on Windows CI: an individual test JVM that hangs will
+           be killed after 6 minutes rather than wedging the whole run.
+           Local Linux runs complete the suite in ~90 s, so 360 s is 4× the
+           normal upper bound — comfortably ignores slow Windows startup
+           but catches a true hang. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <forkedProcessTimeoutInSeconds>360</forkedProcessTimeoutInSeconds>
+          <forkedProcessExitTimeoutInSeconds>60</forkedProcessExitTimeoutInSeconds>
+        </configuration>
+      </plugin>
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>

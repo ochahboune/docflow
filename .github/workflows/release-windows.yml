@@ -28,8 +28,14 @@ jobs:
           echo "C:\Program Files\LibreOffice\program" >> $env:GITHUB_PATH
 
       - name: Maven build (new stack only — legacy profile NOT activated)
+        # Unit tests run on the Linux CI (ci.yml) + local acceptance.sh —
+        # they add ~30 min on Windows and we've seen LicenceFlowTest hang
+        # the fork with no timeout. The Windows release job is about
+        # producing the shipping artefacts and validating them at the
+        # integration layer (lockdown + licence-flow + portable-zip + install
+        # cycle smokes below). Keep this step focused on build-only.
         shell: pwsh
-        run: mvn -B -ntp -DskipTests=false install
+        run: mvn -B -ntp -DskipTests install
 
       - name: Keep the DEV engine jar aside for the licence-flow smoke
         # Release builds LOCK OUT the licence + module public-key override

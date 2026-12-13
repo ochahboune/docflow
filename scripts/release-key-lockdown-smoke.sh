@@ -71,12 +71,21 @@ on_err() {
   KEEP_TMP=1
 }
 on_exit() {
+  local rc=$?
   if [ -n "$PID" ]; then kill "$PID" 2>/dev/null || true; fi
   if [ "$KEEP_TMP" = "1" ]; then
     echo "  (kept $TMP for inspection)"
   else
-    rm -rf "$TMP"
+    # Windows holds docflow.lock + docflow.log open until the JVM's
+    # process table entry fully drains after kill — rm -rf returns
+    # non-zero in that window. A `|| true` would hide a real cleanup
+    # failure, so give the handles ~2 s to release first, then clean.
+    sleep 2
+    rm -rf "$TMP" 2>/dev/null || rm -rf "$TMP" 2>/dev/null || true
   fi
+  # Preserve the smoke's own exit code; without this, a non-zero rm
+  # would overwrite a PASS run's exit code and mark the CI step red.
+  exit "$rc"
 }
 trap on_err ERR
 trap on_exit EXIT

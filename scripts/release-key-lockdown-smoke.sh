@@ -83,8 +83,8 @@ java -Dserver.port="$PORT" \
      -jar "$JAR" > "$TMP/engine.log" 2>&1 &
 PID=$!
 
-for i in $(seq 1 30); do
-  if curl -fsS "http://localhost:$PORT/api/v1/health" -o "$TMP/health.json" 2>/dev/null; then break; fi
+for i in $(seq 1 90); do
+  if curl -fsS --max-time 3 "http://localhost:$PORT/api/v1/health" -o "$TMP/health.json" 2>/dev/null; then break; fi
   sleep 2
 done
 [ -s "$TMP/health.json" ] || { echo "FAIL: engine did not come up"; tail -40 "$TMP/engine.log"; exit 1; }

@@ -11,11 +11,14 @@ import org.springframework.http.*;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.*;
 import java.security.KeyPair;
 import java.time.LocalDate;
 import java.util.*;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -284,5 +287,38 @@ class LicenceFlowTest {
         assertThat(lic.get("status")).isEqualTo("OK");
         assertThat(lic.get("readOnly")).isEqualTo(false);
         assertThat(lic.get("client")).isEqualTo("Test Co");
+    }
+
+    @Test
+    void diagnostic_bundle_includesLicenceId_soSupportCanCrossReferenceRegistry() throws Exception {
+        // Ask /health for the current licence id — same derivation as the
+        // About page and Aryamind-side registry, so the operator can quote
+        // one short identifier across all surfaces.
+        ResponseEntity<Map> h = rt.getForEntity(url("/api/v1/health"), Map.class);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> lic = (Map<String, Object>) h.getBody().get("licence");
+        String expectedId = (String) lic.get("id");
+        assertThat(expectedId).as("/health must expose licence.id").isNotBlank();
+
+        // Pull the diagnostic zip and find licence-status.json — the only
+        // file support needs to map a ticket back to our registry.
+        ResponseEntity<byte[]> z = rt.getForEntity(url("/api/v1/diagnostic.zip"), byte[].class);
+        assertThat(z.getStatusCode().is2xxSuccessful()).isTrue();
+        String licenceStatusJson = null;
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(z.getBody()))) {
+            ZipEntry e;
+            while ((e = zip.getNextEntry()) != null) {
+                if ("licence-status.json".equals(e.getName())) {
+                    licenceStatusJson = new String(zip.readAllBytes());
+                    break;
+                }
+            }
+        }
+        assertThat(licenceStatusJson).as("diagnostic bundle must contain licence-status.json").isNotNull();
+        assertThat(licenceStatusJson)
+            .as("licence-status.json must carry the licence id so a support ticket "
+              + "can be cross-referenced against the Aryamind registry")
+            .contains("\"id\"")
+            .contains(expectedId);
     }
 }

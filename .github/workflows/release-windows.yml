@@ -52,9 +52,17 @@ jobs:
                     docflow-engine/target/docflow-engine-test.jar -Force
 
       - name: Licence-flow smoke on the TEST build (overrides allowed)
-        timeout-minutes: 3
+        # Previous runs: Start-Process -NoNewWindow -RedirectStandardOutput
+        # wedged the step past the 3-min cap with zero output after the
+        # `issue` line. Theory: pwsh's pipe plumbing deadlocked on an
+        # un-drained Spring Boot stdout. Rewrite the launch to use cmd.exe
+        # for stdio redirection at the OS level so PowerShell isn't in the
+        # pipe path. Also doubled the poll window — Spring Boot cold-start
+        # on hosted Windows + classpath scan has been seen to take 90+ s.
+        timeout-minutes: 8
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
           $cli = "$env:GITHUB_WORKSPACE\docflow-licence-cli\target\docflow-licence.jar"
           $tmp = "$env:RUNNER_TEMP\licence-flow"
           New-Item -ItemType Directory -Force -Path $tmp,"$tmp\data","$tmp\mappings","$tmp\output","$tmp\logs" | Out-Null
@@ -63,34 +71,42 @@ jobs:
             --key "$tmp\tb.priv.pem" --client "CI test" --until 2029-01-01 `
             --allow '*' --out "$tmp\data\licence.json"
           $logFile = "$tmp\engine.log"
-          $p = Start-Process -FilePath java -PassThru -NoNewWindow `
-            -RedirectStandardOutput $logFile -RedirectStandardError "$tmp\engine.err" `
-            -ArgumentList @(
-              "-Dserver.port=8941",
-              "-Ddocflow.data-dir=$tmp\data",
-              "-Ddocflow.mappings-dir=$tmp\mappings",
-              "-Ddocflow.output-dir=$tmp\output",
-              "-Ddocflow.log-dir=$tmp\logs",
-              "-Ddocflow.single-instance=false",
-              "-Ddocflow.licence.public-key-file=$tmp\tb.pub",
-              "-jar","docflow-engine\target\docflow-engine-test.jar"
-            )
+          $errFile = "$tmp\engine.err"
+          # Use cmd.exe to redirect stdio at the OS level — avoids the
+          # pwsh Start-Process pipe deadlock we saw on earlier runs.
+          $javaCmd = 'java -Dserver.port=8941 ' +
+                     "-Ddocflow.data-dir=`"$tmp\data`" " +
+                     "-Ddocflow.mappings-dir=`"$tmp\mappings`" " +
+                     "-Ddocflow.output-dir=`"$tmp\output`" " +
+                     "-Ddocflow.log-dir=`"$tmp\logs`" " +
+                     '-Ddocflow.single-instance=false ' +
+                     "-Ddocflow.licence.public-key-file=`"$tmp\tb.pub`" " +
+                     '-jar docflow-engine\target\docflow-engine-test.jar ' +
+                     "> `"$logFile`" 2> `"$errFile`""
+          $p = Start-Process -FilePath cmd.exe -PassThru -WindowStyle Hidden `
+            -ArgumentList @('/c', $javaCmd)
+          Write-Host "Launched test engine PID=$($p.Id); polling /health..."
           $h = $null
-          for ($i = 0; $i -lt 30; $i++) {
+          for ($i = 0; $i -lt 90; $i++) {
             Start-Sleep 2
-            try { $h = Invoke-RestMethod http://localhost:8941/api/v1/health; break } catch {}
+            try { $h = Invoke-RestMethod http://localhost:8941/api/v1/health -TimeoutSec 3; break } catch {}
           }
           try {
             if (-not $h) {
-              Write-Host "=== engine.log tail ==="; if (Test-Path $logFile) { Get-Content $logFile -Tail 50 }
-              Write-Host "=== engine.err tail ==="; if (Test-Path "$tmp\engine.err") { Get-Content "$tmp\engine.err" -Tail 20 }
+              Write-Host "=== engine.log tail ==="; if (Test-Path $logFile) { Get-Content $logFile -Tail 80 }
+              Write-Host "=== engine.err tail ==="; if (Test-Path $errFile) { Get-Content $errFile -Tail 40 }
               throw "test engine never came up"
             }
             Write-Host ($h | ConvertTo-Json -Compress)
             if ($h.licence.status -ne 'OK') { throw "TEST build did not honour override; status=$($h.licence.status)" }
             if ($h.licence.readOnly -ne $false) { throw "TEST build readOnly despite OK licence" }
+            if ([string]::IsNullOrWhiteSpace($h.licence.id)) { throw "/health missing licence.id" }
           } finally {
-            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            # Kill the java child process (cmd.exe exits immediately after
+            # spawning java, so we have to walk the process list by port).
+            Get-NetTCPConnection -LocalPort 8941 -ErrorAction SilentlyContinue |
+              Select-Object -ExpandProperty OwningProcess -Unique |
+              ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }
           }
 
       - name: Re-build engine with ProGuard obfuscation
@@ -139,7 +155,9 @@ jobs:
         # the override is ignored, the foreign signature does not verify
         # against the baked-in key, licence status = INVALID_SIGNATURE and
         # the engine is read-only. Protects the BuildFlags gate from drift.
-        timeout-minutes: 3
+        # Bumped to 6 min after Spring Boot cold-start on hosted Windows was
+        # seen past the old 60s retry window; script now polls 90×2s = 3 min.
+        timeout-minutes: 6
         shell: bash
         run: bash scripts/release-key-lockdown-smoke.sh
 

@@ -28,7 +28,7 @@ import java.util.zip.ZipOutputStream;
  *  <ul>
  *    <li>{@code logs/docflow*.log*} from the last 7 days</li>
  *    <li>{@code version.txt} (engine version + Java version + OS)</li>
- *    <li>{@code licence-status.json} (status + days-left, NO key, NO file)</li>
+ *    <li>{@code licence-status.json} (id + status + days-left, NO key, NO file)</li>
  *    <li>{@code mappings.json} (loaded modules)</li>
  *    <li>{@code health.json} (same payload as {@code /api/v1/health})</li>
  *    <li>{@code settings.txt} (resolved docflow.* properties, redacted)</li>
@@ -72,6 +72,7 @@ public class DiagnosticController {
             LicenceService.State s = licence.state();
             putEntry(zip, "licence-status.json", (
                 "{\n"
+              + "  \"id\":          " + json(licence.licenceId()) + ",\n"
               + "  \"status\":      \"" + s.status() + "\",\n"
               + "  \"readOnly\":    " + s.isReadOnly() + ",\n"
               + "  \"daysLeft\":    " + s.daysUntilExpiry() + ",\n"

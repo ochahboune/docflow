@@ -46,8 +46,10 @@ echo "  props path     = ${FOUND_AT:-<not found>}"
 echo "  build flag     = ${RELEASE_FLAG:-<missing>}"
 if [ "$RELEASE_FLAG" != "release=true" ]; then
   echo "FAIL: engine jar is not a release build. Rebuild with -Pobfuscate."
-  echo "       Listing META-INF-ish entries for diagnosis:"
-  unzip -l "$JAR" 2>/dev/null | grep -iE "META-INF|docflow-build" | head -30 || true
+  echo "       Dumping the top of the jar listing for diagnosis:"
+  unzip -l "$JAR" 2>/dev/null | head -80 || true
+  echo "       Searching for anything matching docflow-build:"
+  unzip -l "$JAR" 2>/dev/null | grep -i "docflow-build" || echo "       (no match)"
   KEEP_TMP=1; exit 1
 fi
 

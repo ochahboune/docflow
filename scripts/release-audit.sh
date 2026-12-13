@@ -13,14 +13,21 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-# If AUDIT_STAGE is set (CI), audit THAT folder — the real staged AppImage
-# the Windows job hands to both the installer and the zip. Else stage a
-# minimal Linux-only shape from the Maven output.
+# If AUDIT_STAGE is set (CI), audit THAT folder — the real staged
+# AppImage (or installer-extract) the Windows job hands us. We scan
+# it IN-PLACE to avoid a 700 MB copy on the installer-extract branch
+# (jpackage AppImage + bundled JRE + LibreOffice is heavy). AUDIT_STAGE
+# may be either an absolute path or a path relative to the repo root.
 if [ -n "${AUDIT_STAGE:-}" ]; then
-  DIST="$(mktemp -d)/audit"
-  mkdir -p "$DIST"
-  cp -r "$ROOT/$AUDIT_STAGE" "$DIST/Docflow"
+  if [ -d "$AUDIT_STAGE" ]; then
+    STAGE_DIR="$(cd "$AUDIT_STAGE" && pwd)"
+  elif [ -d "$ROOT/$AUDIT_STAGE" ]; then
+    STAGE_DIR="$(cd "$ROOT/$AUDIT_STAGE" && pwd)"
+  else
+    echo "FAIL: AUDIT_STAGE=$AUDIT_STAGE not found as a directory."; exit 1
+  fi
 else
+  # Dev mode: stage a minimal Linux shape from the Maven output.
   DIST="$ROOT/dist/audit"
   rm -rf "$DIST"
   mkdir -p "$DIST/Docflow/mappings" "$DIST/Docflow/data" "$DIST/Docflow/output" "$DIST/Docflow/logs"
@@ -32,18 +39,16 @@ else
   cp docflow-mapping-invoice-chain/target/docflow-mapping-invoice-chain-1.0.0.jar \
      "$DIST/Docflow/mappings/"
   cp docflow-engine/src/main/resources/LICENCE.txt "$DIST/Docflow/LICENCE.txt"
+  STAGE_DIR="$DIST/Docflow"
 fi
 
-# Walk the staged tree directly rather than zipping it first — Git Bash
-# on Windows runners doesn't ship /usr/bin/zip and the previous
-# `zip -rq Docflow-audit.zip` call blew up with exit 127. `find` is
-# portable and gives the same set of paths the installer / zip would
-# ship.
-echo "=== Release staging contents ==="
-(cd "$DIST" && find Docflow -print | sort | sed 's/^/  /')
+echo "=== Release staging contents ($STAGE_DIR) ==="
+(cd "$(dirname "$STAGE_DIR")" && find "$(basename "$STAGE_DIR")" -print | sort | sed 's/^/  /')
 echo ""
 
-CONTENTS=$(cd "$DIST" && find Docflow -print | tr '\\' '/')
+# Normalize path separators so the grep patterns match on Windows paths
+# too (Git Bash find output may contain `\\` after a native tool emits).
+CONTENTS=$(cd "$(dirname "$STAGE_DIR")" && find "$(basename "$STAGE_DIR")" -print | tr '\\' '/')
 
 fail=0
 check_absent() {
@@ -71,9 +76,15 @@ check_absent "/test-classes/"                "test-classes tree (jpackage copy l
 check_absent "DevKeyOverrides"               "DevKeyOverrides anywhere in the staged tree"
 check_absent "\\.pro(guard)?-rules"          "proguard rules"
 
-# ── Build-flag + embedded-key assertions (CI-side only — needs the
-#    engine jar at $DIST/Docflow/docflow-engine.jar). ─────────────────
-ENGINE_JAR="$DIST/Docflow/docflow-engine.jar"
+# ── Build-flag + embedded-key assertions (CI-side only — needs an
+#    engine jar). Dev-mode staging puts it at
+#    $STAGE_DIR/docflow-engine.jar; the jpackage AppImage (both the
+#    zip and the Inno Setup installer) puts it under app/ next to the
+#    launcher. Try both so the audit covers either shape. ──────────────
+ENGINE_JAR="$STAGE_DIR/docflow-engine.jar"
+if [ ! -f "$ENGINE_JAR" ] && [ -f "$STAGE_DIR/app/docflow-engine.jar" ]; then
+  ENGINE_JAR="$STAGE_DIR/app/docflow-engine.jar"
+fi
 if [ -f "$ENGINE_JAR" ]; then
   # Release-build proof is now by behaviour: the dev-only
   # DevKeyOverrides class must be physically absent from the release

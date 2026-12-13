@@ -16,32 +16,73 @@ import java.nio.file.*;
  * running Docflow", not "spin up a second Tomcat and lose two hours to
  * H2 lock contention".
  *
- * <p>Protocol — on startup, before Spring boots:</p>
+ * <p>Protocol — on startup, BEFORE Spring boots:</p>
  * <ol>
- *   <li>Try to {@code tryLock()} {@code data-dir/docflow.lock}. If the
- *       lock is taken, the engine is already running.</li>
- *   <li>Read {@code data-dir/docflow.port} and probe
- *       {@code http://localhost:PORT/api/v1/health}. If healthy,
- *       {@code Desktop.browse()} it and {@code System.exit(0)}.</li>
- *   <li>If the port is stale (nobody answers), delete the stale files and
- *       continue booting — the previous engine crashed without cleaning up.</li>
+ *   <li>Try to {@code tryLock()} {@code data-dir/docflow.lock}. If we get
+ *       the lock we are the primary — keep the channel open in a static
+ *       field for the JVM's lifetime so the OS holds the lock until the
+ *       process dies.</li>
+ *   <li>If the lock is held, retry for up to {@code timeoutMs}:
+ *       <ul>
+ *         <li>In {@link Mode#PRIMARY_OR_BROWSE} (default double-click):
+ *             each iteration also reads {@code data-dir/docflow.port}
+ *             and probes {@code /api/v1/health}. As soon as the primary
+ *             is healthy, open the browser and exit 0.</li>
+ *         <li>In {@link Mode#PRIMARY_OR_WAIT} (restore self-relaunch):
+ *             wait for the previous primary's lock to be released by
+ *             the OS, then acquire it ourselves and become the new
+ *             primary.</li>
+ *       </ul>
+ *   </li>
+ *   <li>If neither succeeds within the timeout, return
+ *       {@code Decision(false, -1)} so the caller can exit non-zero —
+ *       starting a second engine on top of a wedged lock risks H2 /
+ *       numbering corruption.</li>
  * </ol>
  *
- * <p>The lock is a native OS file lock, so it survives a JVM crash
- * (released automatically by the OS).</p>
+ * <p>The lock is a native OS file lock. A {@code kill -9}'d primary has
+ * its lock reaped by the OS, so the next retry iteration's
+ * {@code tryLock()} succeeds and the secondary cleanly takes over.</p>
  */
 public final class SingleInstance {
 
     private SingleInstance() {}
 
     /** Persistent reference to the lock + channel so the GC doesn't close
-     *  them (which would release the OS lock). */
+     *  them (which would release the OS lock). Set when we become primary. */
     static RandomAccessFile LOCK_FILE;
     static FileLock         LOCK;
 
     public record Decision(boolean shouldStart, int runningPort) {}
 
+    public enum Mode {
+        /** Default: if another engine already serves this data-dir, open
+         *  the browser on it and exit. Waits up to the timeout for the
+         *  primary's {@code /api/v1/health} to become responsive so a
+         *  second double-click a few seconds after the first still
+         *  behaves correctly (the primary is still booting). */
+        PRIMARY_OR_BROWSE,
+        /** Restore self-relaunch: the parent JVM intentionally exits
+         *  after telling us to restart. Wait for the parent's lock to
+         *  be released by the OS, then become the new primary. */
+        PRIMARY_OR_WAIT
+    }
+
+    /** Default double-click entry point: 30 s to find a healthy primary
+     *  and defer to it, otherwise give up. */
     public static Decision acquireOrBrowse(Path dataDir, boolean openBrowser) {
+        return acquire(dataDir, openBrowser, Mode.PRIMARY_OR_BROWSE, 30_000L);
+    }
+
+    /** Restore self-relaunch entry point: 15 s to wait for the parent's
+     *  lock to release, then become new primary. Never opens a browser
+     *  (the operator did not double-click). */
+    public static Decision acquireForRestore(Path dataDir) {
+        return acquire(dataDir, false, Mode.PRIMARY_OR_WAIT, 15_000L);
+    }
+
+    /** Main retry loop — exposed package-private for the unit tests. */
+    static Decision acquire(Path dataDir, boolean openBrowser, Mode mode, long timeoutMs) {
         try {
             Files.createDirectories(dataDir);
         } catch (IOException e) {
@@ -51,41 +92,90 @@ public final class SingleInstance {
         }
         Path lockPath = dataDir.resolve("docflow.lock");
         Path portPath = dataDir.resolve("docflow.port");
-        try {
-            LOCK_FILE = new RandomAccessFile(lockPath.toFile(), "rw");
-            LOCK = LOCK_FILE.getChannel().tryLock();
-            if (LOCK != null) {
-                // We own the lock → we are the ONLY engine. Clean up stale port
-                // file so the next instance's probe is deterministic.
-                Files.deleteIfExists(portPath);
-                return new Decision(true, -1);
-            }
-        } catch (OverlappingFileLockException e) {
-            // Another engine in this same JVM already took the lock — treat
-            // as taken.
-        } catch (IOException e) {
-            // Filesystem refused the lock. Carry on — single-instance is
-            // best-effort, correctness gates are elsewhere (H2 lock, etc.).
-            return new Decision(true, -1);
-        }
 
-        // Lock is held by someone else. Try to find their port + ping health.
-        int port = readPort(portPath);
-        if (port > 0 && probeHealth(port)) {
-            if (openBrowser) openBrowser(port);
-            return new Decision(false, port);
-        }
-        // Stale lock — the previous JVM crashed without releasing. OS
-        // normally reaps the lock on process death, so reaching here means
-        // same user, same session, plus a very recent crash. Delete the
-        // files and take the lock on the next attempt. We don't retry here
-        // — just tell the caller to proceed; the H2 file-lock is the real
-        // final gate against two writers.
+        // Log the resolved lock path so an operator chasing a double-
+        // launch issue can see exactly which file is being contended
+        // on. Both launches of the same Docflow.exe should print the
+        // same path; a divergence means resolveBundlePaths disagreed.
+        System.out.println("[docflow] single-instance lock path = " + lockPath.toAbsolutePath()
+            + " (mode=" + mode + ", timeout=" + timeoutMs + "ms)");
+
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        int attempt = 0;
+        RandomAccessFile file = null;
+        FileChannel channel = null;
+
         try {
-            if (LOCK_FILE != null) { LOCK_FILE.close(); LOCK_FILE = null; }
-            Files.deleteIfExists(lockPath);
-        } catch (IOException ignored) {}
-        return new Decision(true, -1);
+            while (true) {
+                attempt++;
+                // Reopen the file each iteration if a previous iteration
+                // closed it (we close on IO error to force a fresh handle
+                // next loop). Keeping a channel open across tryLock
+                // attempts against the SAME file is valid and cheaper
+                // than reopening.
+                if (file == null) {
+                    try {
+                        file = new RandomAccessFile(lockPath.toFile(), "rw");
+                        channel = file.getChannel();
+                    } catch (IOException e) {
+                        System.err.println("[docflow] cannot open lock file: " + e.getMessage());
+                        return new Decision(true, -1); // fail-open; H2 is the final gate
+                    }
+                }
+
+                FileLock got = null;
+                try {
+                    got = channel.tryLock();
+                } catch (OverlappingFileLockException e) {
+                    // Another thread in THIS JVM already took the lock —
+                    // never happens in main() before Spring, but tolerate
+                    // the possibility. Treat as held-by-other.
+                } catch (IOException e) {
+                    System.err.println("[docflow] tryLock IO error: " + e.getMessage());
+                    safeClose(file); file = null; channel = null;
+                }
+
+                if (got != null) {
+                    LOCK_FILE = file;
+                    LOCK = got;
+                    file = null; // transfer ownership to statics; finally mustn't close
+                    try { Files.deleteIfExists(portPath); } catch (IOException ignored) {}
+                    System.out.println("[docflow] acquired single-instance lock on attempt " + attempt + ".");
+                    return new Decision(true, -1);
+                }
+
+                // Lock is held by another process.
+                if (mode == Mode.PRIMARY_OR_BROWSE) {
+                    int port = readPort(portPath);
+                    if (port > 0 && probeHealth(port)) {
+                        System.out.println("[docflow] existing engine healthy at :" + port
+                            + " on attempt " + attempt + "; opening browser.");
+                        if (openBrowser) openBrowser(port);
+                        return new Decision(false, port);
+                    }
+                }
+
+                if (System.currentTimeMillis() >= deadline) {
+                    System.err.println("[docflow] timed out after " + timeoutMs + " ms "
+                        + "(mode=" + mode + ", attempts=" + attempt + ")."
+                        + (mode == Mode.PRIMARY_OR_BROWSE
+                           ? " Primary's /health never responded — assume wedged, refusing to start a second engine."
+                           : " Parent never released the lock — refusing to double-start."));
+                    return new Decision(false, -1);
+                }
+
+                try { Thread.sleep(500); }
+                catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return new Decision(false, -1);
+                }
+            }
+        } finally {
+            // Only reached when we returned a non-primary Decision (we
+            // transferred ownership to LOCK_FILE on the primary path by
+            // nulling `file`).
+            safeClose(file);
+        }
     }
 
     /** Called from Spring once the engine has bound its port, so the next
@@ -106,7 +196,7 @@ public final class SingleInstance {
 
     private static boolean probeHealth(int port) {
         try {
-            URI uri = URI.create("http://localhost:" + port + "/api/v1/health");
+            URI uri = URI.create("http://127.0.0.1:" + port + "/api/v1/health");
             HttpURLConnection c = (HttpURLConnection) uri.toURL().openConnection();
             c.setRequestMethod("GET");
             c.setConnectTimeout(800);
@@ -121,8 +211,13 @@ public final class SingleInstance {
         try {
             if (Desktop.isDesktopSupported()
                 && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-                Desktop.getDesktop().browse(URI.create("http://localhost:" + port + "/"));
+                Desktop.getDesktop().browse(URI.create("http://127.0.0.1:" + port + "/"));
             }
         } catch (Exception ignored) {}
+    }
+
+    private static void safeClose(RandomAccessFile f) {
+        if (f == null) return;
+        try { f.close(); } catch (IOException ignored) {}
     }
 }

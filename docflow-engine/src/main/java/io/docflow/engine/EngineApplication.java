@@ -22,37 +22,91 @@ public class EngineApplication {
             System.exit(Cli.run(args));
         }
 
-        // Fail-closed startup gate: a release build must not ship the CI
-        // test key by accident. BuildInfo.TEST_PUB_FINGERPRINT is set at
-        // release-time from a secret; if /docflow.pub matches, abort.
-        refuseStartIfTestKeyEmbedded();
+        // Mirror select `--docflow.*` command-line properties into system
+        // properties BEFORE any of our pre-Spring code reads them. The
+        // Docflow.exe launcher forwards all args straight into argv, but
+        // our single-instance gate runs before Spring parses them, so a
+        // `--docflow.single-instance.mode=restore` passed by
+        // BackupService's restart child would otherwise be invisible.
+        mirrorDocflowArgsToSystemProperties(args);
 
-        // Resolve relative paths against the jar's bundle directory so Docflow.exe
-        // works from any folder the user double-clicks it in (including paths with
-        // spaces and accents). When launched from a jpackage app-image,
-        // {@code jpackage.app-path} points at the launcher.
+        // Bundle-path resolution has to run FIRST — the single-instance
+        // lock lives under docflow.data-dir, and resolveBundlePaths is
+        // what sets that property from the install location.
         resolveBundlePaths();
 
-        // Single-instance: if another engine already serves this data-dir,
-        // open the browser on it and exit. Opt out with --docflow.single-instance=false
-        // (tests do this because the data-dir is per-test and the lock is cheap).
+        // Single-instance gate — runs as EARLY as possible in main(), so
+        // a second launch milliseconds after the first still contends on
+        // the same file lock. Spring hasn't been touched here; nothing
+        // else in this JVM has opened the lock file yet.
+        //
+        // Set `docflow.single-instance=false` to bypass entirely (tests
+        // use per-run data-dirs where the lock would just slow them
+        // down). Set `docflow.single-instance.mode=restore` to use the
+        // wait-for-parent-to-release mode (BackupService's restart
+        // child does this).
         boolean singleInstance = !"false".equalsIgnoreCase(
             System.getProperty("docflow.single-instance", "true"));
         if (singleInstance) {
             Path dataDir = Path.of(System.getProperty("docflow.data-dir", "./data"));
-            SingleInstance.Decision d = SingleInstance.acquireOrBrowse(dataDir,
-                "true".equalsIgnoreCase(System.getProperty("docflow.open-browser", "false")));
+            boolean openBrowser = "true".equalsIgnoreCase(
+                System.getProperty("docflow.open-browser", "false"));
+            boolean restoreRestart = "restore".equalsIgnoreCase(
+                System.getProperty("docflow.single-instance.mode", ""));
+
+            SingleInstance.Decision d = restoreRestart
+                ? SingleInstance.acquireForRestore(dataDir)
+                : SingleInstance.acquireOrBrowse(dataDir, openBrowser);
+
             if (!d.shouldStart()) {
-                System.out.println("Docflow déjà démarré sur http://localhost:"
-                    + d.runningPort() + " — fenêtre ouverte.");
-                System.exit(0);
+                if (d.runningPort() > 0) {
+                    System.out.println("Docflow déjà démarré sur http://127.0.0.1:"
+                        + d.runningPort() + " — fenêtre ouverte.");
+                    System.exit(0);
+                }
+                // No healthy primary AND we could not acquire the lock
+                // within the timeout. Refuse to start rather than risk a
+                // second engine on the same data-dir (H2 lock contention,
+                // numbering corruption).
+                System.err.println("Docflow could not acquire the single-instance lock "
+                    + "and no healthy engine was reachable within the timeout. Aborting.");
+                System.exit(2);
             }
         }
+
+        // We hold the lock → we are the primary. Now run the release-build
+        // sanity check. Order matters: a secondary that would just open
+        // the browser and exit doesn't need this check, and running it
+        // earlier would print a confusing error message in the browser-
+        // redirect path.
+        refuseStartIfTestKeyEmbedded();
 
         if (System.getProperty("server.port") == null) {
             System.setProperty("server.port", pickPort());
         }
         SpringApplication.run(EngineApplication.class, args);
+    }
+
+    /** The Docflow.exe launcher delivers every command-line argument
+     *  as-is into {@code argv}. Spring's own argument parser only runs
+     *  inside {@link SpringApplication#run(Class, String...)}, which is
+     *  far too late for the single-instance gate and the restart-mode
+     *  signalling from {@code BackupService}. Promote the handful of
+     *  properties we need pre-Spring. */
+    private static void mirrorDocflowArgsToSystemProperties(String[] args) {
+        for (String arg : args) {
+            if (arg == null || !arg.startsWith("--")) continue;
+            int eq = arg.indexOf('=');
+            if (eq <= 2) continue;
+            String key = arg.substring(2, eq);
+            String val = arg.substring(eq + 1);
+            if (!key.startsWith("docflow.")) continue;
+            // Never clobber a -D on the JVM command line — it beats a
+            // --docflow.* argument by Spring's own precedence rules.
+            if (System.getProperty(key) == null) {
+                System.setProperty(key, val);
+            }
+        }
     }
 
     /** Bundle root = the folder containing Docflow.exe (or docflow-engine.jar).

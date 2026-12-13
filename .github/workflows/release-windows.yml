@@ -489,18 +489,15 @@ jobs:
           AUDIT_STAGE=dist/Docflow-audit-stage bash scripts/release-audit.sh
 
       - name: Release audit (installer extract — scans what the client ACTUALLY installs)
-        # The staged AppImage check above operates on dist\Docflow\. The
-        # Inno Setup installer wraps + runs pre/post scripts, so we also
-        # audit what the installer DEPOSITS. Two paths are supported:
-        #
-        #   (1) innounp -x, if it supports the Inno version we built with;
-        #   (2) silent install into a temp dir, then audit the installed
-        #       tree. This is the fallback when innounp can't parse the
-        #       current Inno Setup compiler output (e.g. 6.7.1 vs innounp
-        #       0.50.0).
-        #
-        # Either produces an installed directory; the same bash audit
-        # script runs against it.
+        # The staged AppImage audit above operates on dist\Docflow\. The
+        # Inno Setup installer wraps and runs pre/post scripts, so we
+        # also audit the tree the installer DEPOSITS on disk. Innounp's
+        # latest release (0.50.0) doesn't understand Inno Setup 6.7.1,
+        # so we silent-install into a temp directory (fast, no 700 MB
+        # tree copy — release-audit.sh now scans in place), run the
+        # audit, then silent-uninstall so the next step gets a clean
+        # Inno registry state.
+        timeout-minutes: 15
         shell: pwsh
         env:
           AUDIT_TEST_PUB_B64:      ${{ secrets.DOCFLOW_LICENCE_TEST_PUBKEY_B64 }}
@@ -509,57 +506,46 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $setup = (Get-ChildItem dist\Docflow-Setup-*.exe,dist\Docflow-Setup-*-UNSIGNED.exe -ErrorAction SilentlyContinue |
                     Select-Object -First 1)
-          if (-not $setup) {
-            Write-Warning "No Setup.exe to audit — skipping installer-extract audit."
-            return
-          }
+          if (-not $setup) { throw "No Setup.exe to audit." }
 
-          $staged = $null
+          $installDir = "$env:RUNNER_TEMP\docflow-audit-install"
+          if (Test-Path $installDir) { Remove-Item -Recurse -Force $installDir }
 
-          # --- Attempt 1: innounp extract (fast path when supported) ---
-          try {
-            choco install innounp --no-progress -y 2>&1 | Out-Null
-            $extract = "$env:RUNNER_TEMP\setup-extracted"
-            New-Item -Force -ItemType Directory $extract | Out-Null
-            $innounpOut = & innounp -x -y "-d$extract" $setup.FullName 2>&1
-            if ($LASTEXITCODE -eq 0) {
-              $candidate = Get-ChildItem -Directory $extract -ErrorAction SilentlyContinue |
-                           Where-Object { $_.Name -match '^\{app\}$' -or $_.Name -eq '{app}' } |
-                           Select-Object -First 1
-              if (-not $candidate) {
-                $candidate = Get-ChildItem -Directory $extract -ErrorAction SilentlyContinue | Select-Object -First 1
-              }
-              if ($candidate) { $staged = $candidate }
-            } else {
-              Write-Host "innounp refused the Setup.exe (likely Inno version drift):"
-              Write-Host ($innounpOut | Out-String)
+          Write-Host "Silent install for audit → $installDir"
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList @(
+            "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER",
+            "/DIR=$installDir","/LOG=$env:RUNNER_TEMP\audit-install.log"
+          ) -Wait -PassThru
+          if ($p.ExitCode -ne 0) {
+            if (Test-Path "$env:RUNNER_TEMP\audit-install.log") {
+              Get-Content "$env:RUNNER_TEMP\audit-install.log" -Tail 80
             }
-          } catch {
-            Write-Host "innounp path failed: $_ — falling back to silent install."
+            throw "Silent install failed (exit=$($p.ExitCode))."
+          }
+          if (-not (Test-Path $installDir)) {
+            throw "Silent install succeeded but no files at $installDir."
           }
 
-          # --- Attempt 2: skip when innounp refuses the Setup.exe ---
-          # Falling through to a full silent install blew past the job's
-          # 45-minute cap on Windows (jpackage AppImage + bundled JRE +
-          # LibreOffice is ~700 MB, silent install + uninstall + a
-          # tree-copy for the audit dominated the run). The staged
-          # AppImage audit above already asserts the same forbidden-
-          # item set against the exact files Inno Setup packs into the
-          # installer. Defence-in-depth via installer extract is a
-          # nice-to-have; a loud warning here is sufficient.
-          if (-not $staged) {
-            Write-Warning "Installer-extract audit skipped: innounp could not parse Setup.exe (Inno version drift) and the silent-install fallback is too heavy for the 45-min CI cap. The staged-AppImage audit above covers the same assertions on the content Inno Setup packs."
-            exit 0
+          # Hand the install dir to the bash audit script. release-
+          # audit.sh now accepts an absolute AUDIT_STAGE and scans in
+          # place (no copy), so this is a cheap scan.
+          $env:AUDIT_STAGE = $installDir
+          try {
+            bash scripts/release-audit.sh
+            $auditExit = $LASTEXITCODE
+          } finally {
+            # Always uninstall — leaving Inno registry state behind
+            # would steer the next step's silent install to this
+            # custom /DIR path.
+            $unins = Join-Path $installDir 'unins000.exe'
+            if (Test-Path $unins) {
+              Write-Host "Uninstall audit install at $installDir"
+              Start-Process -Wait -FilePath $unins -ArgumentList "/VERYSILENT","/NORESTART" | Out-Null
+            }
           }
-          Write-Host "Auditing installer deposit at: $($staged.FullName)"
-
-          # Windows bash from Git-for-Windows runs the script; copy the
-          # extract into the repo tree so the relative path works.
-          $rel = "dist\Docflow-installer-audit-stage"
-          if (Test-Path $rel) { Remove-Item -Recurse -Force $rel }
-          Copy-Item -Recurse $staged.FullName $rel
-          $env:AUDIT_STAGE = $rel
-          bash scripts/release-audit.sh
+          if ($auditExit -ne 0) {
+            throw "release-audit.sh failed on the installer-deposit tree (exit=$auditExit)."
+          }
 
       - name: Smoke-test the obfuscated zip in a path with spaces and accents
         timeout-minutes: 4
@@ -606,8 +592,8 @@ jobs:
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
           }
 
-      - name: CI silent-install cycle (install → issue → upgrade → uninstall-keep → reinstall → numbering continues)
-        timeout-minutes: 8
+      - name: CI silent-install cycle (install → issue → single-instance 1s + 10s → stale-lock recovery → upgrade → uninstall-keep → reinstall)
+        timeout-minutes: 12
         shell: pwsh
         run: |
           $setup = (Get-ChildItem dist\Docflow-Setup-*.exe | Select-Object -First 1).FullName
@@ -616,8 +602,11 @@ jobs:
           # Reuse the CI keypair baked into the release jar. The installed
           # product itself carries no key-issuing tool (release-audit asserts).
           # No --docflow.licence.public-key-file override: release builds
-          # ignore it (BuildFlags lockdown), so we rely on the baked-in pub.
+          # ignore it (BuildInfo lockdown), so we rely on the baked-in pub.
           $licenceCli = Join-Path $env:GITHUB_WORKSPACE "docflow-licence-cli\target\docflow-licence.jar"
+          $logDir = "$env:RUNNER_TEMP\cycle-logs"
+          New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+
           function Assert-LicenceOrFlag($h, $tag) {
             if ($env:CI_LICENCE_PRIV) {
               if ($h.licence.status -ne 'OK') { throw "${tag}: expected OK, got $($h.licence.status)" }
@@ -625,6 +614,46 @@ jobs:
               if ($h.licence.readOnly -ne $true) { throw "${tag}: expected readOnly=true, got $($h.licence.readOnly)" }
             }
           }
+          # Wait for exactly one Docflow.exe on /health; returns the health
+          # object or throws after 90 s.
+          function Wait-Health {
+            param([int]$Timeout = 90)
+            $h = $null
+            for ($i = 0; $i -lt $Timeout; $i++) {
+              Start-Sleep 1
+              try { $h = Invoke-RestMethod http://127.0.0.1:8080/api/v1/health ; break } catch {}
+            }
+            if (-not $h) { throw "engine did not come up on /health within ${Timeout}s" }
+            return $h
+          }
+          # Count Docflow.exe processes with the installed path.
+          function Count-DocflowProcs {
+            return (Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$docflowBin\Docflow.exe" }).Count
+          }
+          # Launch Docflow.exe with its stdout/stderr redirected to a per-
+          # launch log file so our lock-path diagnostic prints make it
+          # into CI logs on failure.
+          $launchId = 0
+          function Start-Docflow {
+            param([int]$WaitSeconds = 0)
+            $script:launchId++
+            $out = "$logDir\launch$($script:launchId).out"
+            $err = "$logDir\launch$($script:launchId).err"
+            $proc = Start-Process -FilePath "$docflowBin\Docflow.exe" `
+                      -PassThru -WindowStyle Hidden `
+                      -RedirectStandardOutput $out `
+                      -RedirectStandardError  $err
+            if ($WaitSeconds -gt 0) { Start-Sleep -Seconds $WaitSeconds }
+            return @{ Proc = $proc; OutLog = $out; ErrLog = $err }
+          }
+          function Show-Log($launch, $tag) {
+            Write-Host "--- $tag stdout ---"
+            if (Test-Path $launch.OutLog) { Get-Content $launch.OutLog -Tail 60 }
+            Write-Host "--- $tag stderr ---"
+            if (Test-Path $launch.ErrLog) { Get-Content $launch.ErrLog -Tail 60 }
+          }
+
+          # ── Silent install #1 ────────────────────────────────────────
           Write-Host "Silent install #1 …"
           Start-Process -Wait -FilePath $setup -ArgumentList "/VERYSILENT","/CURRENTUSER","/NORESTART"
           New-Item -ItemType Directory -Force -Path "$dataRoot\data" | Out-Null
@@ -633,32 +662,112 @@ jobs:
                 issue --key $env:CI_LICENCE_PRIV --client "CI" --until 2029-01-01 `
                       --allow "*" --out "$dataRoot\data\licence.json"
           }
-          $p = Start-Process -FilePath "$docflowBin\Docflow.exe" -PassThru
-          $h = $null
-          for ($i=0; $i -lt 30; $i++) { Start-Sleep 2; try { $h = Invoke-RestMethod http://127.0.0.1:8080/api/v1/health; break } catch {} }
-          Assert-LicenceOrFlag $h "after install"
-          # Launch a SECOND Docflow.exe — must open the browser on the running engine and exit immediately.
-          $p2 = Start-Process -FilePath "$docflowBin\Docflow.exe" -PassThru
+
+          # ── Primary launch (should bind :8080 and serve /health) ─────
+          $primary = Start-Docflow
+          try {
+            $h = Wait-Health
+            Assert-LicenceOrFlag $h "after install"
+          } catch {
+            Show-Log $primary "primary"
+            throw
+          }
+
+          # ── Scenario A: second launch 1 s after /health is up ────────
+          Write-Host "Scenario A: launch #2 at 1 s offset — expect self-exit via single-instance."
+          Start-Sleep 1
+          $second = Start-Docflow
+          if (-not $second.Proc.WaitForExit(30000)) {
+            Show-Log $second "second (A)"
+            try { $second.Proc.Kill() } catch {}
+            throw "launch #2 (1 s offset) did not self-terminate within 30s — single-instance lock failed."
+          }
+          Start-Sleep 1
+          $c = Count-DocflowProcs
+          if ($c -ne 1) {
+            Show-Log $second "second (A)"
+            throw "after launch #2 (1 s offset): expected 1 Docflow.exe, got $c."
+          }
+          Write-Host "  Scenario A OK."
+
+          # ── Scenario B: third launch 10 s later ──────────────────────
+          Write-Host "Scenario B: launch #3 at 10 s offset — expect self-exit via single-instance."
+          Start-Sleep 10
+          $third = Start-Docflow
+          if (-not $third.Proc.WaitForExit(30000)) {
+            Show-Log $third "third (B)"
+            try { $third.Proc.Kill() } catch {}
+            throw "launch #3 (10 s offset) did not self-terminate within 30s — single-instance lock failed."
+          }
+          Start-Sleep 1
+          $c = Count-DocflowProcs
+          if ($c -ne 1) {
+            Show-Log $third "third (B)"
+            throw "after launch #3 (10 s offset): expected 1 Docflow.exe, got $c."
+          }
+          Write-Host "  Scenario B OK."
+
+          # ── Scenario C: kill -9 primary, relaunch — stale-lock recovery ─
+          Write-Host "Scenario C: kill primary, relaunch — expect new engine (stale lock reaped by OS)."
+          Stop-Process -Id $primary.Proc.Id -Force
+          # Give Windows a moment to release the file handle.
           Start-Sleep 3
-          if (Get-Process -Id $p2.Id -ErrorAction SilentlyContinue) { $p2.Kill() }
-          $procs = Get-Process | Where-Object { $_.Path -eq "$docflowBin\Docflow.exe" }
-          if ($procs.Count -gt 1) { throw "Second launch spawned a second engine — single-instance lock failed." }
-          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
-          # Upgrade in place (same setup is fine — Inno Setup replaces the program dir, keeps data).
+          $primary = Start-Docflow
+          try {
+            $h = Wait-Health
+            Assert-LicenceOrFlag $h "after stale-lock recovery"
+          } catch {
+            Show-Log $primary "post-kill primary"
+            throw
+          }
+          $c = Count-DocflowProcs
+          if ($c -ne 1) {
+            Show-Log $primary "post-kill primary"
+            throw "after stale-lock recovery: expected 1 Docflow.exe, got $c."
+          }
+          Write-Host "  Scenario C OK."
+
+          # ── Upgrade in place ─────────────────────────────────────────
           Write-Host "Silent upgrade …"
+          Stop-Process -Id $primary.Proc.Id -Force -ErrorAction SilentlyContinue
+          Start-Sleep 2
           Start-Process -Wait -FilePath $setup -ArgumentList "/VERYSILENT","/CURRENTUSER","/NORESTART"
           # Numbering state must survive.
-          $p = Start-Process -FilePath "$docflowBin\Docflow.exe" -PassThru
-          for ($i=0; $i -lt 30; $i++) { Start-Sleep 2; try { $h = Invoke-RestMethod http://127.0.0.1:8080/api/v1/health; break } catch {} }
-          Assert-LicenceOrFlag $h "after upgrade"
-          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
-          # Uninstall keeping data (installer "Yes" path), then reinstall and re-check numbering.
-          # Inno's unins000.exe asks the InitializeUninstall dialog; /VERYSILENT skips it which defaults to "Yes".
+          $primary = Start-Docflow
+          try {
+            $h = Wait-Health
+            Assert-LicenceOrFlag $h "after upgrade"
+          } catch {
+            Show-Log $primary "post-upgrade primary"
+            throw
+          }
+          Stop-Process -Id $primary.Proc.Id -Force -ErrorAction SilentlyContinue
+          Start-Sleep 2
+
+          # ── Uninstall keeping data (default "Yes" path under /VERYSILENT)
           Write-Host "Silent uninstall (keep data) …"
           & "$docflowBin\unins000.exe" /VERYSILENT /NORESTART
+          # Wait for uninstall to actually drain — Inno returns immediately
+          # under /VERYSILENT while the uninstall process still runs.
+          for ($i = 0; $i -lt 30; $i++) {
+            if (-not (Test-Path "$docflowBin\Docflow.exe")) { break }
+            Start-Sleep 1
+          }
           if (-not (Test-Path "$dataRoot\data\sequences.mv.db")) { throw "data wiped despite keep" }
+
+          # ── Reinstall, re-check health keeps the preserved data ──────
           Write-Host "Silent reinstall …"
           Start-Process -Wait -FilePath $setup -ArgumentList "/VERYSILENT","/CURRENTUSER","/NORESTART"
+          $primary = Start-Docflow
+          try {
+            $h = Wait-Health
+            Assert-LicenceOrFlag $h "after reinstall"
+          } catch {
+            Show-Log $primary "post-reinstall primary"
+            throw
+          }
+          Stop-Process -Id $primary.Proc.Id -Force -ErrorAction SilentlyContinue
+
           Write-Host "CI silent-install cycle OK."
 
       - name: Restore self-relaunch test (Docflow.exe spawns itself and comes back on /health)

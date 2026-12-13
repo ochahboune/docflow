@@ -300,10 +300,14 @@ public class BackupService {
         ProcessBuilder pb = new ProcessBuilder(cmd)
             .redirectOutput(ProcessBuilder.Redirect.DISCARD)
             .redirectError(ProcessBuilder.Redirect.DISCARD);
-        // Inherit all docflow.* system properties so the child points at the
-        // same data-dir / licence file / port, else the fresh JVM would fall
-        // back to defaults. Also force the restart marker so the child skips
-        // the single-instance probe (which would otherwise race the parent).
+        // Inherit all docflow.* system properties so the child points at
+        // the same data-dir / licence file / port — else the fresh JVM
+        // would fall back to defaults. Pass the restart marker
+        // `--docflow.single-instance.mode=restore` so the child waits
+        // for the parent's file lock to be released by the OS and then
+        // takes it (rather than disabling the single-instance check
+        // outright, which would silently allow two engines on the same
+        // data-dir if the parent survived an attempted exit).
         if (!cmd.isEmpty() && (cmd.get(0).endsWith("java") || cmd.get(0).endsWith("java.exe"))) {
             java.util.List<String> extended = new java.util.ArrayList<>();
             extended.add(cmd.get(0));
@@ -313,15 +317,16 @@ public class BackupService {
                     extended.add("-D" + key + "=" + v);
                 }
             });
-            extended.add("-Ddocflow.single-instance=false");
+            extended.add("-Ddocflow.single-instance.mode=restore");
             extended.addAll(cmd.subList(1, cmd.size()));
             pb.command(extended);
         } else {
-            // Docflow.exe launcher: pass the restart marker as an arg; the
-            // JVM entry point sees it in main(String[]) and sets the system
-            // property early enough.
+            // Docflow.exe launcher: pass the restart marker as an arg;
+            // EngineApplication.mirrorDocflowArgsToSystemProperties
+            // promotes it to a system property before the single-
+            // instance gate runs.
             java.util.List<String> extended = new java.util.ArrayList<>(cmd);
-            extended.add("--docflow.single-instance=false");
+            extended.add("--docflow.single-instance.mode=restore");
             pb.command(extended);
         }
         pb.start();

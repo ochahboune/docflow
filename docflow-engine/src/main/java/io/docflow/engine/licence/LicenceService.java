@@ -81,7 +81,8 @@ public class LicenceService {
         this.licenceDirOverrideForAuditLog  = licenceDirOverrideForAuditLog;
         this.keyOverrides = keyOverrides;
         this.thisFingerprint = MachineFingerprint.compute();
-        reload();
+        var t = io.docflow.engine.StartupTimings.start("licence-reload");
+        try { reload(); } finally { t.done(); }
     }
 
     /** Record of the last computed state. Public so controllers + Thymeleaf
@@ -263,7 +264,7 @@ public class LicenceService {
         // trust anchor set (see ModuleInstallService).
         try {
             Resource[] rs = new PathMatchingResourcePatternResolver()
-                .getResources("classpath*:/trusted-keys/licence/*.pub");
+                .getResources("classpath:/trusted-keys/licence/*.pub");
             for (Resource r : rs) {
                 try { out.add(Ed25519.loadPublicKeyFromStream(r.getInputStream())); }
                 catch (Exception e) { log.warn("Bad bundled trusted licence key {}: {}",

@@ -102,7 +102,10 @@ public class EngineApplication {
             + EngineInstance.ID + " pid=" + EngineInstance.PID
             + " dataDir=" + System.getProperty("docflow.data-dir", "(unset)"));
         System.out.flush();
+
+        var tSpring = StartupTimings.start("spring-boot");
         SpringApplication.run(EngineApplication.class, args);
+        tSpring.done();
     }
 
     /** The Docflow.exe launcher delivers every command-line argument

@@ -18,38 +18,25 @@ public final class RuntimeInfo {
     private static volatile String cachedLo;
     private static volatile String cachedSbom;
 
-    /** Runs `soffice --version` and returns the trimmed first line
-     *  ("LibreOffice 24.8.3.2 …"). Hard-capped at 5 seconds — on Windows
-     *  the first invocation of LibreOffice does one-time profile setup
-     *  and has been seen to take 30+ seconds, which would hang the
-     *  /health endpoint during a cold start. We'd rather report a null
-     *  LibreOffice than wedge every monitoring probe. */
+    /** Configured LibreOffice soffice path if present on disk, else null.
+     *  Does NOT spawn {@code soffice --version} — the actual version
+     *  string requires starting the suite, which on a cold Windows
+     *  install can take 30+ seconds and would wedge every /health probe
+     *  until warm-up finishes. The precise version goes into the
+     *  diagnostic bundle (slower code path, support-time only). */
     public static String libreOfficeVersion() {
         String c = cachedLo;
         if (c != null) return c;
-        Process p = null;
+        String path = System.getProperty("docflow.libreoffice.path", "");
+        if (path.isBlank()) { cachedLo = ""; return null; }
         try {
-            String path = System.getProperty("docflow.libreoffice.path", "");
-            p = new ProcessBuilder(path.isBlank() ? "soffice" : path, "--version")
-                .redirectErrorStream(true).start();
-            if (!p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) {
-                // Took too long — on this host, LibreOffice detection is
-                // not cheap. Kill the probe and move on.
-                p.destroyForcibly();
-                cachedLo = null;
-                return null;
+            if (java.nio.file.Files.exists(java.nio.file.Path.of(path))) {
+                cachedLo = path;
+                return path;
             }
-            try (BufferedReader r = new BufferedReader(
-                    new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
-                String firstLine = r.readLine();
-                cachedLo = firstLine == null ? null : firstLine.trim();
-                return cachedLo;
-            }
-        } catch (Exception ignored) {
-            cachedLo = null;
-            if (p != null) p.destroyForcibly();
-            return null;
-        }
+        } catch (Exception ignored) {}
+        cachedLo = "";
+        return null;
     }
 
     /** ISO date (yyyy-MM-dd) the bundled SBOM was produced. Falls back to

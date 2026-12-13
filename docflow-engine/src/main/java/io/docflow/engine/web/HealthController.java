@@ -46,7 +46,16 @@ public class HealthController {
         // Get-NetTCPConnection -LocalPort 8080 -State Listen).
         m.put("engineInstanceId", io.docflow.engine.EngineInstance.ID);
         m.put("pid", io.docflow.engine.EngineInstance.PID);
-        m.put("pdf", pdf.isAvailable());
+        // Three-valued pdf state so the harness + UI can distinguish
+        // "not configured" from "configured but not yet warmed up".
+        // For callers that still parse a boolean, true == AVAILABLE,
+        // false == UNAVAILABLE, "warming" is a transient string during
+        // the very first PDF request.
+        m.put("pdf", switch (pdf.state()) {
+            case AVAILABLE -> true;
+            case UNAVAILABLE -> false;
+            case WARMING -> "warming";
+        });
         // ── Runtime inventory — pointed at every operator diagnostic so a
         // support engineer can cross-check a client's exposure against our
         // vuln database without touching the box.

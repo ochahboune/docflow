@@ -1,6 +1,7 @@
 package io.docflow.engine.web;
 
 import io.docflow.engine.SingleInstance;
+import io.docflow.engine.StartupTimings;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.web.context.WebServerInitializedEvent;
@@ -24,5 +25,12 @@ public class PortPublisher {
     @EventListener
     public void onReady(WebServerInitializedEvent evt) {
         SingleInstance.publishPort(dataDir, evt.getWebServer().getPort());
+    }
+
+    /** Dumps the startup-phase timing table as soon as the context is
+     *  ready and /health can be answered. One table per primary. */
+    @EventListener
+    public void onAppReady(ApplicationReadyEvent evt) {
+        StartupTimings.logSummary();
     }
 }

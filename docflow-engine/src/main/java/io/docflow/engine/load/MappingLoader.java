@@ -47,6 +47,8 @@ public class MappingLoader {
 
     @jakarta.annotation.PostConstruct
     public synchronized Map<String, LoadedMapping> reload() {
+        var timing = io.docflow.engine.StartupTimings.start("mapping-load");
+        try {
         closeExistingLoaders();          // release jar locks (critical on Windows)
         Map<String, LoadedMapping> next = new LinkedHashMap<>();
         if (!Files.exists(mappingsDir)) {
@@ -93,6 +95,7 @@ public class MappingLoader {
         }
         byId = Map.copyOf(next);
         return byId;
+        } finally { timing.done(); }
     }
 
     public Collection<LoadedMapping> all() { return byId.values(); }

@@ -49,7 +49,11 @@ param(
   [string]$LicenceCli,
   [string]$LicencePriv,
   [int]$Port = 8080,
-  [string]$LicencePassphrase = "secretpassphrase"
+  [string]$LicencePassphrase = "secretpassphrase",
+  # Maximum wall-clock time between "Start-Process Docflow.exe" and
+  # /health returning 200 on the first launch after install. 20 s on
+  # hosted Windows CI, less on a developer PC.
+  [int]$StartupBudgetSec = 20
 )
 
 $ErrorActionPreference = 'Stop'
@@ -241,13 +245,25 @@ if ($LicencePriv) {
 
 $baselineStartLines = Count-StartLines
 
-# ── (3) Launch #1: primary ───────────────────────────────────────────
-Log "Launch #1 (primary)."
+# ── (3) Launch #1: primary, assert startup budget ───────────────────
+Log "Launch #1 (primary) — startup budget ${StartupBudgetSec}s."
+$launchT0 = Get-Date
 $primary = Start-Docflow
-$h1 = Get-Health
+# First we wait up to 600 s for /health to respond at all (so a boot-
+# bug produces a readable error with a logback tail), THEN we assert
+# the wall-clock against the budget. The point of the two-phase
+# check is: a slow boot is a product bug and must surface the
+# diagnostic table, not a silent timeout.
+$h1 = Get-Health -TimeoutSec 600
 if (-not $h1) {
   Dump-Launch $primary "primary"
-  Fail "Primary engine did not answer /health in 120 s."
+  Fail "Primary engine did not answer /health even after 10 min — startup is broken."
+}
+$startupMs = [int](New-TimeSpan -Start $launchT0 -End (Get-Date)).TotalMilliseconds
+Log "  startup = ${startupMs} ms (budget $($StartupBudgetSec * 1000) ms)"
+if ($startupMs -gt ($StartupBudgetSec * 1000)) {
+  Dump-Launch $primary "slow-boot"
+  Fail "Primary /health took ${startupMs} ms, over the ${StartupBudgetSec}s budget. The startup phase table above identifies which init is slow."
 }
 Assert-Licence $h1 "after launch #1"
 if (-not $h1.engineInstanceId) { Fail "primary /health did not expose engineInstanceId." }

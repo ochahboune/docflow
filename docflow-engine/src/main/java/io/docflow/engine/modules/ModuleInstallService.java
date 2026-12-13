@@ -289,7 +289,7 @@ public class ModuleInstallService {
         try {
             org.springframework.core.io.Resource[] rs =
                 new org.springframework.core.io.support.PathMatchingResourcePatternResolver()
-                    .getResources("classpath*:/trusted-keys/module/*.pub");
+                    .getResources("classpath:/trusted-keys/module/*.pub");
             for (org.springframework.core.io.Resource r : rs) {
                 try { out.add(Ed25519.loadPublicKeyFromStream(r.getInputStream())); }
                 catch (Exception e) { log.warn("Bad bundled trusted module key {}: {}",

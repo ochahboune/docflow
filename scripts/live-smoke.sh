@@ -36,6 +36,8 @@ cnt=$(wc -l < /tmp/smoke-cli-mappings.txt)
 echo "  → CLI list reported $cnt mappings OK"
 
 echo "  → launching engine on port $PORT, data-dir=$WORKDIR"
+BUDGET_SEC="${DOCFLOW_STARTUP_BUDGET_SEC:-10}"
+LAUNCH_T0_MS=$(date +%s%3N)
 ( cd "$WORKDIR" && java -Dserver.port="$PORT" \
    -Ddocflow.mappings-dir="$WORKDIR/mappings" \
    -Ddocflow.data-dir="$WORKDIR/data" \
@@ -44,14 +46,26 @@ echo "  → launching engine on port $PORT, data-dir=$WORKDIR"
    -jar "$JAR" ) > "$LOG" 2>&1 &
 PID=$!
 
-for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 20 25; do
+# Poll every 200 ms up to a generous 60 s so a product-level boot
+# bug produces a readable diagnostic table (still inside acceptance
+# time). The budget assertion below fails the build when the actual
+# elapsed startup breaches BUDGET_SEC (10 s by default on a dev PC).
+for i in $(seq 1 300); do
   if curl -fsS "http://localhost:$PORT/api/v1/health" -o /tmp/smoke-health.json 2>/dev/null; then
     break
   fi
-  sleep 2
+  sleep 0.2
 done
 if ! [ -s /tmp/smoke-health.json ]; then
-  echo "FAIL: engine didn't come up"; tail -30 "$LOG"; exit 1
+  echo "FAIL: engine didn't come up"; tail -80 "$LOG"; exit 1
+fi
+STARTUP_MS=$(( $(date +%s%3N) - LAUNCH_T0_MS ))
+echo "  → startup = ${STARTUP_MS} ms (budget $((BUDGET_SEC * 1000)) ms)"
+if [ "$STARTUP_MS" -gt "$((BUDGET_SEC * 1000))" ]; then
+  echo "FAIL: startup took ${STARTUP_MS} ms, over ${BUDGET_SEC}s budget."
+  echo "  → engine.log tail (look for the 'Docflow startup phases' summary):"
+  tail -80 "$LOG"
+  exit 1
 fi
 cat /tmp/smoke-health.json; echo
 

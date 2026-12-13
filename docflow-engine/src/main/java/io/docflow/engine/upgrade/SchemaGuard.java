@@ -48,7 +48,8 @@ public class SchemaGuard {
         Files.createDirectories(data);
         this.jdbcUrl = "jdbc:h2:file:" + data.resolve("sequences") + ";AUTO_SERVER=TRUE";
         this.backup = backup;
-        enforce();
+        var t = io.docflow.engine.StartupTimings.start("schema-guard");
+        try { enforce(); } finally { t.done(); }
     }
 
     private void enforce() throws Exception {

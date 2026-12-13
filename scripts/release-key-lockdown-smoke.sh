@@ -161,13 +161,45 @@ java -Dserver.port="$PORT" \
      -jar "$JAR" > "$TMP/engine.log" 2>&1 &
 PID=$!
 
-for i in $(seq 1 90); do
-  if curl -fsS --max-time 3 "http://127.0.0.1:$PORT/api/v1/health" -o "$TMP/health.json" 2>/dev/null; then
-    echo "    engine up after ${i}×2s"
-    break
-  fi
-  sleep 2
-done
+# Windows Git Bash probe: curl --max-time 3 was silently dropped on
+# hosted Windows (Tomcat on 127.0.0.1-8921 responds to Test-NetConnection
+# but curl.exe's short connect timeout and http-stack init combination
+# never recovers the first response window). The release-windows
+# workflow's own TEST-build smoke step proved the reliable pattern:
+# wait for the TCP port via Test-NetConnection first, then hit /health
+# with curl -m 10. On Linux the Test-NetConnection path is skipped and
+# we fall back to plain curl with a longer max-time.
+# msys = Git Bash on Windows. WSL (Linux-under-Windows) gets $OSTYPE=linux-gnu
+# and should take the plain-curl branch — its powershell.exe reaches a
+# separate network namespace and wouldn't see the Linux engine's port.
+if [ "${OSTYPE:-}" = "msys" ] || [ "${OSTYPE:-}" = "cygwin" ]; then
+  powershell.exe -NoProfile -Command "
+    for (\$i = 0; \$i -lt 90; \$i++) {
+      if ((Test-NetConnection -ComputerName 127.0.0.1 -Port $PORT -InformationLevel Quiet -WarningAction SilentlyContinue)) {
+        Write-Host \"    port $PORT up after \$((2 * (\$i+1)))s\"
+        exit 0
+      }
+      Start-Sleep 2
+    }
+    exit 1
+  " || { echo "FAIL: engine port $PORT never opened"; tail -40 "$TMP/engine.log"; KEEP_TMP=1; exit 1; }
+  for i in $(seq 1 30); do
+    if curl -sS -m 10 "http://127.0.0.1:$PORT/api/v1/health" -o "$TMP/health.json" 2>/dev/null \
+       && [ -s "$TMP/health.json" ] \
+       && head -c 1 "$TMP/health.json" | grep -q "{"; then
+      break
+    fi
+    sleep 2
+  done
+else
+  for i in $(seq 1 60); do
+    if curl -fsS --max-time 10 "http://127.0.0.1:$PORT/api/v1/health" -o "$TMP/health.json" 2>/dev/null; then
+      echo "    engine up after ${i}×2s"
+      break
+    fi
+    sleep 2
+  done
+fi
 [ -s "$TMP/health.json" ] || { echo "FAIL: engine did not come up"; tail -40 "$TMP/engine.log"; KEEP_TMP=1; exit 1; }
 cat "$TMP/health.json"; echo
 

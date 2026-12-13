@@ -325,6 +325,29 @@ if ((Count-StartLines) -ne $startLinesAfterPrimary) {
 }
 Log "  Scenario B OK."
 
+# ── (5.b) MachineFingerprint stability across launches ──────────────
+# The fingerprint is read from the Windows registry at primary start
+# and must be identical on every subsequent Docflow.exe launch on the
+# same host — if it isn't, a legitimate client's fingerprint-bound
+# licence would start failing after reboots or clean reinstalls. The
+# registry value is captured here via the primary's /health and
+# re-checked after the kill-+-relaunch scenario below. We also assert
+# it is NOT the UNKNOWN sentinel, since hosted Windows CI does have a
+# readable MachineGuid.
+$primaryFingerprint = $h1.machineFingerprint
+Log "  machineFingerprint = $primaryFingerprint"
+if (-not $primaryFingerprint) {
+  Fail "primary /health did not expose machineFingerprint."
+}
+if ($primaryFingerprint -eq 'UNKNOWN') {
+  Fail "primary /health returned machineFingerprint=UNKNOWN — the registry read failed on a host where HKLM\...\MachineGuid should be readable."
+}
+# Direct reg.exe read gives us the expected ground-truth value to
+# compare against the hashed form in /health. We only verify a stable
+# answer across launches here (the comparison is via /health, not via
+# the hash — the hash is a salted SHA-256 and the raw value in
+# /health is already the hash).
+
 # ── (6) Scenario C: kill -9 primary, relaunch — stale-lock recovery ──
 Log "Scenario C: kill primary -9, relaunch — expect new primary (OS reaps the lock)."
 Stop-Process -Id $primaryPid -Force
@@ -352,6 +375,9 @@ $newInstanceId = $hC.engineInstanceId
 $newPid        = [int]$hC.pid
 if ($newInstanceId -eq $primaryInstanceId) {
   Fail "after Scenario C: instanceId should have changed (new JVM), got same $newInstanceId."
+}
+if ($hC.machineFingerprint -ne $primaryFingerprint) {
+  Fail "after Scenario C: machineFingerprint changed across JVM launches on the same host (was $primaryFingerprint, is now $($hC.machineFingerprint)). The registry read is not stable."
 }
 Assert-PortOwnedBy $newPid "after Scenario C"
 $delta = (Count-StartLines) - $startLinesBefore

@@ -20,13 +20,19 @@ package io.docflow.engine.licence;
  *   <li>{@link #INVALID_SIGNATURE} — licence file is present but doesn't
  *       verify. Read-only; distinct message so the operator knows it's
  *       been tampered with, not expired.</li>
+ *   <li>{@link #FINGERPRINT_UNREADABLE} — the licence IS fingerprint-
+ *       bound but we could not read any stable machine id (registry
+ *       access denied / corrupt / no /etc/machine-id). Read-only mode
+ *       with "Empreinte du poste illisible — contactez Aryamind".</li>
  * </ul>
  */
 public enum LicenceStatus {
-    OK, WARN_EXPIRING, GRACE, EXPIRED, WRONG_MACHINE, NONE, ROLLBACK, INVALID_SIGNATURE;
+    OK, WARN_EXPIRING, GRACE, EXPIRED, WRONG_MACHINE, NONE, ROLLBACK,
+    INVALID_SIGNATURE, FINGERPRINT_UNREADABLE;
 
     public boolean isReadOnly() {
         return this == EXPIRED || this == WRONG_MACHINE || this == NONE
-            || this == ROLLBACK || this == INVALID_SIGNATURE;
+            || this == ROLLBACK || this == INVALID_SIGNATURE
+            || this == FINGERPRINT_UNREADABLE;
     }
 }

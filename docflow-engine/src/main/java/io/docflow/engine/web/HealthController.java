@@ -46,6 +46,12 @@ public class HealthController {
         // Get-NetTCPConnection -LocalPort 8080 -State Listen).
         m.put("engineInstanceId", io.docflow.engine.EngineInstance.ID);
         m.put("pid", io.docflow.engine.EngineInstance.PID);
+        // Machine fingerprint. Stable across JVM launches on the same
+        // host (same registry MachineGuid / /etc/machine-id value) so
+        // the install-cycle harness can assert equality across two
+        // launches. Falls back to the UNKNOWN sentinel if the OS
+        // source isn't readable — see MachineFingerprint.
+        m.put("machineFingerprint", io.docflow.engine.licence.MachineFingerprint.compute());
         // Three-valued pdf state so the harness + UI can distinguish
         // "not configured" from "configured but not yet warmed up".
         // For callers that still parse a boolean, true == AVAILABLE,

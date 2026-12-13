@@ -157,12 +157,23 @@ public class LicenceService {
 
         Licence lic = parsed.licence();
 
-        if (lic.machineFingerprint() != null && !lic.machineFingerprint().isBlank()
-                && thisFingerprint != null
-                && !lic.machineFingerprint().equals(thisFingerprint)) {
-            state.set(new State(LicenceStatus.WRONG_MACHINE, lic, 0,
-                "Licence liée à un autre poste. Mode lecture seule.", engineVersion()));
-            return;
+        if (lic.machineFingerprint() != null && !lic.machineFingerprint().isBlank()) {
+            if (MachineFingerprint.UNKNOWN.equals(thisFingerprint)) {
+                // Fingerprint-bound licence AND we couldn't read any
+                // stable machine id. Refuse to equate "unreadable" with
+                // "match" — fail into a specific read-only state the
+                // operator can show Aryamind. The underlying cause has
+                // already been logged once by MachineFingerprint.
+                state.set(new State(LicenceStatus.FINGERPRINT_UNREADABLE, lic, 0,
+                    "Empreinte du poste illisible — contactez Aryamind. Mode lecture seule.",
+                    engineVersion()));
+                return;
+            }
+            if (!lic.machineFingerprint().equals(thisFingerprint)) {
+                state.set(new State(LicenceStatus.WRONG_MACHINE, lic, 0,
+                    "Licence liée à un autre poste. Mode lecture seule.", engineVersion()));
+                return;
+            }
         }
 
         int daysLeft = (int) (lic.expiresAt().toEpochDay() - today.toEpochDay());

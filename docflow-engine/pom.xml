@@ -70,6 +70,16 @@
       <artifactId>picocli</artifactId>
     </dependency>
 
+    <!-- Native Win32 registry access for MachineFingerprint
+         (HKLM\SOFTWARE\Microsoft\Cryptography\MachineGuid). Linux and
+         macOS code paths don't touch JNA, and `jna-platform` pulls in
+         `jna` automatically. Small footprint (~1.5 MB). -->
+    <dependency>
+      <groupId>net.java.dev.jna</groupId>
+      <artifactId>jna-platform</artifactId>
+      <version>5.14.0</version>
+    </dependency>
+
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>

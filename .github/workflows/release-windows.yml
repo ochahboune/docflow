@@ -52,14 +52,11 @@ jobs:
                     docflow-engine/target/docflow-engine-test.jar -Force
 
       - name: Licence-flow smoke on the TEST build (overrides allowed)
-        # Previous runs: Start-Process -NoNewWindow -RedirectStandardOutput
-        # wedged the step past the 3-min cap with zero output after the
-        # `issue` line. Theory: pwsh's pipe plumbing deadlocked on an
-        # un-drained Spring Boot stdout. Rewrite the launch to use cmd.exe
-        # for stdio redirection at the OS level so PowerShell isn't in the
-        # pipe path. Also doubled the poll window — Spring Boot cold-start
-        # on hosted Windows + classpath scan has been seen to take 90+ s.
-        timeout-minutes: 8
+        # Engine launch path: cmd.exe redirects stdio at the OS level
+        # (pwsh Start-Process pipe deadlocked earlier). Wait for the port
+        # to actually be listening before polling /health, and use
+        # curl.exe (Invoke-RestMethod kept eating valid responses).
+        timeout-minutes: 10
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -85,29 +82,45 @@ jobs:
                      "> `"$logFile`" 2> `"$errFile`""
           $p = Start-Process -FilePath cmd.exe -PassThru -WindowStyle Hidden `
             -ArgumentList @('/c', $javaCmd)
-          Write-Host "Launched test engine PID=$($p.Id); polling /health via curl.exe..."
-          # Use curl.exe (shipped with Windows since 2018). Invoke-RestMethod
-          # on this runner kept silently eating every response even after
-          # Tomcat reported Started + served a DispatcherServlet init — most
-          # likely the .NET HTTP stack enforcing a system-side policy. curl.exe
-          # talks plain HTTP and bypasses that entirely.
+          Write-Host "Launched test engine PID=$($p.Id); waiting for port 8941 to listen..."
+          # Step 1: wait for the TCP port to actually accept connections.
+          # Spring Boot cold start on hosted Windows + classpath scan has
+          # been seen past 60s. Test-NetConnection returns true when the
+          # TCP handshake completes — faster + less noisy than probing HTTP.
+          $portOpen = $false
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep 2
+            if ((Test-NetConnection -ComputerName 127.0.0.1 -Port 8941 -InformationLevel Quiet -WarningAction SilentlyContinue)) {
+              $portOpen = $true
+              Write-Host "  port 8941 up after $(2 * ($i+1))s"
+              break
+            }
+          }
+          if (-not $portOpen) {
+            Write-Host "=== engine.log tail ==="; if (Test-Path $logFile) { Get-Content $logFile -Tail 80 }
+            Write-Host "=== engine.err tail ==="; if (Test-Path $errFile) { Get-Content $errFile -Tail 40 }
+            throw "test engine never bound port 8941"
+          }
+          # Step 2: pull /health. Use curl.exe — Invoke-RestMethod ate
+          # valid responses on this runner even after Tomcat reported
+          # Started + served a DispatcherServlet init.
           $healthJson = $null
           $lastErr = $null
-          for ($i = 0; $i -lt 90; $i++) {
-            Start-Sleep 2
-            $raw = & curl.exe -sS -m 5 -o - http://127.0.0.1:8941/api/v1/health 2>&1
-            if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($raw)) {
+          for ($i = 0; $i -lt 30; $i++) {
+            $raw = & curl.exe -sS -m 10 -o - http://127.0.0.1:8941/api/v1/health 2>&1
+            if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($raw) -and $raw -match '^\s*\{') {
               $healthJson = $raw
               break
             }
             $lastErr = $raw
+            Start-Sleep 2
           }
           try {
             if ($null -eq $healthJson) {
-              Write-Host "last curl error: $lastErr"
+              Write-Host "last curl error / output: $lastErr"
               Write-Host "=== engine.log tail ==="; if (Test-Path $logFile) { Get-Content $logFile -Tail 80 }
               Write-Host "=== engine.err tail ==="; if (Test-Path $errFile) { Get-Content $errFile -Tail 40 }
-              throw "test engine never came up"
+              throw "test engine answered port probe but /health never returned JSON"
             }
             Write-Host $healthJson
             $h = $healthJson | ConvertFrom-Json
@@ -283,38 +296,151 @@ jobs:
           Pop-Location
           Get-ChildItem dist\Docflow-Setup-*.exe
 
-      - name: Code-sign Setup.exe, Docflow.exe and unins*.exe
+      - name: Code-sign (pluggable via SIGNING_PROVIDER)
+        # New-code-signing certificates don't ship as PFX any more — the
+        # private key has to stay in a hardware module. Pick a provider via
+        # the SIGNING_PROVIDER secret. Supported values:
+        #   digicert-keylocker — signtool talks to DigiCert KeyLocker via smctl
+        #   sslcom-esigner    — SSL.com CodeSignTool (cloud eSigner)
+        #   none / <absent>   — skip signing; installer renamed to *-UNSIGNED.exe
+        # Any other value is a hard failure so a typo in the secret can't
+        # silently fall back to unsigned. See docs/code-signing.md.
         shell: pwsh
         env:
-          CODESIGN_PFX:      ${{ secrets.CODESIGN_PFX }}
-          CODESIGN_PASSWORD: ${{ secrets.CODESIGN_PASSWORD }}
+          SIGNING_PROVIDER:                 ${{ secrets.SIGNING_PROVIDER }}
+          # DigiCert KeyLocker (mode: "digicert-keylocker")
+          SM_HOST:                          ${{ secrets.SM_HOST }}
+          SM_API_KEY:                       ${{ secrets.SM_API_KEY }}
+          SM_CLIENT_CERT_FILE_B64:          ${{ secrets.SM_CLIENT_CERT_FILE_B64 }}
+          SM_CLIENT_CERT_PASSWORD:          ${{ secrets.SM_CLIENT_CERT_PASSWORD }}
+          SM_CODE_SIGNING_CERT_SHA1_HASH:   ${{ secrets.SM_CODE_SIGNING_CERT_SHA1_HASH }}
+          # SSL.com eSigner (mode: "sslcom-esigner")
+          ES_USERNAME:                      ${{ secrets.ES_USERNAME }}
+          ES_PASSWORD:                      ${{ secrets.ES_PASSWORD }}
+          ES_TOTP_SECRET:                   ${{ secrets.ES_TOTP_SECRET }}
+          ES_CREDENTIAL_ID:                 ${{ secrets.ES_CREDENTIAL_ID }}
         run: |
-          if (-not $env:CODESIGN_PFX -or -not $env:CODESIGN_PASSWORD) {
-            Write-Warning "secrets.CODESIGN_PFX / CODESIGN_PASSWORD absent — binaries unsigned."
-            return
-          }
-          $pfx = "$env:RUNNER_TEMP\codesign.pfx"
-          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CODESIGN_PFX))
-          $signtool = "C:\Program Files (x86)\Windows Kits\10\bin\10.0.22621.0\x64\signtool.exe"
-          if (-not (Test-Path $signtool)) {
+          $ErrorActionPreference = 'Stop'
+          $provider = ($env:SIGNING_PROVIDER | ForEach-Object { if ($_) { $_.Trim() } else { '' } })
+          Write-Host "SIGNING_PROVIDER = '$provider'"
+
+          # Collect targets BEFORE any renaming so the audit step can
+          # distinguish 'should-be-signed' files from the installer wrapper.
+          $setupExe = (Get-ChildItem dist\Docflow-Setup-*.exe -ErrorAction SilentlyContinue |
+                       Select-Object -First 1)
+          $docflowExe = Get-Item "dist\Docflow\Docflow.exe" -ErrorAction SilentlyContinue
+          $launcherDlls = Get-ChildItem "dist\Docflow\*.dll" -ErrorAction SilentlyContinue
+          $uninsExes = Get-ChildItem "dist\Docflow\unins*.exe" -ErrorAction SilentlyContinue
+          $targets = @()
+          if ($setupExe)     { $targets += $setupExe.FullName }
+          if ($docflowExe)   { $targets += $docflowExe.FullName }
+          foreach ($d in $launcherDlls) { $targets += $d.FullName }
+          foreach ($u in $uninsExes)    { $targets += $u.FullName }
+          Write-Host "Signing targets ($($targets.Count)):"
+          $targets | ForEach-Object { Write-Host "  $_" }
+
+          # Resolve signtool once. Used by both digicert-keylocker and the
+          # audit step. SSL.com eSigner brings its own CodeSignTool jar.
+          $signtool = $null
+          if (Test-Path "C:\Program Files (x86)\Windows Kits\10\bin") {
             $signtool = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Recurse -Filter signtool.exe |
                          Where-Object { $_.FullName -match 'x64\\signtool\.exe$' } |
                          Select-Object -First 1).FullName
           }
-          $targets = @(
-            (Get-ChildItem dist\Docflow-Setup-*.exe).FullName,
-            "dist\Docflow\Docflow.exe"
-          )
-          foreach ($t in $targets) {
-            if (Test-Path $t) {
-              & $signtool sign /f $pfx /p $env:CODESIGN_PASSWORD `
-                /fd SHA256 /tr "http://timestamp.digicert.com" /td SHA256 $t
+
+          switch ($provider) {
+            'digicert-keylocker' {
+              foreach ($var in @('SM_HOST','SM_API_KEY','SM_CLIENT_CERT_FILE_B64','SM_CLIENT_CERT_PASSWORD','SM_CODE_SIGNING_CERT_SHA1_HASH')) {
+                if (-not (Get-Item "Env:$var" -ErrorAction SilentlyContinue).Value) {
+                  throw "digicert-keylocker: missing secret $var"
+                }
+              }
+              # Materialise the client auth cert to a temp file.
+              $certFile = "$env:RUNNER_TEMP\dc-client.p12"
+              [IO.File]::WriteAllBytes($certFile,
+                [Convert]::FromBase64String($env:SM_CLIENT_CERT_FILE_B64))
+              # Install KeyLocker's smctl CLI.
+              $installer = "$env:RUNNER_TEMP\smtools.msi"
+              Invoke-WebRequest "https://one.digicert.com/signingmanager/api-ui/v1/releases/Keylockertools-windows-x64.msi/download" `
+                -OutFile $installer
+              Start-Process msiexec.exe -ArgumentList "/i",$installer,"/quiet","/qn" -Wait
+              $smctl = "C:\Program Files\DigiCert\DigiCert Keylocker Tools\smctl.exe"
+              if (-not (Test-Path $smctl)) { throw "smctl not installed" }
+              # smctl drives signtool to produce RFC 3161-timestamped signatures.
+              foreach ($t in $targets) {
+                & $smctl sign `
+                  --keypair-alias $env:SM_CODE_SIGNING_CERT_SHA1_HASH `
+                  --config-file "$env:RUNNER_TEMP\smtools.cfg" `
+                  --input $t
+                if ($LASTEXITCODE -ne 0) { throw "smctl sign failed on $t" }
+              }
+              Remove-Item $certFile -Force -ErrorAction SilentlyContinue
+            }
+            'sslcom-esigner' {
+              foreach ($var in @('ES_USERNAME','ES_PASSWORD','ES_TOTP_SECRET','ES_CREDENTIAL_ID')) {
+                if (-not (Get-Item "Env:$var" -ErrorAction SilentlyContinue).Value) {
+                  throw "sslcom-esigner: missing secret $var"
+                }
+              }
+              # Fetch CodeSignTool.
+              $cstZip = "$env:RUNNER_TEMP\cst.zip"
+              $cstDir = "$env:RUNNER_TEMP\cst"
+              Invoke-WebRequest "https://www.ssl.com/download/codesigntool-for-windows" -OutFile $cstZip
+              Expand-Archive -Force $cstZip $cstDir
+              $cstBat = (Get-ChildItem $cstDir -Recurse -Filter CodeSignTool.bat |
+                         Select-Object -First 1).FullName
+              if (-not $cstBat) { throw "CodeSignTool.bat not found after extract" }
+              foreach ($t in $targets) {
+                $out = "$t.signed"
+                & $cstBat sign `
+                  -input_file_path="$t" `
+                  -output_dir_path="$(Split-Path $out)" `
+                  -username="$env:ES_USERNAME" `
+                  -password="$env:ES_PASSWORD" `
+                  -credential_id="$env:ES_CREDENTIAL_ID" `
+                  -totp_secret="$env:ES_TOTP_SECRET"
+                if ($LASTEXITCODE -ne 0) { throw "CodeSignTool failed on $t" }
+                # CodeSignTool writes alongside; replace the original.
+                Move-Item -Force "$out" $t
+              }
+            }
+            '' {
+              Write-Warning "SIGNING_PROVIDER not set — binaries unsigned. Renaming installer."
+              if ($setupExe) {
+                $unsigned = $setupExe.FullName -replace '\.exe$','-UNSIGNED.exe'
+                Move-Item $setupExe.FullName $unsigned -Force
+                Write-Host "Renamed to $(Split-Path -Leaf $unsigned)"
+              }
+            }
+            'none' {
+              Write-Warning "SIGNING_PROVIDER=none — binaries intentionally unsigned. Renaming installer."
+              if ($setupExe) {
+                $unsigned = $setupExe.FullName -replace '\.exe$','-UNSIGNED.exe'
+                Move-Item $setupExe.FullName $unsigned -Force
+                Write-Host "Renamed to $(Split-Path -Leaf $unsigned)"
+              }
+            }
+            default {
+              throw "Unknown SIGNING_PROVIDER '$provider' — must be 'digicert-keylocker', 'sslcom-esigner', 'none', or unset."
             }
           }
-          Remove-Item $pfx -Force
+
+          # Verify, when a provider is set. Fail the job if any file is
+          # unsigned but should have been.
+          if ($provider -and $provider -ne 'none' -and $signtool) {
+            Write-Host "Verifying signatures with signtool /pa /v …"
+            foreach ($t in $targets) {
+              & $signtool verify /pa /v $t
+              if ($LASTEXITCODE -ne 0) { throw "Unsigned or tampered: $t" }
+            }
+            Write-Host "All $($targets.Count) binaries carry a trusted RFC 3161-timestamped signature."
+          }
 
       - name: Release audit — no licence CLI / private keys / dev tools in the staged AppImage
         shell: bash
+        env:
+          AUDIT_TEST_PUB_B64:      ${{ secrets.DOCFLOW_LICENCE_TEST_PUBKEY_B64 }}
+          AUDIT_SIGNING_PROVIDER:  ${{ secrets.SIGNING_PROVIDER }}
         run: |
           # Linux audit script treats the staged dist\Docflow as the same
           # content the installer and the zip ship. One assertion covers both.
@@ -323,6 +449,44 @@ jobs:
           # the installer bundle. (Workflow re-adds it right after.)
           rm -f dist/Docflow-audit-stage/portable.flag
           AUDIT_STAGE=dist/Docflow-audit-stage bash scripts/release-audit.sh
+
+      - name: Release audit (installer extract — scans what the client ACTUALLY installs)
+        # The staged AppImage check above operates on dist\Docflow\, which
+        # is what the zip ships. But the Inno Setup installer wraps + runs
+        # pre/post scripts; extract the installer and audit THAT tree too.
+        # innounp -x unpacks an Inno Setup .exe into a normal folder.
+        shell: pwsh
+        env:
+          AUDIT_TEST_PUB_B64:      ${{ secrets.DOCFLOW_LICENCE_TEST_PUBKEY_B64 }}
+          AUDIT_SIGNING_PROVIDER:  ${{ secrets.SIGNING_PROVIDER }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          choco install innounp --no-progress -y
+          $setup = (Get-ChildItem dist\Docflow-Setup-*.exe,dist\Docflow-Setup-*-UNSIGNED.exe -ErrorAction SilentlyContinue |
+                    Select-Object -First 1)
+          if (-not $setup) {
+            Write-Warning "No Setup.exe to audit — skipping installer-extract audit."
+            return
+          }
+          $extract = "$env:RUNNER_TEMP\setup-extracted"
+          New-Item -Force -ItemType Directory $extract | Out-Null
+          innounp -x -y "-d$extract" $setup.FullName
+          # innounp drops files under {app}\ which maps to ...\extract\{app}\...
+          $staged = Get-ChildItem -Directory $extract | Where-Object { $_.Name -match '^{app}$' -or $_.Name -eq '{app}' } | Select-Object -First 1
+          if (-not $staged) {
+            $staged = Get-ChildItem -Directory $extract | Select-Object -First 1
+          }
+          Write-Host "Auditing installer extract at: $($staged.FullName)"
+          # Hand the extract to the same bash audit script (resolve the path
+          # via cygpath so AUDIT_STAGE is picked up as a *nix-style path).
+          $wsl = (& wsl.exe --status 2>&1 | Out-String)
+          # Windows bash from Git-for-Windows runs the script; copy the
+          # extract into the repo tree so the relative path works.
+          $rel = "dist\Docflow-installer-audit-stage"
+          if (Test-Path $rel) { Remove-Item -Recurse -Force $rel }
+          Copy-Item -Recurse $staged.FullName $rel
+          $env:AUDIT_STAGE = $rel
+          bash scripts/release-audit.sh
 
       - name: Smoke-test the obfuscated zip in a path with spaces and accents
         timeout-minutes: 4

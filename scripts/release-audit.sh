@@ -55,14 +55,81 @@ check_absent() {
 }
 
 check_absent "licence-cli|docflow-licence\\."     "licence-issuing CLI jar"
+check_absent "docflow-module(-cli)?\\.(jar|bat|sh|exe)$" "module-signing CLI jar"
 check_absent "docflow-cli\\.(bat|sh|exe)$"       "engine CLI entry point (dev-only)"
 check_absent "\\.priv(\\.|$)|BEGIN.PRIVATE"  "private key material"
+check_absent "\\.p12(\\.|$)|\\.pfx(\\.|$)"   "PKCS#12/PFX key material"
 check_absent "docflow-codegen"               "codegen plugin (dev-only)"
 check_absent "mapping-starter"               "mapping-starter (dev template)"
 check_absent "two-source-test"               "two-source-test (test fixture)"
 check_absent "/src/|-sources\\.jar"          "source trees"
 check_absent "/test(s)?/|-tests?\\.jar"      "test fixtures"
 check_absent "\\.pro(guard)?-rules"          "proguard rules"
+
+# ── Build-flag + embedded-key assertions (CI-side only — needs the
+#    engine jar at $DIST/Docflow/docflow-engine.jar). ─────────────────
+ENGINE_JAR="$DIST/Docflow/docflow-engine.jar"
+if [ -f "$ENGINE_JAR" ]; then
+  BF=$(unzip -p "$ENGINE_JAR" META-INF/docflow-build.properties 2>/dev/null \
+        || unzip -p "$ENGINE_JAR" BOOT-INF/classes/META-INF/docflow-build.properties 2>/dev/null \
+        || true)
+  if ! echo "$BF" | grep -q "^release=true"; then
+    echo "✗ FORBIDDEN: engine jar is a dev build (release!=true in META-INF/docflow-build.properties)"
+    fail=1
+  else
+    echo "✓ release flag: release=true in META-INF/docflow-build.properties"
+  fi
+
+  # Embedded licence pub != test key fingerprint (when the audit is told
+  # what the test key is via AUDIT_TEST_PUB_B64 — base64 of the pub DER,
+  # colon-free, lowercase hex of SHA-256 is compared).
+  if [ -n "${AUDIT_TEST_PUB_B64:-}" ]; then
+    EMBEDDED_PUB_PEM=$(unzip -p "$ENGINE_JAR" docflow.pub 2>/dev/null \
+                     || unzip -p "$ENGINE_JAR" BOOT-INF/classes/docflow.pub 2>/dev/null \
+                     || true)
+    if [ -z "$EMBEDDED_PUB_PEM" ]; then
+      echo "✗ MISSING : /docflow.pub inside the engine jar"
+      fail=1
+    else
+      EMBEDDED_B64=$(echo "$EMBEDDED_PUB_PEM" \
+        | grep -v -- '-----' | tr -d '\r\n ' )
+      EMBEDDED_FP=$(echo -n "$EMBEDDED_B64" | base64 -d | sha256sum | awk '{print $1}')
+      TEST_FP=$(echo -n "$AUDIT_TEST_PUB_B64" | base64 -d 2>/dev/null \
+        | sha256sum | awk '{print $1}')
+      if [ "$EMBEDDED_FP" = "$TEST_FP" ]; then
+        echo "✗ FORBIDDEN: embedded /docflow.pub equals the CI TEST key"
+        echo "    embedded fingerprint = $EMBEDDED_FP"
+        fail=1
+      else
+        echo "✓ embedded /docflow.pub ≠ CI TEST key"
+      fi
+    fi
+  fi
+fi
+
+# ── Signature assertion (optional — enforced when AUDIT_SIGNING_PROVIDER
+#    is set to something other than 'none' or empty). The Linux audit
+#    can only check the installer's signatures via osslsigncode if it's
+#    installed; we warn-only here and rely on the Windows-side
+#    `signtool verify /pa /v` as the authoritative check. ────────────
+if [ -n "${AUDIT_SIGNING_PROVIDER:-}" ] && [ "${AUDIT_SIGNING_PROVIDER}" != "none" ]; then
+  SETUP_EXE=$(find "$DIST" -maxdepth 4 -name 'Docflow-Setup-*.exe' -not -name '*-UNSIGNED.exe' | head -1)
+  if [ -z "$SETUP_EXE" ]; then
+    # Only installer is signed; if we only have the staged AppImage,
+    # nothing to assert on the Linux side.
+    :
+  elif command -v osslsigncode >/dev/null 2>&1; then
+    if osslsigncode verify -in "$SETUP_EXE" > /tmp/ossl.out 2>&1; then
+      echo "✓ signed: $SETUP_EXE (osslsigncode verify)"
+    else
+      echo "✗ UNSIGNED or UNTRUSTED (AUDIT_SIGNING_PROVIDER=$AUDIT_SIGNING_PROVIDER): $SETUP_EXE"
+      sed 's/^/    /' /tmp/ossl.out
+      fail=1
+    fi
+  else
+    echo "— skip signature check: osslsigncode not installed (Windows job runs signtool verify)"
+  fi
+fi
 
 # Explicit presence: LICENCE.txt + engine jar + 3 mappings.
 check_present() {

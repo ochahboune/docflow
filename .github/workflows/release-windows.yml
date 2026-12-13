@@ -631,9 +631,9 @@ jobs:
           $licenceCli = Join-Path $env:GITHUB_WORKSPACE "docflow-licence-cli\target\docflow-licence.jar"
           function Assert-LicenceOrFlag($h, $tag) {
             if ($env:CI_LICENCE_PRIV) {
-              if ($h.licence.status -ne 'OK') { throw "$tag: expected OK, got $($h.licence.status)" }
+              if ($h.licence.status -ne 'OK') { throw "${tag}: expected OK, got $($h.licence.status)" }
             } else {
-              if ($h.licence.readOnly -ne $true) { throw "$tag: expected readOnly=true, got $($h.licence.readOnly)" }
+              if ($h.licence.readOnly -ne $true) { throw "${tag}: expected readOnly=true, got $($h.licence.readOnly)" }
             }
           }
           Write-Host "Silent install #1 …"

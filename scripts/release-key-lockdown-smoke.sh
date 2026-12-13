@@ -162,7 +162,7 @@ java -Dserver.port="$PORT" \
 PID=$!
 
 for i in $(seq 1 90); do
-  if curl -fsS --max-time 3 "http://localhost:$PORT/api/v1/health" -o "$TMP/health.json" 2>/dev/null; then
+  if curl -fsS --max-time 3 "http://127.0.0.1:$PORT/api/v1/health" -o "$TMP/health.json" 2>/dev/null; then
     echo "    engine up after ${i}×2s"
     break
   fi
@@ -200,7 +200,7 @@ echo "  (b) licence dir  override = PASS (same)"
 if [ -n "$FOREIGN_DFMOD" ]; then
   HTTP=$(curl -s -o "$TMP/mod-preview.json" -w "%{http_code}" \
     -X POST -F "file=@$FOREIGN_DFMOD" \
-    "http://localhost:$PORT/api/v1/modules/preview")
+    "http://127.0.0.1:$PORT/api/v1/modules/preview")
   echo "  module preview HTTP = $HTTP"
   cat "$TMP/mod-preview.json"; echo
   # Preview must reject the foreign-signed .dfmod. A healthy refusal is

@@ -204,8 +204,13 @@ fi
 cat "$TMP/health.json"; echo
 
 # ── (a) + (b) licence-key override behaviour ──────────────────────────
-STATUS=$(python3 -c "import json; print(json.load(open('$TMP/health.json'))['licence']['status'])")
-RO=$(python3     -c "import json; print(json.load(open('$TMP/health.json'))['licence']['readOnly'])")
+# Pipe the JSON through stdin instead of opening a path: the Windows
+# python3 on hosted runners doesn't understand Git Bash's /tmp/...
+# path mapping (/tmp → C:\Users\…\AppData\Local\Temp), so `json.load(
+# open('$TMP/health.json'))` throws FileNotFoundError and bash's set
+# -e bails out silently.
+STATUS=$(cat "$TMP/health.json" | python3 -c "import sys,json; print(json.load(sys.stdin)['licence']['status'])")
+RO=$(    cat "$TMP/health.json" | python3 -c "import sys,json; print(json.load(sys.stdin)['licence']['readOnly'])")
 echo "  licence.status   = $STATUS"
 echo "  licence.readOnly = $RO"
 
@@ -238,10 +243,10 @@ if [ -n "$FOREIGN_DFMOD" ]; then
   # Preview must reject the foreign-signed .dfmod. A healthy refusal is
   # either 400 (bad signature) or a 200 with error field — in both cases
   # the engine must NOT report canInstall=true.
-  CAN_INSTALL=$(python3 -c "
+  CAN_INSTALL=$(cat "$TMP/mod-preview.json" | python3 -c "
 import json,sys
 try:
-    d = json.load(open('$TMP/mod-preview.json'))
+    d = json.load(sys.stdin)
     print(d.get('canInstall', False))
 except Exception:
     print(False)

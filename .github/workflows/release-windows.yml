@@ -627,20 +627,27 @@ jobs:
             return $h
           }
           # List Docflow.exe processes with the installed path. Windows
-          # is slow to drain the process table after a clean exit; we
-          # poll for up to 10 s for the count to match the expected
-          # number before failing.
+          # is slow to drain Get-Process after a clean exit — a child
+          # that has already called Runtime.halt() can still show up
+          # as "alive" for 10+ seconds. We assert against the SET of
+          # live PIDs minus the ones the test knows have exited, not
+          # a raw count.
           function List-DocflowProcs {
             return @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$docflowBin\Docflow.exe" })
           }
-          function Wait-DocflowCount {
-            param([int]$Expected, [int]$TimeoutSec = 10)
+          # Returns the set of PIDs that should still be alive = everything
+          # under $docflowBin\Docflow.exe except the PIDs the caller lists
+          # in $KnownExited. Polls for up to 30 s for lingering-but-exited
+          # PIDs to drop off Get-Process so the final assertion is clean.
+          function Wait-PrimaryOnly {
+            param([int[]]$KnownExited, [int]$ExpectedAlive, [int]$TimeoutSec = 30)
             for ($i = 0; $i -lt $TimeoutSec; $i++) {
-              $procs = List-DocflowProcs
-              if ($procs.Count -eq $Expected) { return $procs }
+              $all = List-DocflowProcs
+              $stillAlive = @($all | Where-Object { $KnownExited -notcontains $_.Id })
+              if ($stillAlive.Count -eq $ExpectedAlive) { return $stillAlive }
               Start-Sleep 1
             }
-            return @(List-DocflowProcs)
+            return @(List-DocflowProcs | Where-Object { $KnownExited -notcontains $_.Id })
           }
           function Show-Procs($procs, $tag) {
             Write-Host "--- $tag Docflow.exe processes (count=$($procs.Count)) ---"
@@ -701,11 +708,11 @@ jobs:
             try { $second.Proc.Kill() } catch {}
             throw "launch #2 (1 s offset) did not self-terminate within 30s — single-instance lock failed."
           }
-          $procs = Wait-DocflowCount -Expected 1
-          if ($procs.Count -ne 1) {
+          $alive = Wait-PrimaryOnly -KnownExited @($second.Proc.Id) -ExpectedAlive 1
+          if ($alive.Count -ne 1 -or $alive[0].Id -ne $primary.Proc.Id) {
             Show-Log $second "second (A)"
-            Show-Procs $procs "after Scenario A"
-            throw "after launch #2 (1 s offset): expected 1 Docflow.exe, got $($procs.Count)."
+            Show-Procs $alive "after Scenario A (excluding exited \$second=$($second.Proc.Id))"
+            throw "after launch #2 (1 s offset): expected only primary PID=$($primary.Proc.Id) alive, got $($alive.Count) processes."
           }
           Write-Host "  Scenario A OK."
 
@@ -718,11 +725,11 @@ jobs:
             try { $third.Proc.Kill() } catch {}
             throw "launch #3 (10 s offset) did not self-terminate within 30s — single-instance lock failed."
           }
-          $procs = Wait-DocflowCount -Expected 1
-          if ($procs.Count -ne 1) {
+          $alive = Wait-PrimaryOnly -KnownExited @($second.Proc.Id, $third.Proc.Id) -ExpectedAlive 1
+          if ($alive.Count -ne 1 -or $alive[0].Id -ne $primary.Proc.Id) {
             Show-Log $third "third (B)"
-            Show-Procs $procs "after Scenario B"
-            throw "after launch #3 (10 s offset): expected 1 Docflow.exe, got $($procs.Count)."
+            Show-Procs $alive "after Scenario B (excluding exited \$second=$($second.Proc.Id), \$third=$($third.Proc.Id))"
+            throw "after launch #3 (10 s offset): expected only primary PID=$($primary.Proc.Id) alive, got $($alive.Count) processes."
           }
           Write-Host "  Scenario B OK."
 
@@ -739,11 +746,14 @@ jobs:
             Show-Log $primary "post-kill primary"
             throw
           }
-          $procs = Wait-DocflowCount -Expected 1
-          if ($procs.Count -ne 1) {
+          # After Scenario C, $primary was reassigned to the NEW launcher.
+          # The old primary was Stop-Process'd, so Windows will eventually
+          # drop it from Get-Process; exclude it from the check.
+          $alive = Wait-PrimaryOnly -KnownExited @($second.Proc.Id, $third.Proc.Id) -ExpectedAlive 1
+          if ($alive.Count -ne 1 -or $alive[0].Id -ne $primary.Proc.Id) {
             Show-Log $primary "post-kill primary"
-            Show-Procs $procs "after Scenario C"
-            throw "after stale-lock recovery: expected 1 Docflow.exe, got $($procs.Count)."
+            Show-Procs $alive "after Scenario C"
+            throw "after stale-lock recovery: expected only new primary PID=$($primary.Proc.Id) alive, got $($alive.Count) processes."
           }
           Write-Host "  Scenario C OK."
 

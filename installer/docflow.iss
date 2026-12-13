@@ -153,11 +153,21 @@ end;
 
 function InitializeUninstall(): Boolean;
 begin
-  KeepUserData := (MsgBox(
-    'Conserver vos factures, l''historique et les sauvegardes ?' + #13#10 + #13#10 +
-    'Choisir "Oui" laisse %LOCALAPPDATA%\Docflow intact — vous pourrez réinstaller Docflow et retrouver votre numérotation.' + #13#10 +
-    'Choisir "Non" supprime définitivement ces données.',
-    mbConfirmation, MB_YESNO or MB_DEFBUTTON1) = IDYES);
+  // Under /VERYSILENT or /SILENT, UninstallSilent is True and we must
+  // NOT display any MsgBox — unins000.exe hangs forever in CI waiting
+  // for input against a dialog nobody can click. Silent mode defaults
+  // to keep-data (the safe choice: the next reinstall picks up the
+  // same numbering sequences). An operator doing an interactive
+  // uninstall still gets the Yes/No dialog.
+  if UninstallSilent then begin
+    KeepUserData := True;
+  end else begin
+    KeepUserData := (MsgBox(
+      'Conserver vos factures, l''historique et les sauvegardes ?' + #13#10 + #13#10 +
+      'Choisir "Oui" laisse %LOCALAPPDATA%\Docflow intact — vous pourrez réinstaller Docflow et retrouver votre numérotation.' + #13#10 +
+      'Choisir "Non" supprime définitivement ces données.',
+      mbConfirmation, MB_YESNO or MB_DEFBUTTON1) = IDYES);
+  end;
   Result := True;
 end;
 

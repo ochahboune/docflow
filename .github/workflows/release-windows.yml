@@ -489,35 +489,81 @@ jobs:
           AUDIT_STAGE=dist/Docflow-audit-stage bash scripts/release-audit.sh
 
       - name: Release audit (installer extract — scans what the client ACTUALLY installs)
-        # The staged AppImage check above operates on dist\Docflow\, which
-        # is what the zip ships. But the Inno Setup installer wraps + runs
-        # pre/post scripts; extract the installer and audit THAT tree too.
-        # innounp -x unpacks an Inno Setup .exe into a normal folder.
+        # The staged AppImage check above operates on dist\Docflow\. The
+        # Inno Setup installer wraps + runs pre/post scripts, so we also
+        # audit what the installer DEPOSITS. Two paths are supported:
+        #
+        #   (1) innounp -x, if it supports the Inno version we built with;
+        #   (2) silent install into a temp dir, then audit the installed
+        #       tree. This is the fallback when innounp can't parse the
+        #       current Inno Setup compiler output (e.g. 6.7.1 vs innounp
+        #       0.50.0).
+        #
+        # Either produces an installed directory; the same bash audit
+        # script runs against it.
         shell: pwsh
         env:
           AUDIT_TEST_PUB_B64:      ${{ secrets.DOCFLOW_LICENCE_TEST_PUBKEY_B64 }}
           AUDIT_SIGNING_PROVIDER:  ${{ secrets.SIGNING_PROVIDER }}
         run: |
           $ErrorActionPreference = 'Stop'
-          choco install innounp --no-progress -y
           $setup = (Get-ChildItem dist\Docflow-Setup-*.exe,dist\Docflow-Setup-*-UNSIGNED.exe -ErrorAction SilentlyContinue |
                     Select-Object -First 1)
           if (-not $setup) {
             Write-Warning "No Setup.exe to audit — skipping installer-extract audit."
             return
           }
-          $extract = "$env:RUNNER_TEMP\setup-extracted"
-          New-Item -Force -ItemType Directory $extract | Out-Null
-          innounp -x -y "-d$extract" $setup.FullName
-          # innounp drops files under {app}\ which maps to ...\extract\{app}\...
-          $staged = Get-ChildItem -Directory $extract | Where-Object { $_.Name -match '^{app}$' -or $_.Name -eq '{app}' } | Select-Object -First 1
-          if (-not $staged) {
-            $staged = Get-ChildItem -Directory $extract | Select-Object -First 1
+
+          $staged = $null
+
+          # --- Attempt 1: innounp extract (fast path when supported) ---
+          try {
+            choco install innounp --no-progress -y 2>&1 | Out-Null
+            $extract = "$env:RUNNER_TEMP\setup-extracted"
+            New-Item -Force -ItemType Directory $extract | Out-Null
+            $innounpOut = & innounp -x -y "-d$extract" $setup.FullName 2>&1
+            if ($LASTEXITCODE -eq 0) {
+              $candidate = Get-ChildItem -Directory $extract -ErrorAction SilentlyContinue |
+                           Where-Object { $_.Name -match '^\{app\}$' -or $_.Name -eq '{app}' } |
+                           Select-Object -First 1
+              if (-not $candidate) {
+                $candidate = Get-ChildItem -Directory $extract -ErrorAction SilentlyContinue | Select-Object -First 1
+              }
+              if ($candidate) { $staged = $candidate }
+            } else {
+              Write-Host "innounp refused the Setup.exe (likely Inno version drift):"
+              Write-Host ($innounpOut | Out-String)
+            }
+          } catch {
+            Write-Host "innounp path failed: $_ — falling back to silent install."
           }
-          Write-Host "Auditing installer extract at: $($staged.FullName)"
-          # Hand the extract to the same bash audit script (resolve the path
-          # via cygpath so AUDIT_STAGE is picked up as a *nix-style path).
-          $wsl = (& wsl.exe --status 2>&1 | Out-String)
+
+          # --- Attempt 2: silent install into temp dir ---
+          if (-not $staged) {
+            $installDir = "$env:RUNNER_TEMP\docflow-silent"
+            if (Test-Path $installDir) { Remove-Item -Recurse -Force $installDir }
+            Write-Host "Running silent install into $installDir..."
+            $p = Start-Process -FilePath $setup.FullName -ArgumentList @(
+              "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART",
+              "/DIR=$installDir","/LOG=$env:RUNNER_TEMP\silent-install.log"
+            ) -Wait -PassThru
+            if ($p.ExitCode -ne 0) {
+              Write-Host "Silent install exit=$($p.ExitCode); log tail:"
+              if (Test-Path "$env:RUNNER_TEMP\silent-install.log") {
+                Get-Content "$env:RUNNER_TEMP\silent-install.log" -Tail 80
+              }
+              throw "Could not audit installer: neither innounp nor silent install succeeded."
+            }
+            if (Test-Path $installDir) {
+              $staged = Get-Item $installDir
+            }
+          }
+
+          if (-not $staged) {
+            throw "Installer audit found no extracted / installed directory."
+          }
+          Write-Host "Auditing installer deposit at: $($staged.FullName)"
+
           # Windows bash from Git-for-Windows runs the script; copy the
           # extract into the repo tree so the relative path works.
           $rel = "dist\Docflow-installer-audit-stage"

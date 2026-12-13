@@ -626,9 +626,28 @@ jobs:
             if (-not $h) { throw "engine did not come up on /health within ${Timeout}s" }
             return $h
           }
-          # Count Docflow.exe processes with the installed path.
-          function Count-DocflowProcs {
-            return (Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$docflowBin\Docflow.exe" }).Count
+          # List Docflow.exe processes with the installed path. Windows
+          # is slow to drain the process table after a clean exit; we
+          # poll for up to 10 s for the count to match the expected
+          # number before failing.
+          function List-DocflowProcs {
+            return @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$docflowBin\Docflow.exe" })
+          }
+          function Wait-DocflowCount {
+            param([int]$Expected, [int]$TimeoutSec = 10)
+            for ($i = 0; $i -lt $TimeoutSec; $i++) {
+              $procs = List-DocflowProcs
+              if ($procs.Count -eq $Expected) { return $procs }
+              Start-Sleep 1
+            }
+            return @(List-DocflowProcs)
+          }
+          function Show-Procs($procs, $tag) {
+            Write-Host "--- $tag Docflow.exe processes (count=$($procs.Count)) ---"
+            foreach ($p in $procs) {
+              $alive = -not $p.HasExited
+              Write-Host "  PID=$($p.Id) alive=$alive path=$($p.Path)"
+            }
           }
           # Launch Docflow.exe with its stdout/stderr redirected to a per-
           # launch log file so our lock-path diagnostic prints make it
@@ -682,11 +701,11 @@ jobs:
             try { $second.Proc.Kill() } catch {}
             throw "launch #2 (1 s offset) did not self-terminate within 30s — single-instance lock failed."
           }
-          Start-Sleep 1
-          $c = Count-DocflowProcs
-          if ($c -ne 1) {
+          $procs = Wait-DocflowCount -Expected 1
+          if ($procs.Count -ne 1) {
             Show-Log $second "second (A)"
-            throw "after launch #2 (1 s offset): expected 1 Docflow.exe, got $c."
+            Show-Procs $procs "after Scenario A"
+            throw "after launch #2 (1 s offset): expected 1 Docflow.exe, got $($procs.Count)."
           }
           Write-Host "  Scenario A OK."
 
@@ -699,11 +718,11 @@ jobs:
             try { $third.Proc.Kill() } catch {}
             throw "launch #3 (10 s offset) did not self-terminate within 30s — single-instance lock failed."
           }
-          Start-Sleep 1
-          $c = Count-DocflowProcs
-          if ($c -ne 1) {
+          $procs = Wait-DocflowCount -Expected 1
+          if ($procs.Count -ne 1) {
             Show-Log $third "third (B)"
-            throw "after launch #3 (10 s offset): expected 1 Docflow.exe, got $c."
+            Show-Procs $procs "after Scenario B"
+            throw "after launch #3 (10 s offset): expected 1 Docflow.exe, got $($procs.Count)."
           }
           Write-Host "  Scenario B OK."
 
@@ -720,10 +739,11 @@ jobs:
             Show-Log $primary "post-kill primary"
             throw
           }
-          $c = Count-DocflowProcs
-          if ($c -ne 1) {
+          $procs = Wait-DocflowCount -Expected 1
+          if ($procs.Count -ne 1) {
             Show-Log $primary "post-kill primary"
-            throw "after stale-lock recovery: expected 1 Docflow.exe, got $c."
+            Show-Procs $procs "after Scenario C"
+            throw "after stale-lock recovery: expected 1 Docflow.exe, got $($procs.Count)."
           }
           Write-Host "  Scenario C OK."
 

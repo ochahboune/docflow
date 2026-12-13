@@ -70,14 +70,21 @@ check_absent "\\.pro(guard)?-rules"          "proguard rules"
 #    engine jar at $DIST/Docflow/docflow-engine.jar). ─────────────────
 ENGINE_JAR="$DIST/Docflow/docflow-engine.jar"
 if [ -f "$ENGINE_JAR" ]; then
-  BF=$(unzip -p "$ENGINE_JAR" META-INF/docflow-build.properties 2>/dev/null \
-        || unzip -p "$ENGINE_JAR" BOOT-INF/classes/META-INF/docflow-build.properties 2>/dev/null \
-        || true)
-  if ! echo "$BF" | grep -q "^release=true"; then
-    echo "✗ FORBIDDEN: engine jar is a dev build (release!=true in META-INF/docflow-build.properties)"
+  # Release-build proof is now by behaviour: the dev-only
+  # DevKeyOverrides class must be physically absent from the release
+  # jar. In dev builds it lives at
+  # BOOT-INF/classes/io/docflow/engine/licence/DevKeyOverrides.class ;
+  # in release builds the src/dev/java source root is not on the
+  # compile path, so the class is never produced. A properties-file
+  # marker (what this check used to read) is a weak signal — a client
+  # can rewrite a .properties file inside a jar; they cannot
+  # fabricate the class if it is simply not there.
+  if unzip -l "$ENGINE_JAR" 2>/dev/null | grep -q "DevKeyOverrides"; then
+    echo "✗ FORBIDDEN: DevKeyOverrides is present in the release jar"
+    echo "             (dev-only override impl — must be excluded by -Pobfuscate)"
     fail=1
   else
-    echo "✓ release flag: release=true in META-INF/docflow-build.properties"
+    echo "✓ release build proof: DevKeyOverrides absent from engine jar"
   fi
 
   # Embedded licence pub != test key fingerprint (when the audit is told

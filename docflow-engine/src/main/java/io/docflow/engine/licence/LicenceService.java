@@ -1,15 +1,14 @@
 package io.docflow.engine.licence;
 
-import io.docflow.engine.BuildFlags;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.PublicKey;
@@ -18,7 +17,6 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.stream.Stream;
 
 /**
  * Startup + daily re-check of the shipped Ed25519 licence file.
@@ -45,17 +43,19 @@ public class LicenceService {
     private final Path     licencePath;
     private final Path     seenPath;
     private final String   thisFingerprint;
-    /** Optional override: path to a public-key PEM file. When set, the engine
-     *  loads the key from disk instead of the built-in {@code /docflow.pub}.
-     *  Integration tests use this to sign their own licences with an ephemeral
-     *  keypair; production never sets it, so the baked-in production key wins. */
-    private final String   publicKeyFileOverride;
-    /** Optional directory of {@code *.pub} files. Every file is tried until
-     *  one verifies the signature. Enables key rotation: after rotating, keep
-     *  the old {@code .pub} alongside the new one so previously issued
-     *  licences stay valid. Takes precedence over the baked-in key when any
-     *  file in it matches. */
-    private final String   publicKeysDirOverride;
+    /** {@code null} in release builds — the dev-only {@link DevKeyOverrides}
+     *  bean lives under {@code src/dev/java/} which is excluded from the
+     *  {@code -Pobfuscate} compile source roots. No release code path
+     *  references it; no runtime flag can re-enable the overrides. */
+    private final KeyOverrideProvider keyOverrides;
+
+    /** Kept as nullable {@code @Value}s for a single purpose: when a release
+     *  build starts with one of them set, {@link #trustedKeys()} emits a
+     *  loud audit line so the attempt is discoverable in the log. The
+     *  values are NOT used to load keys in release — that path is gone. */
+    private final String   licenceFileOverrideForAuditLog;
+    private final String   licenceDirOverrideForAuditLog;
+
     private final AtomicReference<State> state = new AtomicReference<>(
         new State(LicenceStatus.NONE, null, 0, "Aucune licence installée.", "0.0.0"));
 
@@ -68,16 +68,18 @@ public class LicenceService {
     public LicenceService(
             @Value("${docflow.data-dir:./data}") String dataDir,
             @Value("${docflow.licence-file:}") String licenceOverride,
-            @Value("${docflow.licence.public-key-file:}") String publicKeyFileOverride,
-            @Value("${docflow.licence.public-keys-dir:}") String publicKeysDirOverride) throws Exception {
+            @Value("${docflow.licence.public-key-file:}") String licenceFileOverrideForAuditLog,
+            @Value("${docflow.licence.public-keys-dir:}") String licenceDirOverrideForAuditLog,
+            @Autowired(required = false) KeyOverrideProvider keyOverrides) throws Exception {
         Path data = Path.of(dataDir).toAbsolutePath();
         Files.createDirectories(data);
         this.licencePath = !licenceOverride.isBlank()
             ? Path.of(licenceOverride)
             : data.resolve("licence.json");
         this.seenPath   = data.resolve("licence-seen");
-        this.publicKeyFileOverride = publicKeyFileOverride;
-        this.publicKeysDirOverride = publicKeysDirOverride;
+        this.licenceFileOverrideForAuditLog = licenceFileOverrideForAuditLog;
+        this.licenceDirOverrideForAuditLog  = licenceDirOverrideForAuditLog;
+        this.keyOverrides = keyOverrides;
         this.thisFingerprint = MachineFingerprint.compute();
         reload();
     }
@@ -225,46 +227,33 @@ public class LicenceService {
 
     /** Ordered list of public keys to try. Priority:
      *  <ol>
-     *    <li>Single-file override — <strong>DEV BUILDS ONLY</strong>. Ignored when
-     *        {@link BuildFlags#RELEASE_BUILD} is true, so a client cannot inject
-     *        a foreign trust anchor via a CLI arg, env var or JVM property.</li>
-     *    <li>Every {@code *.pub} in the keys-dir override — DEV BUILDS ONLY,
-     *        same reason.</li>
+     *    <li>Override keys from the injected {@link KeyOverrideProvider} —
+     *        present in dev/test builds only. In release builds the provider
+     *        bean is absent (its only impl, {@link DevKeyOverrides}, lives
+     *        under {@code src/dev/java/} which the {@code -Pobfuscate}
+     *        profile does NOT compile), so {@link #keyOverrides} is
+     *        {@code null} here and this branch is dead at runtime.</li>
      *    <li>The baked-in {@code /docflow.pub} current production key.</li>
-     *    <li>Every {@code *.pub} baked into the jar under {@code /trusted-keys/}
-     *        (rotated-out keys that still need to verify old licences).</li>
+     *    <li>Every {@code *.pub} baked into the jar under
+     *        {@code /trusted-keys/licence/} (rotated-out keys that still
+     *        need to verify old licences).</li>
      *  </ol>
      *  Any entry that fails to load is skipped with a warning so one
      *  corrupt file never kills verification. */
     private List<PublicKey> trustedKeys() {
         List<PublicKey> out = new ArrayList<>();
-        if (!BuildFlags.RELEASE_BUILD) {
-            if (publicKeyFileOverride != null && !publicKeyFileOverride.isBlank()) {
-                try { out.add(Ed25519.loadPublicKeyFromFile(Path.of(publicKeyFileOverride))); }
-                catch (Exception e) { log.warn("Bad public-key-file {}: {}",
-                    publicKeyFileOverride, e.getMessage()); }
-            }
-            if (publicKeysDirOverride != null && !publicKeysDirOverride.isBlank()) {
-                Path dir = Path.of(publicKeysDirOverride);
-                if (Files.isDirectory(dir)) {
-                    try (Stream<Path> files = Files.list(dir)) {
-                        files.filter(p -> p.getFileName().toString().endsWith(".pub"))
-                             .sorted()
-                             .forEach(p -> {
-                                 try { out.add(Ed25519.loadPublicKeyFromFile(p)); }
-                                 catch (Exception e) { log.warn("Bad key {}: {}", p, e.getMessage()); }
-                             });
-                    } catch (IOException e) {
-                        log.warn("Cannot list keys-dir {}: {}", dir, e.getMessage());
-                    }
-                }
-            }
-        } else if ((publicKeyFileOverride != null && !publicKeyFileOverride.isBlank())
-                || (publicKeysDirOverride != null && !publicKeysDirOverride.isBlank())) {
-            // Loud marker in the log: operator or attacker tried to pass an override
-            // at a release build. We ignore it but make the attempt discoverable.
+        if (keyOverrides != null) {
+            out.addAll(keyOverrides.licenceFileOverride());
+            out.addAll(keyOverrides.licenceDirOverride());
+        } else if ((licenceFileOverrideForAuditLog != null && !licenceFileOverrideForAuditLog.isBlank())
+                || (licenceDirOverrideForAuditLog != null && !licenceDirOverrideForAuditLog.isBlank())) {
+            // Release build: no override provider is wired. If the operator
+            // (or an attacker) still passed one of the historical override
+            // properties, record the attempt loudly so it is discoverable
+            // in the audit log. The value is NOT used to load a key.
             log.warn("Release build — ignoring licence public-key override attempt "
-                   + "(file={}, dir={}).", publicKeyFileOverride, publicKeysDirOverride);
+                   + "(file={}, dir={}).", licenceFileOverrideForAuditLog,
+                     licenceDirOverrideForAuditLog);
         }
         try { out.add(Ed25519.loadPublicKeyFromClasspath("/docflow.pub")); }
         catch (Exception e) { log.debug("No baked-in /docflow.pub: {}", e.getMessage()); }

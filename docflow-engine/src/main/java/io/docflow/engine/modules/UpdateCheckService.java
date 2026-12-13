@@ -1,9 +1,11 @@
 package io.docflow.engine.modules;
 
 import io.docflow.engine.licence.Ed25519;
+import io.docflow.engine.licence.KeyOverrideProvider;
 import io.docflow.engine.util.Zones;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -59,17 +61,20 @@ public class UpdateCheckService {
 
     private final Path            dataDir;
     private final String          channelUrl;
-    private final String          pubKeyOverride;
+    /** {@code null} in release builds — the dev-only provider class is
+     *  not compiled into {@code -Pobfuscate}. See
+     *  {@link io.docflow.engine.licence.LicenceService}. */
+    private final KeyOverrideProvider keyOverrides;
     private final AtomicReference<Result> last = new AtomicReference<>(Result.none());
 
     public UpdateCheckService(
             @Value("${docflow.data-dir:./data}") String dataDir,
             @Value("${docflow.updates.channel-url:}") String channelUrl,
-            @Value("${docflow.modules.public-key-file:}") String pubKeyOverride) throws Exception {
+            @Autowired(required = false) KeyOverrideProvider keyOverrides) throws Exception {
         this.dataDir = Path.of(dataDir).toAbsolutePath();
         Files.createDirectories(this.dataDir);
         this.channelUrl = channelUrl;
-        this.pubKeyOverride = pubKeyOverride;
+        this.keyOverrides = keyOverrides;
     }
 
     public record Available(String id, String version, String url, boolean security) {}
@@ -164,8 +169,10 @@ public class UpdateCheckService {
     }
 
     private PublicKey modulePublicKey() throws Exception {
-        if (pubKeyOverride != null && !pubKeyOverride.isBlank())
-            return Ed25519.loadPublicKeyFromFile(Path.of(pubKeyOverride));
+        if (keyOverrides != null) {
+            List<PublicKey> overrides = keyOverrides.moduleFileOverride();
+            if (!overrides.isEmpty()) return overrides.get(0);
+        }
         return Ed25519.loadPublicKeyFromClasspath("/docflow-module.pub");
     }
 

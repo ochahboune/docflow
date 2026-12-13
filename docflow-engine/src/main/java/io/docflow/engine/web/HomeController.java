@@ -62,8 +62,9 @@ public class HomeController {
         model.addAttribute("mappings",    loader.all());
         model.addAttribute("licence",     licenceService.state());
         model.addAttribute("licenceId",   licenceService.licenceId());
-        model.addAttribute("engineVersion",  io.docflow.engine.BuildFlags.BUILD_VERSION);
-        model.addAttribute("buildTimestamp", io.docflow.engine.BuildFlags.BUILD_TIMESTAMP);
+        model.addAttribute("engineVersion",  io.docflow.engine.BuildInfo.BUILD_VERSION);
+        model.addAttribute("buildTimestamp", io.docflow.engine.BuildInfo.BUILD_TIMESTAMP);
+        model.addAttribute("buildCommit",    io.docflow.engine.BuildInfo.BUILD_COMMIT);
         model.addAttribute("pendingValidation", modules.pendingValidation());
         return "about";
     }

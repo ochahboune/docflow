@@ -33,10 +33,12 @@ class LicenceMultiKeyTest {
         TestLicences.writeSignedLicence(licence, rotatedOut,
             "Old Key Co", LocalDate.now().plusYears(1), List.of("*"), null);
 
+        DevKeyOverrides overrides = new DevKeyOverrides("", keysDir.toString(), "");
         LicenceService svc = new LicenceService(
             dataDir.toString(), licence.toString(),
-            /* public-key-file override: */ "",
-            /* public-keys-dir override: */ keysDir.toString());
+            /* audit-log only, no effect on key loading: */ "",
+            /* audit-log only, no effect on key loading: */ keysDir.toString(),
+            overrides);
 
         assertThat(svc.state().status())
             .as("licence signed under rotated-out key must still verify via keys-dir")
@@ -56,8 +58,9 @@ class LicenceMultiKeyTest {
         TestLicences.writeSignedLicence(licence, signer,
             "Mystery Co", LocalDate.now().plusYears(1), List.of("*"), null);
 
+        DevKeyOverrides overrides = new DevKeyOverrides("", keysDir.toString(), "");
         LicenceService svc = new LicenceService(
-            dataDir.toString(), licence.toString(), "", keysDir.toString());
+            dataDir.toString(), licence.toString(), "", keysDir.toString(), overrides);
 
         assertThat(svc.state().status()).isEqualTo(LicenceStatus.INVALID_SIGNATURE);
     }

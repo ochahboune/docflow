@@ -31,12 +31,14 @@ public class HealthController {
     public Map<String, Object> health() {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("status", "UP");
-        // Version is baked at build time from ${project.version} via resource
-        // filtering (see BuildFlags). Hard-coded "1.0.0" was wrong for every
-        // non-matching snapshot/release — we pull from the compiled constant
-        // so /health always reports what the shipped jar actually is.
-        m.put("version", io.docflow.engine.BuildFlags.BUILD_VERSION);
-        m.put("buildTimestamp", io.docflow.engine.BuildFlags.BUILD_TIMESTAMP);
+        // Version/timestamp/commit are compile-time literals baked into
+        // BuildInfo by templating-maven-plugin. The hard-coded "1.0.0"
+        // that used to live here was wrong for every non-matching
+        // snapshot or release — pulling from the constants keeps /health
+        // honest about what the shipped jar actually is.
+        m.put("version", io.docflow.engine.BuildInfo.BUILD_VERSION);
+        m.put("buildTimestamp", io.docflow.engine.BuildInfo.BUILD_TIMESTAMP);
+        m.put("commit", io.docflow.engine.BuildInfo.BUILD_COMMIT);
         m.put("pdf", pdf.isAvailable());
         // ── Runtime inventory — pointed at every operator diagnostic so a
         // support engineer can cross-check a client's exposure against our

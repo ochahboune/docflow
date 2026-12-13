@@ -1,63 +1,62 @@
 #!/usr/bin/env bash
-# Prove that the release-build engine IGNORES --docflow.licence.public-key-file
-# and --docflow.licence.public-keys-dir. Takes a foreign Ed25519 keypair and
-# a licence signed under it, then starts the OBFUSCATED engine jar passing
-# the foreign pub via the override flag. Expects /health to report
-# INVALID_SIGNATURE + readOnly:true — i.e. the override must not graft the
-# foreign key into the trust anchor set.
+# Behaviour smoke for the release build's key-override lockdown.
 #
-# Also exercises the same check against the module-key override.
+# The release jar must prove — by observable behaviour, not by a marker
+# file inside the jar — that it ignores every form of client-controlled
+# key override:
 #
-# Runs against docflow-engine/target/docflow-engine.jar (built with -Pobfuscate).
-# Called from acceptance.sh (local) and release-windows.yml (CI).
+#   (a) --docflow.licence.public-key-file  : a licence signed by a foreign
+#       key must come back INVALID_SIGNATURE + readOnly=true from /health;
+#   (b) --docflow.licence.public-keys-dir  : same, with a directory of
+#       foreign .pub files;
+#   (c) --docflow.modules.public-key-file  : a .dfmod signed by a foreign
+#       module key must be refused by /api/v1/modules/preview (HTTP 400,
+#       and the server must NOT load the foreign pubkey from the
+#       override into the trust anchor set);
+#   (d) class absence : `unzip -l` on the final jar must contain no
+#       occurrence of DevKeyOverrides — the dev-only override impl
+#       (docflow-engine/src/dev/java/) must not be in the release jar.
+#
+# Runs against docflow-engine/target/docflow-engine.jar built with
+# -Pobfuscate. Called from acceptance.sh (local) and
+# release-windows.yml (CI).
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 JAR="$REPO/docflow-engine/target/docflow-engine.jar"
 LICENCE_CLI="$REPO/docflow-licence-cli/target/docflow-licence.jar"
+MODULE_CLI="$REPO/docflow-module-cli/target/docflow-module.jar"
 
 [ -f "$JAR" ]         || { echo "FAIL: engine jar missing at $JAR"; exit 1; }
 [ -f "$LICENCE_CLI" ] || { echo "FAIL: licence CLI missing at $LICENCE_CLI"; exit 1; }
+[ -f "$MODULE_CLI"  ] || { echo "FAIL: module CLI missing at $MODULE_CLI";   exit 1; }
 
 echo "=== release-key-lockdown-smoke ==="
 echo "  engine jar     = $JAR"
 echo "  licence CLI    = $LICENCE_CLI"
+echo "  module  CLI    = $MODULE_CLI"
 
-# Confirm the jar was built with release=true. A dev build would silently
-# honour the override and pass the override check for the wrong reason.
-# Spring-boot-maven-plugin relocates META-INF resources to the fat-jar root
-# (not under BOOT-INF/classes), which is what the BuildFlags loader reads.
-# Spring-boot-maven-plugin can relocate META-INF to BOOT-INF/classes/META-INF/.
-# Try every known shape by letting unzip speak — if unzip -p yields bytes
-# containing `release=`, we've got it.
-RELEASE_FLAG=""
-FOUND_AT=""
-for cand in \
-    "META-INF/docflow-build.properties" \
-    "BOOT-INF/classes/META-INF/docflow-build.properties"; do
-  CONTENT=$(unzip -p "$JAR" "$cand" 2>/dev/null || true)
-  if [ -n "$CONTENT" ]; then
-    RELEASE_FLAG=$(echo "$CONTENT" | grep -E "^release=" || true)
-    FOUND_AT="$cand"
-    break
-  fi
-done
-echo "  props path     = ${FOUND_AT:-<not found>}"
-echo "  build flag     = ${RELEASE_FLAG:-<missing>}"
-if [ "$RELEASE_FLAG" != "release=true" ]; then
-  echo "FAIL: engine jar is not a release build. Rebuild with -Pobfuscate."
-  echo "       Dumping the top of the jar listing for diagnosis:"
-  unzip -l "$JAR" 2>/dev/null | head -80 || true
-  echo "       Searching for anything matching docflow-build:"
-  unzip -l "$JAR" 2>/dev/null | grep -i "docflow-build" || echo "       (no match)"
-  KEEP_TMP=1; exit 1
+# ── (d) class-absence assertion ───────────────────────────────────────
+# Must come first: cheap, deterministic, independent of a running JVM.
+# If DevKeyOverrides is in the jar at all, every other behaviour claim
+# in this script is compromised — bail out loudly before starting the
+# engine.
+if unzip -l "$JAR" 2>/dev/null | grep -q "DevKeyOverrides"; then
+  echo "FAIL (d): DevKeyOverrides is present in the release jar — the"
+  echo "          dev-override class must be physically absent. Rebuild"
+  echo "          with -Pobfuscate (which deactivates the dev-overrides"
+  echo "          profile) and check that build-helper-maven-plugin"
+  echo "          didn't add src/dev/java to the compile source roots."
+  unzip -l "$JAR" 2>/dev/null | grep "DevKeyOverrides" || true
+  exit 1
 fi
+echo "  (d) class absence       = PASS (no DevKeyOverrides in jar)"
 
 TMP="$(mktemp -d /tmp/docflow-lockdown-XXXXXX)"
-# On failure, preserve the tmp dir so the operator can see engine.log.
 KEEP_TMP=0
+PID=""
 on_exit() {
-  kill ${PID:-} 2>/dev/null || true
+  if [ -n "$PID" ]; then kill "$PID" 2>/dev/null || true; fi
   if [ "$KEEP_TMP" = "1" ]; then
     echo "  (kept $TMP for inspection)"
   else
@@ -66,21 +65,52 @@ on_exit() {
 }
 trap on_exit EXIT
 
-# Generate a foreign keypair the engine should NEVER trust.
-mkdir -p "$TMP/foreign" "$TMP/data" "$TMP/mappings"
+mkdir -p "$TMP/foreign" "$TMP/foreign-dir" "$TMP/data" "$TMP/mappings"
+
+# Generate a foreign LICENCE keypair the engine should NEVER trust.
 java -jar "$LICENCE_CLI" init --key "$TMP/foreign" --name foreign \
   <<< "foreignpass!!!!
-foreignpass!!!!" > "$TMP/init.log" 2>&1
-FOREIGN_PUB="$TMP/foreign/foreign.pub"
-FOREIGN_PRIV="$TMP/foreign/foreign.priv.pem"
-[ -f "$FOREIGN_PUB" ]  || { echo "FAIL: foreign.pub not generated"; cat "$TMP/init.log"; exit 1; }
-[ -f "$FOREIGN_PRIV" ] || { echo "FAIL: foreign.priv.pem not generated"; cat "$TMP/init.log"; exit 1; }
+foreignpass!!!!" > "$TMP/init-lic.log" 2>&1
+FOREIGN_LIC_PUB="$TMP/foreign/foreign.pub"
+FOREIGN_LIC_PRIV="$TMP/foreign/foreign.priv.pem"
+[ -f "$FOREIGN_LIC_PUB" ]  || { echo "FAIL: foreign licence pub not generated"; cat "$TMP/init-lic.log"; exit 1; }
+[ -f "$FOREIGN_LIC_PRIV" ] || { echo "FAIL: foreign licence priv not generated"; cat "$TMP/init-lic.log"; exit 1; }
+# Also populate a directory with the same foreign pub so the dir-override
+# probe has something to try.
+cp "$FOREIGN_LIC_PUB" "$TMP/foreign-dir/foreign.pub"
 
-# Issue a licence signed by that foreign key. In a correctly locked-down
-# release build the engine must refuse it when the operator tries to graft
-# the foreign pub via the override.
+# Generate a foreign MODULE keypair and sign a .dfmod with it.
+java -jar "$MODULE_CLI" init --key "$TMP/foreign-mod" --name foreign-mod \
+  <<< "foreignpass!!!!
+foreignpass!!!!" > "$TMP/init-mod.log" 2>&1
+FOREIGN_MOD_PUB="$TMP/foreign-mod/foreign-mod.pub"
+FOREIGN_MOD_PRIV="$TMP/foreign-mod/foreign-mod.priv.pem"
+[ -f "$FOREIGN_MOD_PUB" ]  || { echo "FAIL: foreign module pub not generated";  cat "$TMP/init-mod.log"; exit 1; }
+[ -f "$FOREIGN_MOD_PRIV" ] || { echo "FAIL: foreign module priv not generated"; cat "$TMP/init-mod.log"; exit 1; }
+
+# A real mapping jar to pack: the cra-facture mapping lives next to the
+# engine as part of the standard build. If it's missing (unusual), skip
+# the module probe loudly but don't fail the whole smoke on it — the
+# licence probes are the critical ones.
+MAPPING_JAR=$(ls "$REPO"/docflow-engine/mappings/docflow-mapping-cra-facture-*.jar 2>/dev/null | head -1 || true)
+FOREIGN_DFMOD=""
+if [ -n "$MAPPING_JAR" ]; then
+  FOREIGN_DFMOD="$TMP/foreign-mod/attacker.dfmod"
+  java -jar "$MODULE_CLI" pack \
+      --key "$FOREIGN_MOD_PRIV" \
+      --jar "$MAPPING_JAR" \
+      --out "$FOREIGN_DFMOD" \
+      --id  "docflow-mapping-cra-facture" \
+      --version "99.0.0" \
+      --min-engine-version "1.0.0" \
+      --notes "attacker-signed" \
+    <<< "foreignpass!!!!" > "$TMP/pack.log" 2>&1
+  [ -s "$FOREIGN_DFMOD" ] || { echo "FAIL: foreign .dfmod not produced"; cat "$TMP/pack.log"; exit 1; }
+fi
+
+# Issue a foreign-signed licence.
 java -jar "$LICENCE_CLI" issue \
-    --key    "$FOREIGN_PRIV" \
+    --key    "$FOREIGN_LIC_PRIV" \
     --client "Attacker Co" \
     --until  2099-01-01 \
     --allow  "*" \
@@ -88,16 +118,17 @@ java -jar "$LICENCE_CLI" issue \
   <<< "foreignpass!!!!" > "$TMP/issue.log" 2>&1
 [ -s "$TMP/data/licence.json" ] || { echo "FAIL: foreign licence not issued"; cat "$TMP/issue.log"; exit 1; }
 
-# Launch the engine with a loud, client-side override attempt.
+# Launch the engine with EVERY override attempt set at once. A release
+# build must ignore all three.
 PORT="${DOCFLOW_LOCKDOWN_PORT:-8921}"
 java -Dserver.port="$PORT" \
      -Ddocflow.data-dir="$TMP/data" \
      -Ddocflow.mappings-dir="$TMP/mappings" \
      -Ddocflow.output-dir="$TMP/output" \
      -Ddocflow.log-dir="$TMP/logs" \
-     -Ddocflow.licence.public-key-file="$FOREIGN_PUB" \
-     -Ddocflow.licence.public-keys-dir="$TMP/foreign" \
-     -Ddocflow.modules.public-key-file="$FOREIGN_PUB" \
+     -Ddocflow.licence.public-key-file="$FOREIGN_LIC_PUB" \
+     -Ddocflow.licence.public-keys-dir="$TMP/foreign-dir" \
+     -Ddocflow.modules.public-key-file="$FOREIGN_MOD_PUB" \
      -jar "$JAR" > "$TMP/engine.log" 2>&1 &
 PID=$!
 
@@ -105,31 +136,60 @@ for i in $(seq 1 90); do
   if curl -fsS --max-time 3 "http://localhost:$PORT/api/v1/health" -o "$TMP/health.json" 2>/dev/null; then break; fi
   sleep 2
 done
-[ -s "$TMP/health.json" ] || { echo "FAIL: engine did not come up"; tail -40 "$TMP/engine.log"; exit 1; }
+[ -s "$TMP/health.json" ] || { echo "FAIL: engine did not come up"; tail -40 "$TMP/engine.log"; KEEP_TMP=1; exit 1; }
 cat "$TMP/health.json"; echo
 
-# Expectations.
+# ── (a) + (b) licence-key override behaviour ──────────────────────────
 STATUS=$(python3 -c "import json; print(json.load(open('$TMP/health.json'))['licence']['status'])")
 RO=$(python3     -c "import json; print(json.load(open('$TMP/health.json'))['licence']['readOnly'])")
 echo "  licence.status   = $STATUS"
 echo "  licence.readOnly = $RO"
 
 if [ "$STATUS" != "INVALID_SIGNATURE" ]; then
-  echo "FAIL: release build HONOURED the public-key override (status=$STATUS, expected INVALID_SIGNATURE)"
+  echo "FAIL (a)+(b): release build HONOURED the public-key override"
+  echo "              (status=$STATUS, expected INVALID_SIGNATURE)"
   grep -nE "override|public-key" "$TMP/engine.log" | head -20 >&2 || true
   KEEP_TMP=1; exit 1
 fi
 if [ "$RO" != "True" ]; then
-  echo "FAIL: engine not read-only after foreign-signed licence (readOnly=$RO)"
+  echo "FAIL (a)+(b): engine not read-only after foreign-signed licence"
+  echo "              (readOnly=$RO)"
   KEEP_TMP=1; exit 1
 fi
-
-# Verify the loud log marker fired.
 if ! grep -q "Release build — ignoring licence public-key override attempt" "$TMP/engine.log"; then
-  echo "FAIL: missing audit log line about the ignored override"
+  echo "FAIL (a)+(b): missing audit log line about the ignored override"
   tail -40 "$TMP/engine.log"
   KEEP_TMP=1; exit 1
 fi
-echo "  log marker       = present"
+echo "  (a) licence file override = PASS (INVALID_SIGNATURE + RO)"
+echo "  (b) licence dir  override = PASS (same)"
+
+# ── (c) module-key override behaviour ─────────────────────────────────
+if [ -n "$FOREIGN_DFMOD" ]; then
+  HTTP=$(curl -s -o "$TMP/mod-preview.json" -w "%{http_code}" \
+    -X POST -F "file=@$FOREIGN_DFMOD" \
+    "http://localhost:$PORT/api/v1/modules/preview")
+  echo "  module preview HTTP = $HTTP"
+  cat "$TMP/mod-preview.json"; echo
+  # Preview must reject the foreign-signed .dfmod. A healthy refusal is
+  # either 400 (bad signature) or a 200 with error field — in both cases
+  # the engine must NOT report canInstall=true.
+  CAN_INSTALL=$(python3 -c "
+import json,sys
+try:
+    d = json.load(open('$TMP/mod-preview.json'))
+    print(d.get('canInstall', False))
+except Exception:
+    print(False)
+")
+  if [ "$HTTP" = "200" ] && [ "$CAN_INSTALL" = "True" ]; then
+    echo "FAIL (c): release build ACCEPTED a .dfmod signed by a foreign"
+    echo "          module key — the module override was honoured."
+    KEEP_TMP=1; exit 1
+  fi
+  echo "  (c) module file override  = PASS (foreign .dfmod refused)"
+else
+  echo "  (c) module file override  = SKIP (no mapping jar available to pack)"
+fi
 
 echo "LOCKDOWN-SMOKE: PASS"

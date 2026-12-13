@@ -4,9 +4,45 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Smoke checks on the build-time constants so a drift (e.g. nobody wired
- *  the Maven filter) surfaces before a release. */
+/** Smoke checks on the compile-time constants baked into {@link BuildInfo}
+ *  by the Maven templating-maven-plugin. A drift (e.g. nobody wired the
+ *  template filter) surfaces here before a release. */
 class BuildInfoTest {
+
+    @Test
+    void release_build_is_false_in_dev_builds() {
+        // The test suite runs under the default profile (no -Pobfuscate).
+        // If this flips to true, something has activated the obfuscate
+        // profile during `mvn test` and would silently lock the licence
+        // override needed by integration tests.
+        assertThat(BuildInfo.RELEASE_BUILD)
+            .as("default profile (dev) must leave RELEASE_BUILD=false")
+            .isFalse();
+    }
+
+    @Test
+    void build_version_matches_project_version_shape() {
+        assertThat(BuildInfo.BUILD_VERSION)
+            .as("templating-maven-plugin must substitute ${project.version}")
+            .matches("\\d+\\.\\d+\\.\\d+(-SNAPSHOT)?");
+    }
+
+    @Test
+    void build_timestamp_is_an_iso_8601_UTC_instant() {
+        assertThat(BuildInfo.BUILD_TIMESTAMP)
+            .as("templating-maven-plugin must substitute ${build.timestamp}")
+            .matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z");
+    }
+
+    @Test
+    void build_commit_is_abbrev_hex_or_unknown() {
+        // git-commit-id-maven-plugin produces a 12-char abbrev on a normal
+        // checkout; on a shallow tarball checkout the pom's default
+        // ("unknown") survives. Both are acceptable at this layer.
+        assertThat(BuildInfo.BUILD_COMMIT)
+            .as("commit must be either the 12-char git abbrev or the 'unknown' fallback")
+            .matches("[0-9a-f]{12}|unknown");
+    }
 
     @Test
     void embeddedLicencePubFingerprint_isComputed_forTheBakedInPubKey() {

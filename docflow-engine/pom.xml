@@ -16,18 +16,29 @@
   <name>Docflow Engine</name>
   <description>Generic Spring Boot app — loads Mapping modules from mappings\, serves UI + CLI.</description>
 
-  <!-- Build-time flags. `docflow.release.build` is read by BuildFlags.java and
-       baked into META-INF/docflow-build.properties via resource filtering. In
-       the `-Pobfuscate` profile it flips to true, which locks out the licence
-       and module public-key override properties at runtime. -->
+  <!-- Build-time flags. `docflow.release.build` is substituted as a Java
+       literal into BuildInfo.java (src/main/java-templates/) by the
+       templating-maven-plugin at the generate-sources phase, so
+       BuildInfo.RELEASE_BUILD is `public static final boolean true|false`
+       in the bytecode — not a runtime-readable resource file that a
+       client could edit inside the jar. The `-Pobfuscate` profile below
+       flips it to true, which selects away from the dev-overrides
+       profile (physically dropping DevKeyOverrides from the compile
+       source roots). The release jar therefore has no override code
+       path at all. -->
   <properties>
     <docflow.release.build>false</docflow.release.build>
     <build.timestamp>${maven.build.timestamp}</build.timestamp>
     <maven.build.timestamp.format>yyyy-MM-dd'T'HH:mm:ss'Z'</maven.build.timestamp.format>
+    <!-- Default so template substitution never leaves an empty literal
+         if git-commit-id-maven-plugin cannot find a .git directory
+         (tarball checkouts on CI). The plugin overrides this property
+         with the real abbrev when it resolves a commit. -->
+    <git.commit.id.abbrev>unknown</git.commit.id.abbrev>
     <!-- SHA-256 hex (no colons, lowercase) of the CI TEST licence public
-         key. Baked into META-INF/docflow-build.properties so the engine can
-         refuse to start if /docflow.pub happens to match. The release CI job
-         sets this via -Ddocflow.test.pub.fingerprint=<sha> from a secret.
+         key. Baked into BuildInfo so EngineApplication can refuse to
+         start if /docflow.pub happens to match. The release CI job sets
+         this via -Ddocflow.test.pub.fingerprint=<sha> from a secret.
          Blank in local / snapshot builds → check is a no-op. -->
     <docflow.test.pub.fingerprint></docflow.test.pub.fingerprint>
   </properties>
@@ -68,32 +79,61 @@
 
   <build>
     <finalName>docflow-engine</finalName>
-    <!-- Filter META-INF/docflow-build.properties so BuildFlags.java can read
-         the release flag baked at build time. Everything else under
-         src/main/resources is copied verbatim — poi-tl and Thymeleaf
-         templates must not be touched by Maven's ${} substitution. -->
-    <resources>
-      <resource>
-        <directory>src/main/resources</directory>
-        <filtering>true</filtering>
-        <includes>
-          <include>META-INF/docflow-build.properties</include>
-        </includes>
-      </resource>
-      <resource>
-        <directory>src/main/resources</directory>
-        <filtering>false</filtering>
-        <excludes>
-          <exclude>META-INF/docflow-build.properties</exclude>
-        </excludes>
-      </resource>
-    </resources>
     <plugins>
-      <!-- Hang-guard on Windows CI: an individual test JVM that hangs will
-           be killed after 6 minutes rather than wedging the whole run.
-           Local Linux runs complete the suite in ~90 s, so 360 s is 4× the
-           normal upper bound — comfortably ignores slow Windows startup
-           but catches a true hang. -->
+      <!-- Resolve the short git commit at build-time so BuildInfo
+           carries it as a literal. Non-git checkouts (CI tarballs) are
+           tolerated via failOnNoGitDirectory=false → the pom default
+           `${docflow.build.commit}=unknown` survives. -->
+      <plugin>
+        <groupId>io.github.git-commit-id</groupId>
+        <artifactId>git-commit-id-maven-plugin</artifactId>
+        <version>7.0.0</version>
+        <executions>
+          <execution>
+            <id>resolve-commit</id>
+            <phase>initialize</phase>
+            <goals><goal>revision</goal></goals>
+          </execution>
+        </executions>
+        <configuration>
+          <failOnNoGitDirectory>false</failOnNoGitDirectory>
+          <failOnUnableToExtractRepoInfo>false</failOnUnableToExtractRepoInfo>
+          <generateGitPropertiesFile>false</generateGitPropertiesFile>
+          <abbrevLength>12</abbrevLength>
+          <!-- Export only what BuildInfo needs. -->
+          <includeOnlyProperties>
+            <includeOnlyProperty>^git.commit.id.abbrev$</includeOnlyProperty>
+          </includeOnlyProperties>
+        </configuration>
+      </plugin>
+      <!-- Filter src/main/java-templates/**/*.java by substituting Maven
+           properties and write the result to
+           target/generated-sources/java-templates/. The plugin adds that
+           directory to the compile source roots. BuildInfo's constants
+           therefore become Java literals, baked at build time. -->
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>templating-maven-plugin</artifactId>
+        <version>3.0.0</version>
+        <executions>
+          <execution>
+            <id>filter-src</id>
+            <goals><goal>filter-sources</goal></goals>
+            <configuration>
+              <!-- Promote git-commit-id's git.commit.id.abbrev into the
+                   templating substitution context under the name
+                   BuildInfo.java actually references. -->
+              <sourceDirectory>${project.basedir}/src/main/java-templates</sourceDirectory>
+              <outputDirectory>${project.build.directory}/generated-sources/java-templates</outputDirectory>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <!-- Hang-guard on Windows CI: an individual test JVM that hangs
+           will be killed after 6 minutes rather than wedging the whole
+           run. Local Linux runs complete the suite in ~90 s, so 360 s
+           is 4× the normal upper bound — comfortably ignores slow
+           Windows startup but catches a true hang. -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
@@ -112,12 +152,14 @@
           </execution>
         </executions>
       </plugin>
-      <!-- Dev-loop foot-gun: engine loads mapping jars from mappings\ at startup, but
-           mvn install rebuilds them under docflow-mapping-*\target\ and never copies
-           them over. A stale jar silently ignores overrides and @FromSource edits.
-           This execution refreshes mappings\ from each sibling module's fresh jar
-           on every install, so `java -jar target\docflow-engine.jar` always runs
-           the newest mapping code. -->
+      <!-- Dev-loop foot-gun: engine loads mapping jars from mappings\ at
+           startup, but mvn install rebuilds them under
+           docflow-mapping-*\target\ and never copies them over. A stale
+           jar silently ignores overrides and @FromSource edits. This
+           execution refreshes mappings\ from each sibling module's
+           fresh jar on every install, so `java -jar
+           target\docflow-engine.jar` always runs the newest mapping
+           code. -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-antrun-plugin</artifactId>
@@ -146,30 +188,94 @@
   </build>
 
   <profiles>
-    <!-- Activated for release builds: obfuscates the engine's own classes
-         (target/classes) via ProGuard BEFORE spring-boot:repackage wraps
-         them as BOOT-INF/classes/ in the fat jar. See proguard-rules.pro
-         for the full keep-rule rationale. The CI workflow (release-windows.yml)
-         sets `-Pobfuscate` during the Windows portable build. -->
+    <!-- Default (dev / test) profile. Adds src/dev/java as a compile
+         source root so the only impl of KeyOverrideProvider —
+         DevKeyOverrides — is compiled into the jar. Active whenever
+         -Pobfuscate is NOT specified; Maven deactivates
+         activeByDefault profiles when any profile in the same pom is
+         explicitly activated, which gives us the physical absence of
+         DevKeyOverrides.class in the release jar. -->
+    <profile>
+      <id>dev-overrides</id>
+      <activation>
+        <activeByDefault>true</activeByDefault>
+      </activation>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>build-helper-maven-plugin</artifactId>
+            <version>3.6.0</version>
+            <executions>
+              <execution>
+                <id>add-dev-overrides-source</id>
+                <phase>generate-sources</phase>
+                <goals><goal>add-source</goal></goals>
+                <configuration>
+                  <sources>
+                    <source>${project.basedir}/src/dev/java</source>
+                  </sources>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+
+    <!-- Activated for release builds: obfuscates the engine's own
+         classes (target/classes) via ProGuard BEFORE
+         spring-boot:repackage wraps them as BOOT-INF/classes/ in the
+         fat jar. See proguard-rules.pro for the full keep-rule
+         rationale. The CI workflow (release-windows.yml) sets
+         `-Pobfuscate` during the Windows portable build.
+
+         Explicit activation here deactivates the default
+         `dev-overrides` profile → src/dev/java is NOT on the compile
+         source roots → DevKeyOverrides is physically absent from the
+         jar. BuildInfo.RELEASE_BUILD is baked as literal `true`. -->
     <profile>
       <id>obfuscate</id>
-      <!-- Release build: BuildFlags.RELEASE_BUILD will be true, which gates
-           off the licence + module public-key override properties. -->
       <properties>
         <docflow.release.build>true</docflow.release.build>
       </properties>
       <build>
         <plugins>
+          <!-- Add src/dev/java as a TEST source root only (not main). This
+               keeps the shipped jar clean (no DevKeyOverrides in
+               target/classes) while still letting unit tests that
+               reference DevKeyOverrides directly — e.g.
+               LicenceMultiKeyTest — compile against it under
+               -Pobfuscate. The dev class ends up in target/test-classes/
+               only; spring-boot:repackage never looks there. -->
+          <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>build-helper-maven-plugin</artifactId>
+            <version>3.6.0</version>
+            <executions>
+              <execution>
+                <id>add-dev-overrides-test-source</id>
+                <phase>generate-test-sources</phase>
+                <goals><goal>add-test-source</goal></goals>
+                <configuration>
+                  <sources>
+                    <source>${project.basedir}/src/dev/java</source>
+                  </sources>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
           <plugin>
             <groupId>com.github.wvengen</groupId>
             <artifactId>proguard-maven-plugin</artifactId>
             <version>2.7.0</version>
             <executions>
               <execution>
-                <!-- Run AFTER test (surefire@test runs at phase=test) so the
-                     test suite exercises the un-obfuscated classes. The
-                     obfuscated artefact is validated via the release-time
-                     acceptance smoke (scripts/obfuscated-smoke.sh). -->
+                <!-- Run AFTER test (surefire@test runs at phase=test)
+                     so the test suite exercises the un-obfuscated
+                     classes. The obfuscated artefact is validated via
+                     the release-time acceptance smoke
+                     (scripts/obfuscated-smoke.sh). -->
                 <phase>prepare-package</phase>
                 <goals><goal>proguard</goal></goals>
               </execution>
@@ -180,10 +286,11 @@
               <options>
                 <option>@${project.basedir}/proguard-rules.pro</option>
               </options>
-              <!-- Operate on the compiled class-directory, not the final jar
-                   (which doesn't exist yet at process-classes time). Output
-                   back into the same directory so maven-jar-plugin picks up
-                   the obfuscated classes. -->
+              <!-- Operate on the compiled class-directory, not the
+                   final jar (which doesn't exist yet at
+                   process-classes time). Output back into the same
+                   directory so maven-jar-plugin picks up the
+                   obfuscated classes. -->
               <injar>classes</injar>
               <outjar>classes</outjar>
               <outputDirectory>${project.build.directory}</outputDirectory>

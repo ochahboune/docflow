@@ -11,6 +11,7 @@ public final class BuildFlags {
     public static final boolean RELEASE_BUILD   = BuildInfo.RELEASE_BUILD;
     public static final String  BUILD_VERSION   = BuildInfo.BUILD_VERSION;
     public static final String  BUILD_TIMESTAMP = BuildInfo.BUILD_TIMESTAMP;
+    public static final String  BUILD_COMMIT    = BuildInfo.BUILD_COMMIT;
 
     private BuildFlags() {}
 }

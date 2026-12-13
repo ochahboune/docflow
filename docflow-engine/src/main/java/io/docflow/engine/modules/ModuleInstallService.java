@@ -2,13 +2,15 @@ package io.docflow.engine.modules;
 
 import io.docflow.api.pkg.ModuleManifest;
 import io.docflow.api.pkg.ModulePackage;
-import io.docflow.engine.BuildFlags;
+import io.docflow.engine.BuildInfo;
 import io.docflow.engine.licence.Ed25519;
+import io.docflow.engine.licence.KeyOverrideProvider;
 import io.docflow.engine.licence.LicenceService;
 import io.docflow.engine.load.LoadedMapping;
 import io.docflow.engine.load.MappingLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -42,13 +44,20 @@ public class ModuleInstallService {
 
     private static final Logger log = LoggerFactory.getLogger(ModuleInstallService.class);
 
-    public static final String ENGINE_VERSION = "1.0.0";
+    public static final String ENGINE_VERSION = BuildInfo.BUILD_VERSION;
 
     private final MappingLoader   loader;
     private final LicenceService  licence;
     private final Path            mappingsDir;
     private final Path            previousDir;
-    private final String          modulePubKeyOverride;
+    /** {@code null} in release builds — see
+     *  {@link io.docflow.engine.licence.LicenceService} for the full
+     *  rationale. The module-key override follows the same lock-out rule
+     *  as the licence-key override. */
+    private final KeyOverrideProvider keyOverrides;
+    /** Kept only to emit a loud audit line if a release build still sees
+     *  the historical override property set. Never used to load a key. */
+    private final String          moduleFileOverrideForAuditLog;
     /** One mapping id per line: modules awaiting the client's "Valider ce
      *  modèle" click after a major-version bump. Issued docs stay as drafts
      *  until the id is removed from this file. */
@@ -58,13 +67,15 @@ public class ModuleInstallService {
             MappingLoader loader, LicenceService licence,
             @Value("${docflow.mappings-dir:./mappings}") String mappingsDir,
             @Value("${docflow.data-dir:./data}") String dataDir,
-            @Value("${docflow.modules.public-key-file:}") String modulePubKeyOverride) throws Exception {
+            @Value("${docflow.modules.public-key-file:}") String moduleFileOverrideForAuditLog,
+            @Autowired(required = false) KeyOverrideProvider keyOverrides) throws Exception {
         this.loader = loader;
         this.licence = licence;
         this.mappingsDir = Path.of(mappingsDir);
         this.previousDir = this.mappingsDir.resolve("previous");
         this.pendingValidationFile = Path.of(dataDir).resolve("pending-validation.txt");
-        this.modulePubKeyOverride = modulePubKeyOverride;
+        this.moduleFileOverrideForAuditLog = moduleFileOverrideForAuditLog;
+        this.keyOverrides = keyOverrides;
         Files.createDirectories(this.mappingsDir);
         Files.createDirectories(this.previousDir);
         Files.createDirectories(Path.of(dataDir));
@@ -253,10 +264,10 @@ public class ModuleInstallService {
 
     /** Ordered list of trusted module-signing keys. Priority:
      *  <ol>
-     *    <li>Single-file override — <strong>DEV BUILDS ONLY</strong>.
-     *        Ignored when {@link BuildFlags#RELEASE_BUILD} is true, so a
-     *        client cannot graft a foreign module signer via a CLI arg or
-     *        property.</li>
+     *    <li>Override keys from the injected {@link KeyOverrideProvider} —
+     *        present in dev/test builds only. In release builds the only
+     *        impl ({@code DevKeyOverrides}) is not compiled, the bean is
+     *        absent, and this branch is dead at runtime.</li>
      *    <li>The baked-in {@code /docflow-module.pub} current production key.</li>
      *    <li>Every {@code *.pub} baked into the jar under
      *        {@code /trusted-keys/module/} (rotated-out keys that still need
@@ -266,15 +277,12 @@ public class ModuleInstallService {
      *  corrupt file never breaks module installation. */
     private List<PublicKey> modulePublicKeys() {
         List<PublicKey> out = new ArrayList<>();
-        if (!BuildFlags.RELEASE_BUILD
-                && modulePubKeyOverride != null && !modulePubKeyOverride.isBlank()) {
-            try { out.add(Ed25519.loadPublicKeyFromFile(Path.of(modulePubKeyOverride))); }
-            catch (Exception e) { log.warn("Bad module public-key-file {}: {}",
-                modulePubKeyOverride, e.getMessage()); }
-        } else if (BuildFlags.RELEASE_BUILD && modulePubKeyOverride != null
-                && !modulePubKeyOverride.isBlank()) {
+        if (keyOverrides != null) {
+            out.addAll(keyOverrides.moduleFileOverride());
+        } else if (moduleFileOverrideForAuditLog != null
+                && !moduleFileOverrideForAuditLog.isBlank()) {
             log.warn("Release build — ignoring docflow.modules.public-key-file={} attempt.",
-                modulePubKeyOverride);
+                moduleFileOverrideForAuditLog);
         }
         try { out.add(Ed25519.loadPublicKeyFromClasspath("/docflow-module.pub")); }
         catch (Exception e) { log.debug("No baked-in /docflow-module.pub: {}", e.getMessage()); }

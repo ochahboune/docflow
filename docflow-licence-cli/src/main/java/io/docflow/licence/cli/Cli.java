@@ -86,6 +86,9 @@ public final class Cli {
             System.err.println("  " + pub);
             System.exit(3);
         }
+        for (String w : io.docflow.licence.cli.util.KeyLocationWarnings.warningsFor(priv)) {
+            System.err.println(w);
+        }
         char[] pass = readPassphrase("Set passphrase (≥ 12 chars): ");
         char[] pass2 = readPassphrase("Confirm passphrase: ");
         if (!Arrays.equals(pass, pass2)) {
@@ -117,7 +120,8 @@ public final class Cli {
     // ── issue ─────────────────────────────────────────────────────
 
     private static void issue(List<String> args) throws Exception {
-        Path privFile  = Path.of(required(args, "--key"));
+        Path privFile  = flag(args, "--key", null) != null
+            ? Path.of(required(args, "--key")) : null;
         String client  = required(args, "--client");
         LocalDate until = LocalDate.parse(required(args, "--until"));
         LocalDate issuedAt = args.contains("--issued")
@@ -131,7 +135,7 @@ public final class Cli {
             System.exit(6);
         }
 
-        Signed signed = signLicence(privFile, client, issuedAt, until, allowed, fingerprint);
+        Signed signed = signLicence(args, privFile, client, issuedAt, until, allowed, fingerprint);
         writeEnvelope(signed.envelopeJson, outPath);
 
         if (db != null) {
@@ -147,12 +151,13 @@ public final class Cli {
         Path db   = requiredDbPath(args);
         String id = required(args, "--id");
         LocalDate until = LocalDate.parse(required(args, "--until"));
-        Path privFile = Path.of(required(args, "--key"));
+        Path privFile = flag(args, "--key", null) != null
+            ? Path.of(required(args, "--key")) : null;
         String outPath = flag(args, "--out", null);
 
         try (Registry reg = new Registry(db)) {
             Registry.Row existing = requireRow(reg, id);
-            Signed signed = signLicence(privFile, existing.client(),
+            Signed signed = signLicence(args, privFile, existing.client(),
                 LocalDate.parse(existing.issuedAt()), until,
                 existing.allowedMappings(), existing.machineFingerprint());
             writeEnvelope(signed.envelopeJson, outPath);
@@ -165,7 +170,8 @@ public final class Cli {
         Path db   = requiredDbPath(args);
         String id = required(args, "--id");
         String mapping = required(args, "--mapping");
-        Path privFile = Path.of(required(args, "--key"));
+        Path privFile = flag(args, "--key", null) != null
+            ? Path.of(required(args, "--key")) : null;
         String outPath = flag(args, "--out", null);
 
         try (Registry reg = new Registry(db)) {
@@ -176,7 +182,7 @@ public final class Cli {
             }
             List<String> newAllowed = new ArrayList<>(existing.allowedMappings());
             newAllowed.add(mapping);
-            Signed signed = signLicence(privFile, existing.client(),
+            Signed signed = signLicence(args, privFile, existing.client(),
                 LocalDate.parse(existing.issuedAt()),
                 LocalDate.parse(existing.expiresAt()),
                 newAllowed, existing.machineFingerprint());
@@ -190,7 +196,8 @@ public final class Cli {
         Path db   = requiredDbPath(args);
         String id = required(args, "--id");
         String mapping = required(args, "--mapping");
-        Path privFile = Path.of(required(args, "--key"));
+        Path privFile = flag(args, "--key", null) != null
+            ? Path.of(required(args, "--key")) : null;
         String outPath = flag(args, "--out", null);
 
         try (Registry reg = new Registry(db)) {
@@ -205,7 +212,7 @@ public final class Cli {
                 System.err.println("Refusing to remove the last mapping — would brick the licence.");
                 System.exit(10);
             }
-            Signed signed = signLicence(privFile, existing.client(),
+            Signed signed = signLicence(args, privFile, existing.client(),
                 LocalDate.parse(existing.issuedAt()),
                 LocalDate.parse(existing.expiresAt()),
                 newAllowed, existing.machineFingerprint());
@@ -352,9 +359,13 @@ public final class Cli {
     private static Signed signLicence(Path privFile, String client,
             LocalDate issuedAt, LocalDate until, List<String> allowed,
             String fingerprint) throws Exception {
-        char[] pass = readPassphrase("Passphrase for " + privFile.getFileName() + ": ");
-        PrivateKey priv = loadEncryptedPrivateKey(privFile, pass);
-        Arrays.fill(pass, '\0');
+        return signLicence(List.of(), privFile, client, issuedAt, until, allowed, fingerprint);
+    }
+
+    private static Signed signLicence(List<String> argsForP11, Path privFile, String client,
+            LocalDate issuedAt, LocalDate until, List<String> allowed,
+            String fingerprint) throws Exception {
+        PrivateKey priv = resolveSigningKey(argsForP11, privFile);
 
         LinkedHashMap<String, Object> lic = new LinkedHashMap<>();
         lic.put("client",             client);
@@ -449,6 +460,47 @@ public final class Cli {
         return c.doFinal(ct);
     }
 
+    /** Resolve the Ed25519 signing key — either a passphrase-protected
+     *  PEM file (default) or a PKCS#11 token when {@code --pkcs11} is set.
+     *  Warnings about risky file locations fire on the file-key path
+     *  (system drive, cloud-synced folder). */
+    private static PrivateKey resolveSigningKey(List<String> args, Path privFile) throws Exception {
+        String p11Lib = flag(args, "--pkcs11", null);
+        if (p11Lib != null && !p11Lib.isBlank()) {
+            int slot = Integer.parseInt(requiredFromList(args, "--slot"));
+            String label = requiredFromList(args, "--key-label");
+            char[] pin = readPassphrase("PIN du jeton PKCS#11 : ");
+            try {
+                return loadFromPkcs11(p11Lib, slot, label, pin);
+            } finally {
+                Arrays.fill(pin, '\0');
+            }
+        }
+        if (privFile == null) {
+            System.err.println("Missing --key or --pkcs11 for signing."); System.exit(10);
+        }
+        for (String w : io.docflow.licence.cli.util.KeyLocationWarnings.warningsFor(privFile)) {
+            System.err.println(w);
+        }
+        char[] pass = readPassphrase("Passphrase for " + privFile.getFileName() + ": ");
+        try {
+            return loadEncryptedPrivateKey(privFile, pass);
+        } finally {
+            Arrays.fill(pass, '\0');
+        }
+    }
+
+    /** {@link #required(List, String)} works on the private argv parser;
+     *  this variant operates on a raw caller-supplied list so helpers can
+     *  reuse it after the argv has been consumed. */
+    private static String requiredFromList(List<String> args, String name) {
+        int i = args.indexOf(name);
+        if (i < 0 || i + 1 >= args.size()) {
+            System.err.println("Missing: " + name); System.exit(7);
+        }
+        return args.get(i + 1);
+    }
+
     private static PrivateKey loadEncryptedPrivateKey(Path file, char[] pass) throws Exception {
         String pem = Files.readString(file);
         String body = pem
@@ -457,7 +509,69 @@ public final class Cli {
             .replaceAll("\\s+", "");
         byte[] blob = Base64.getDecoder().decode(body);
         byte[] pkcs8 = decrypt(pass, blob);
-        return KeyFactory.getInstance("Ed25519").generatePrivate(new PKCS8EncodedKeySpec(pkcs8));
+        try {
+            return KeyFactory.getInstance("Ed25519").generatePrivate(new PKCS8EncodedKeySpec(pkcs8));
+        } finally {
+            // Overwrite the decrypted PKCS#8 bytes as soon as the key is
+            // instantiated — the KeyFactory has already copied the material
+            // into its own structure. Belt-and-braces: covers a debugger
+            // snapshot or a heap dump written seconds later.
+            java.util.Arrays.fill(pkcs8, (byte) 0);
+            java.util.Arrays.fill(blob, (byte) 0);
+        }
+    }
+
+    /** Opens a PKCS#11 session via SunPKCS11 and returns the Ed25519
+     *  private key identified by {@code keyLabel}. Fails fast with a
+     *  French message when the JRE lacks SunPKCS11, the module can't be
+     *  opened, or the key's algorithm isn't Ed25519/EdDSA. Called from
+     *  the signing helpers only when {@code --pkcs11} is set. */
+    static PrivateKey loadFromPkcs11(String libraryPath, int slot,
+            String keyLabel, char[] pin) throws Exception {
+        Provider base = Security.getProvider("SunPKCS11");
+        if (base == null) {
+            throw new IllegalStateException(
+                "Ce JRE ne fournit pas SunPKCS11 — le mode --pkcs11 n'est pas disponible. "
+              + "Utilisez une clé chiffrée (--key) à la place.");
+        }
+        String config = "--name=docflow-sign\n"
+                      + "library=" + libraryPath + "\n"
+                      + "slot=" + slot + "\n";
+        Provider configured;
+        try {
+            configured = base.configure(config);
+        } catch (Exception e) {
+            throw new IllegalStateException(
+                "Impossible d'ouvrir le module PKCS#11 « " + libraryPath + " » "
+              + "(slot " + slot + ") : " + e.getMessage(), e);
+        }
+        Security.addProvider(configured);
+        try {
+            KeyStore ks = KeyStore.getInstance("PKCS11", configured);
+            ks.load(null, pin);
+            java.security.Key key = ks.getKey(keyLabel, null);
+            if (key == null) {
+                throw new IllegalStateException(
+                    "Aucune clé « " + keyLabel + " » dans le slot " + slot + ".");
+            }
+            if (!(key instanceof PrivateKey priv)) {
+                throw new IllegalStateException(
+                    "L'objet « " + keyLabel + " » n'est pas une clé privée.");
+            }
+            String alg = priv.getAlgorithm();
+            if (alg == null || (!"Ed25519".equalsIgnoreCase(alg) && !"EdDSA".equalsIgnoreCase(alg))) {
+                throw new IllegalStateException(
+                    "Clé matérielle non supportée : algorithme « " + alg + " ». "
+                  + "Docflow signe en Ed25519. Rebasculez sur --key si votre jeton "
+                  + "ne gère pas Ed25519.");
+            }
+            return priv;
+        } catch (IllegalStateException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException(
+                "Échec PKCS#11 : " + e.getMessage(), e);
+        }
     }
 
     private static String pemBlock(String header, byte[] body) {
@@ -553,8 +667,16 @@ public final class Cli {
               docflow-licence audit       --db <registry.sqlite> [--limit N]
               docflow-licence rotate-key  --db <registry.sqlite> --key <dir> --name <newname>
 
-            The private key is passphrase-protected (PBKDF2 310k iter, AES-GCM).
-            Never check it in. Never ship it. Keep one offline backup.""");
+            Signing-key source (choose one for issue/renew/add-mapping/remove-mapping):
+              --key <priv.pem>                         passphrase-encrypted file (default)
+              --pkcs11 <module.dll|.so> --slot N --key-label <lbl>
+                                                       hardware token (YubiKey PIV, HSM…)
+                                                       Fails with a French message if the
+                                                       token lacks Ed25519.
+
+            The private key is passphrase-protected (PBKDF2 310k iter, AES-GCM) or,
+            with --pkcs11, never leaves the hardware. Never check keys in. Never ship them.
+            Prefer removable media or a hardware token (see docs/keys.md).""");
         System.exit(code);
     }
 }

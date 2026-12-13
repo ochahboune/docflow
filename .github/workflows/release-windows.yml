@@ -85,19 +85,32 @@ jobs:
                      "> `"$logFile`" 2> `"$errFile`""
           $p = Start-Process -FilePath cmd.exe -PassThru -WindowStyle Hidden `
             -ArgumentList @('/c', $javaCmd)
-          Write-Host "Launched test engine PID=$($p.Id); polling /health..."
-          $h = $null
+          Write-Host "Launched test engine PID=$($p.Id); polling /health via curl.exe..."
+          # Use curl.exe (shipped with Windows since 2018). Invoke-RestMethod
+          # on this runner kept silently eating every response even after
+          # Tomcat reported Started + served a DispatcherServlet init — most
+          # likely the .NET HTTP stack enforcing a system-side policy. curl.exe
+          # talks plain HTTP and bypasses that entirely.
+          $healthJson = $null
+          $lastErr = $null
           for ($i = 0; $i -lt 90; $i++) {
             Start-Sleep 2
-            try { $h = Invoke-RestMethod http://127.0.0.1:8941/api/v1/health -TimeoutSec 3; break } catch {}
+            $raw = & curl.exe -sS -m 5 -o - http://127.0.0.1:8941/api/v1/health 2>&1
+            if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($raw)) {
+              $healthJson = $raw
+              break
+            }
+            $lastErr = $raw
           }
           try {
-            if (-not $h) {
+            if ($null -eq $healthJson) {
+              Write-Host "last curl error: $lastErr"
               Write-Host "=== engine.log tail ==="; if (Test-Path $logFile) { Get-Content $logFile -Tail 80 }
               Write-Host "=== engine.err tail ==="; if (Test-Path $errFile) { Get-Content $errFile -Tail 40 }
               throw "test engine never came up"
             }
-            Write-Host ($h | ConvertTo-Json -Compress)
+            Write-Host $healthJson
+            $h = $healthJson | ConvertFrom-Json
             if ($h.licence.status -ne 'OK') { throw "TEST build did not honour override; status=$($h.licence.status)" }
             if ($h.licence.readOnly -ne $false) { throw "TEST build readOnly despite OK licence" }
             if ([string]::IsNullOrWhiteSpace($h.licence.id)) { throw "/health missing licence.id" }

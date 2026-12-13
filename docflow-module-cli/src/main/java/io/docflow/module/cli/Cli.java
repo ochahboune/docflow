@@ -57,6 +57,9 @@ public final class Cli {
         if (Files.exists(priv) || Files.exists(pub)) {
             System.err.println("Refuse to overwrite existing key files."); System.exit(3);
         }
+        for (String w : io.docflow.module.cli.util.KeyLocationWarnings.warningsFor(priv)) {
+            System.err.println(w);
+        }
         char[] pass1 = readPassphrase("Set module-signing passphrase (≥ 12 chars): ");
         char[] pass2 = readPassphrase("Confirm passphrase: ");
         if (!Arrays.equals(pass1, pass2)) { System.err.println("Passphrases differ."); System.exit(4); }
@@ -82,7 +85,7 @@ public final class Cli {
     // ── pack ──────────────────────────────────────────────────────────
 
     private static void pack(List<String> args) throws Exception {
-        Path priv  = Path.of(required(args, "--key"));
+        Path priv  = flag(args, "--key", null) != null ? Path.of(required(args, "--key")) : null;
         Path jar   = Path.of(required(args, "--jar"));
         Path outF  = Path.of(required(args, "--out"));
         String id      = required(args, "--id");
@@ -94,9 +97,7 @@ public final class Cli {
         if (notes != null) releaseNotes = Files.readString(Path.of(notes));
         else               releaseNotes = flag(args, "--notes", "(aucune note publiée)");
 
-        char[] pass = readPassphrase("Passphrase for " + priv.getFileName() + ": ");
-        PrivateKey pk = loadEncryptedPrivateKey(priv, pass);
-        Arrays.fill(pass, '\0');
+        PrivateKey pk = resolveSigningKey(args, priv);
 
         byte[] jarBytes = Files.readAllBytes(jar);
         ModuleManifest base = new ModuleManifest(id, version, minEng, client, null, releaseNotes);
@@ -169,8 +170,90 @@ public final class Cli {
             .replaceAll("-----BEGIN [^-]+-----", "")
             .replaceAll("-----END [^-]+-----", "")
             .replaceAll("\\s+", "");
-        byte[] pkcs8 = decrypt(pass, Base64.getDecoder().decode(body));
-        return KeyFactory.getInstance("Ed25519").generatePrivate(new PKCS8EncodedKeySpec(pkcs8));
+        byte[] blob = Base64.getDecoder().decode(body);
+        byte[] pkcs8 = decrypt(pass, blob);
+        try {
+            return KeyFactory.getInstance("Ed25519").generatePrivate(new PKCS8EncodedKeySpec(pkcs8));
+        } finally {
+            Arrays.fill(pkcs8, (byte) 0);
+            Arrays.fill(blob, (byte) 0);
+        }
+    }
+
+    /** File-key (default) or PKCS#11 (opt-in). Warns about risky file
+     *  locations before the passphrase prompt. */
+    private static PrivateKey resolveSigningKey(List<String> args, Path privFile) throws Exception {
+        String p11Lib = flag(args, "--pkcs11", null);
+        if (p11Lib != null && !p11Lib.isBlank()) {
+            int slot = Integer.parseInt(required(args, "--slot"));
+            String label = required(args, "--key-label");
+            char[] pin = readPassphrase("PIN du jeton PKCS#11 : ");
+            try {
+                return loadFromPkcs11(p11Lib, slot, label, pin);
+            } finally {
+                Arrays.fill(pin, '\0');
+            }
+        }
+        if (privFile == null) {
+            System.err.println("Missing --key or --pkcs11."); System.exit(10);
+        }
+        for (String w : io.docflow.module.cli.util.KeyLocationWarnings.warningsFor(privFile)) {
+            System.err.println(w);
+        }
+        char[] pass = readPassphrase("Passphrase for " + privFile.getFileName() + ": ");
+        try {
+            return loadEncryptedPrivateKey(privFile, pass);
+        } finally {
+            Arrays.fill(pass, '\0');
+        }
+    }
+
+    static PrivateKey loadFromPkcs11(String libraryPath, int slot,
+            String keyLabel, char[] pin) throws Exception {
+        Provider base = Security.getProvider("SunPKCS11");
+        if (base == null) {
+            throw new IllegalStateException(
+                "Ce JRE ne fournit pas SunPKCS11 — le mode --pkcs11 n'est pas disponible. "
+              + "Utilisez une clé chiffrée (--key) à la place.");
+        }
+        String config = "--name=docflow-module-sign\n"
+                      + "library=" + libraryPath + "\n"
+                      + "slot=" + slot + "\n";
+        Provider configured;
+        try {
+            configured = base.configure(config);
+        } catch (Exception e) {
+            throw new IllegalStateException(
+                "Impossible d'ouvrir le module PKCS#11 « " + libraryPath + " » "
+              + "(slot " + slot + ") : " + e.getMessage(), e);
+        }
+        Security.addProvider(configured);
+        try {
+            KeyStore ks = KeyStore.getInstance("PKCS11", configured);
+            ks.load(null, pin);
+            java.security.Key key = ks.getKey(keyLabel, null);
+            if (key == null) {
+                throw new IllegalStateException(
+                    "Aucune clé « " + keyLabel + " » dans le slot " + slot + ".");
+            }
+            if (!(key instanceof PrivateKey priv)) {
+                throw new IllegalStateException(
+                    "L'objet « " + keyLabel + " » n'est pas une clé privée.");
+            }
+            String alg = priv.getAlgorithm();
+            if (alg == null || (!"Ed25519".equalsIgnoreCase(alg) && !"EdDSA".equalsIgnoreCase(alg))) {
+                throw new IllegalStateException(
+                    "Clé matérielle non supportée : algorithme « " + alg + " ». "
+                  + "Docflow signe en Ed25519. Rebasculez sur --key si votre jeton "
+                  + "ne gère pas Ed25519.");
+            }
+            return priv;
+        } catch (IllegalStateException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException(
+                "Échec PKCS#11 : " + e.getMessage(), e);
+        }
     }
 
     private static String pemBlock(String header, byte[] body) {
@@ -213,15 +296,18 @@ public final class Cli {
 
             Usage:
               docflow-module init   [--key <dir>] [--name <name>]
-              docflow-module pack   --key <priv.pem> --jar <module.jar> --out <id-v.dfmod>
+              docflow-module pack   (--key <priv.pem> | --pkcs11 <lib> --slot N --key-label <lbl>)
+                                    --jar <module.jar> --out <id-v.dfmod>
                                     --id <mapping-id> --version <semver>
                                     [--min-engine-version <semver>]
                                     [--client "<name>"]
                                     [--notes-file <file.md> | --notes "<texte>"]
               docflow-module verify --in <file.dfmod> --pub <pub.pem>
 
-            The private key is passphrase-protected (PBKDF2 310k, AES-GCM).
-            Never check it in. Never ship it in the installer.""");
+            Signing-key source: --key points at a passphrase-encrypted PEM file
+            (PBKDF2 310k, AES-GCM). --pkcs11 drives a hardware token (YubiKey PIV,
+            HSM) — fails with a French message if the token lacks Ed25519.
+            Never check keys in. Never ship them. See docs/keys.md.""");
         System.exit(code);
     }
 }

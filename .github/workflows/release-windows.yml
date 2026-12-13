@@ -214,12 +214,23 @@ jobs:
         shell: pwsh
         run: |
           mkdir dist
+          # jpackage copies the ENTIRE --input directory to app/, which
+          # includes Maven's test-classes/ and generated-sources/ trees.
+          # Stage a clean directory containing just the fat jar so the
+          # installed app ships only what the engine needs.
+          $pkgInput = "dist\pkg-input"
+          mkdir $pkgInput | Out-Null
+          Copy-Item docflow-engine\target\docflow-engine.jar $pkgInput\
+          # Numeric-only version for jpackage (it rejects non-numeric
+          # app-version strings like "release-1.0.1").
+          $jpkgVersion = $env:GITHUB_REF_NAME -replace '^v','' -replace '[^0-9\.]',''
+          if (-not $jpkgVersion) { $jpkgVersion = '1.0.0' }
           # 1. jpackage app-image (Docflow\Docflow.exe + bundled jlinked JRE)
           jpackage `
             --type app-image `
             --name Docflow `
-            --app-version "$($env:GITHUB_REF_NAME -replace '^v','' -replace '[^0-9\.]','')" `
-            --input docflow-engine\target `
+            --app-version "$jpkgVersion" `
+            --input $pkgInput `
             --main-jar docflow-engine.jar `
             --main-class org.springframework.boot.loader.launch.JarLauncher `
             --dest dist `

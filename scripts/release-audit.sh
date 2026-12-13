@@ -34,13 +34,16 @@ else
   cp docflow-engine/src/main/resources/LICENCE.txt "$DIST/Docflow/LICENCE.txt"
 fi
 
-(cd "$DIST" && zip -rq "Docflow-audit.zip" Docflow)
-
-echo "=== Release zip contents ==="
-unzip -l "$DIST/Docflow-audit.zip"
+# Walk the staged tree directly rather than zipping it first — Git Bash
+# on Windows runners doesn't ship /usr/bin/zip and the previous
+# `zip -rq Docflow-audit.zip` call blew up with exit 127. `find` is
+# portable and gives the same set of paths the installer / zip would
+# ship.
+echo "=== Release staging contents ==="
+(cd "$DIST" && find Docflow -print | sort | sed 's/^/  /')
 echo ""
 
-CONTENTS=$(unzip -l "$DIST/Docflow-audit.zip" | tr '\\' '/')
+CONTENTS=$(cd "$DIST" && find Docflow -print | tr '\\' '/')
 
 fail=0
 check_absent() {
@@ -64,6 +67,8 @@ check_absent "mapping-starter"               "mapping-starter (dev template)"
 check_absent "two-source-test"               "two-source-test (test fixture)"
 check_absent "/src/|-sources\\.jar"          "source trees"
 check_absent "/test(s)?/|-tests?\\.jar"      "test fixtures"
+check_absent "/test-classes/"                "test-classes tree (jpackage copy leak)"
+check_absent "DevKeyOverrides"               "DevKeyOverrides anywhere in the staged tree"
 check_absent "\\.pro(guard)?-rules"          "proguard rules"
 
 # ── Build-flag + embedded-key assertions (CI-side only — needs the

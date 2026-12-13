@@ -127,16 +127,26 @@ function Dump-Launch ($launch, $tag) {
   if (Test-Path $launch.OutLog) { Get-Content $launch.OutLog }
   Write-Host "--- $tag (launch #$($launch.Index)) stderr ---"
   if (Test-Path $launch.ErrLog) { Get-Content $launch.ErrLog }
+  # Spring Boot's logback-spring.xml routes app logs to
+  # <data-dir>/../logs/docflow.log — if the harness is impatient
+  # and the engine is still booting, that file will show us
+  # exactly which Spring init step is blocked.
+  $engineLog = Join-Path $DataRoot 'logs\docflow.log'
+  if (Test-Path $engineLog) {
+    Write-Host "--- $tag engine logback (tail 80) ---"
+    Get-Content $engineLog -Tail 80
+  }
 }
 
 function Get-Health {
-  # Default TimeoutSec is generous (300 s) because the jpackage
-  # launcher + bundled JRE cold start + first-time H2 schema init on
-  # a hosted Windows runner has been measured at ~2 min for the very
-  # first primary launch after a fresh install. Subsequent launches
-  # of the same JVM path are much faster, but the harness has to
-  # survive the slow first boot.
-  param([int]$TimeoutSec = 300, [string]$DifferentFrom = $null)
+  # Default TimeoutSec is generous (600 s / 10 min) because the
+  # jpackage launcher + bundled JRE cold start + first-time H2
+  # schema init on hosted Windows CI is unpredictable — observed
+  # 5-7 min for the very first primary launch after a fresh install
+  # on the same runner class. Subsequent launches on the same JVM
+  # path are much faster, but the harness has to survive the slow
+  # first boot.
+  param([int]$TimeoutSec = 600, [string]$DifferentFrom = $null)
   # Absolute wall-clock deadline — a per-iteration loop with
   # Invoke-RestMethod -TimeoutSec 5 blows well past the nominal
   # budget on a cold Windows runner (each failed probe can cost

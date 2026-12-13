@@ -268,16 +268,20 @@ public class LicenceService {
         }
         try { out.add(Ed25519.loadPublicKeyFromClasspath("/docflow.pub")); }
         catch (Exception e) { log.debug("No baked-in /docflow.pub: {}", e.getMessage()); }
+        // Rotated-out licence keys live under /trusted-keys/licence/ ONLY.
+        // Keys at /trusted-keys/ root or under /trusted-keys/module/ are
+        // intentionally not loaded here — the module key path is a separate
+        // trust anchor set (see ModuleInstallService).
         try {
             Resource[] rs = new PathMatchingResourcePatternResolver()
-                .getResources("classpath*:/trusted-keys/*.pub");
+                .getResources("classpath*:/trusted-keys/licence/*.pub");
             for (Resource r : rs) {
                 try { out.add(Ed25519.loadPublicKeyFromStream(r.getInputStream())); }
-                catch (Exception e) { log.warn("Bad bundled trusted key {}: {}",
+                catch (Exception e) { log.warn("Bad bundled trusted licence key {}: {}",
                     r.getFilename(), e.getMessage()); }
             }
         } catch (Exception e) {
-            log.debug("No /trusted-keys/ scan: {}", e.getMessage());
+            log.debug("No /trusted-keys/licence/ scan: {}", e.getMessage());
         }
         return out;
     }

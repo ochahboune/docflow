@@ -89,7 +89,7 @@ public class ModuleInstallService {
         Files.write(tmp, dfmodBytes);
         try {
             ModulePackage.Parsed parsed = ModulePackage.read(tmp);
-            ModulePackage.verify(parsed, modulePublicKey());
+            ModulePackage.verify(parsed, modulePublicKeys());
 
             ModuleManifest m = parsed.manifest();
             String blocker = blocksFor(m);
@@ -116,7 +116,7 @@ public class ModuleInstallService {
         Files.write(tmp, dfmodBytes);
         try {
             ModulePackage.Parsed parsed = ModulePackage.read(tmp);
-            ModulePackage.verify(parsed, modulePublicKey());
+            ModulePackage.verify(parsed, modulePublicKeys());
             ModuleManifest m = parsed.manifest();
             String blocker = blocksFor(m);
             if (blocker != null) throw new IllegalStateException(blocker);
@@ -251,21 +251,46 @@ public class ModuleInstallService {
         }
     }
 
-    private PublicKey modulePublicKey() throws Exception {
-        // In release builds the compiled-in /docflow-module.pub is the ONLY
-        // trusted anchor — the docflow.modules.public-key-file override is
-        // disabled so a client cannot graft their own module signer in via a
-        // CLI arg or property.
+    /** Ordered list of trusted module-signing keys. Priority:
+     *  <ol>
+     *    <li>Single-file override — <strong>DEV BUILDS ONLY</strong>.
+     *        Ignored when {@link BuildFlags#RELEASE_BUILD} is true, so a
+     *        client cannot graft a foreign module signer via a CLI arg or
+     *        property.</li>
+     *    <li>The baked-in {@code /docflow-module.pub} current production key.</li>
+     *    <li>Every {@code *.pub} baked into the jar under
+     *        {@code /trusted-keys/module/} (rotated-out keys that still need
+     *        to verify .dfmod packages signed before the rotation).</li>
+     *  </ol>
+     *  Any entry that fails to load is skipped with a warning so one
+     *  corrupt file never breaks module installation. */
+    private List<PublicKey> modulePublicKeys() {
+        List<PublicKey> out = new ArrayList<>();
         if (!BuildFlags.RELEASE_BUILD
                 && modulePubKeyOverride != null && !modulePubKeyOverride.isBlank()) {
-            return Ed25519.loadPublicKeyFromFile(Path.of(modulePubKeyOverride));
-        }
-        if (BuildFlags.RELEASE_BUILD && modulePubKeyOverride != null
+            try { out.add(Ed25519.loadPublicKeyFromFile(Path.of(modulePubKeyOverride))); }
+            catch (Exception e) { log.warn("Bad module public-key-file {}: {}",
+                modulePubKeyOverride, e.getMessage()); }
+        } else if (BuildFlags.RELEASE_BUILD && modulePubKeyOverride != null
                 && !modulePubKeyOverride.isBlank()) {
             log.warn("Release build — ignoring docflow.modules.public-key-file={} attempt.",
                 modulePubKeyOverride);
         }
-        return Ed25519.loadPublicKeyFromClasspath("/docflow-module.pub");
+        try { out.add(Ed25519.loadPublicKeyFromClasspath("/docflow-module.pub")); }
+        catch (Exception e) { log.debug("No baked-in /docflow-module.pub: {}", e.getMessage()); }
+        try {
+            org.springframework.core.io.Resource[] rs =
+                new org.springframework.core.io.support.PathMatchingResourcePatternResolver()
+                    .getResources("classpath*:/trusted-keys/module/*.pub");
+            for (org.springframework.core.io.Resource r : rs) {
+                try { out.add(Ed25519.loadPublicKeyFromStream(r.getInputStream())); }
+                catch (Exception e) { log.warn("Bad bundled trusted module key {}: {}",
+                    r.getFilename(), e.getMessage()); }
+            }
+        } catch (Exception e) {
+            log.debug("No /trusted-keys/module/ scan: {}", e.getMessage());
+        }
+        return out;
     }
 
     private void archiveCurrent(String id, String version) throws java.io.IOException {

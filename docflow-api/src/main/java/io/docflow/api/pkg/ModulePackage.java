@@ -201,25 +201,39 @@ public final class ModulePackage {
      *  the Ed25519 signature against the given public key. Throws with a
      *  French message on any failure. */
     public static void verify(Parsed p, PublicKey modulePublicKey) {
+        verify(p, java.util.List.of(modulePublicKey));
+    }
+
+    /** Multi-key verify: tries every public key in order. Succeeds on the
+     *  first match; throws with a French message if none verifies. Used by
+     *  the engine's module-key rotation set — the current
+     *  {@code /docflow-module.pub} plus any rotated-out keys under
+     *  {@code /trusted-keys/module/*.pub}. */
+    public static void verify(Parsed p, Iterable<PublicKey> modulePublicKeys) {
         String actualSha = sha256(p.jarBytes());
         if (!actualSha.equals(p.manifest().jarSha256())) {
             throw new IllegalArgumentException(
                 "Signature .dfmod invalide : le jar a été modifié après signature.");
         }
-        try {
-            Signature sig = Signature.getInstance("Ed25519");
-            sig.initVerify(modulePublicKey);
-            sig.update(signedBytes(p.canonicalManifest(), p.manifest().jarSha256()));
-            if (!sig.verify(p.signature())) {
-                throw new IllegalArgumentException(
-                    "Signature .dfmod invalide : clé publique inconnue ou manifest modifié.");
+        byte[] message = signedBytes(p.canonicalManifest(), p.manifest().jarSha256());
+        Exception lastException = null;
+        for (PublicKey k : modulePublicKeys) {
+            try {
+                Signature sig = Signature.getInstance("Ed25519");
+                sig.initVerify(k);
+                sig.update(message);
+                if (sig.verify(p.signature())) return;
+            } catch (Exception e) {
+                // Try the next key — one bad entry shouldn't disqualify a rotation set.
+                lastException = e;
             }
-        } catch (IllegalArgumentException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new IllegalArgumentException(
-                "Signature .dfmod invalide : " + e.getMessage(), e);
         }
+        if (lastException != null && !(lastException instanceof IllegalArgumentException)) {
+            throw new IllegalArgumentException(
+                "Signature .dfmod invalide : " + lastException.getMessage(), lastException);
+        }
+        throw new IllegalArgumentException(
+            "Signature .dfmod invalide : clé publique inconnue ou manifest modifié.");
     }
 
     /** Package a jar into a .dfmod, computing the jar hash and signing with

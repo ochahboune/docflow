@@ -24,6 +24,12 @@
     <docflow.release.build>false</docflow.release.build>
     <build.timestamp>${maven.build.timestamp}</build.timestamp>
     <maven.build.timestamp.format>yyyy-MM-dd'T'HH:mm:ss'Z'</maven.build.timestamp.format>
+    <!-- SHA-256 hex (no colons, lowercase) of the CI TEST licence public
+         key. Baked into META-INF/docflow-build.properties so the engine can
+         refuse to start if /docflow.pub happens to match. The release CI job
+         sets this via -Ddocflow.test.pub.fingerprint=<sha> from a secret.
+         Blank in local / snapshot builds → check is a no-op. -->
+    <docflow.test.pub.fingerprint></docflow.test.pub.fingerprint>
   </properties>
 
   <dependencies>

@@ -22,6 +22,11 @@ public class EngineApplication {
             System.exit(Cli.run(args));
         }
 
+        // Fail-closed startup gate: a release build must not ship the CI
+        // test key by accident. BuildInfo.TEST_PUB_FINGERPRINT is set at
+        // release-time from a secret; if /docflow.pub matches, abort.
+        refuseStartIfTestKeyEmbedded();
+
         // Resolve relative paths against the jar's bundle directory so Docflow.exe
         // works from any folder the user double-clicks it in (including paths with
         // spaces and accents). When launched from a jpackage app-image,
@@ -115,6 +120,25 @@ public class EngineApplication {
 
     private static void setIfUnset(String key, String value) {
         if (System.getProperty(key) == null) System.setProperty(key, value);
+    }
+
+    /** Abort with exit code 86 if this is a release build whose embedded
+     *  {@code /docflow.pub} matches the CI test key fingerprint baked into
+     *  {@link BuildInfo#TEST_PUB_FINGERPRINT}. Prevents a stray test-signed
+     *  binary from ever reaching a customer. No-op when either value is
+     *  blank (dev build, or no test fingerprint declared). */
+    static void refuseStartIfTestKeyEmbedded() {
+        if (!BuildInfo.RELEASE_BUILD) return;
+        if (BuildInfo.TEST_PUB_FINGERPRINT == null || BuildInfo.TEST_PUB_FINGERPRINT.isBlank()) return;
+        String embedded = BuildInfo.embeddedLicencePubFingerprint();
+        if (embedded == null) return;
+        if (embedded.equalsIgnoreCase(BuildInfo.TEST_PUB_FINGERPRINT)) {
+            System.err.println("REFUSING TO START: this release build has the CI TEST licence key embedded.");
+            System.err.println("  embedded /docflow.pub fingerprint = " + embedded);
+            System.err.println("  blocked test-key fingerprint     = " + BuildInfo.TEST_PUB_FINGERPRINT);
+            System.err.println("Rebuild with the real production key (see docs/licence-keys.md).");
+            System.exit(86);
+        }
     }
 
     private static String pickPort() {

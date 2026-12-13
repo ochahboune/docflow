@@ -1,9 +1,12 @@
 # trusted-keys/
 
-Rotated-out Ed25519 public keys that must still verify licences signed by
-them in the past. Drop additional `*.pub` files here when rotating; they
-are baked into the release jar and loaded automatically alongside
-`docflow.pub`. Empty on day one — the current key already lives at the
-engine root as `/docflow.pub`.
+Rotated-out Ed25519 public keys baked into the release jar. Two subjects:
 
-**Only files that end in `.pub` are loaded.** This README is ignored.
+- `licence/` — rotated-out licence keys, tried after `/docflow.pub`.
+- `module/`  — rotated-out module keys, tried after `/docflow-module.pub`.
+
+Each subfolder has its own README with the rotation procedure.
+
+**Only files under those two subfolders are loaded.** Stray `*.pub` files
+sitting at the root of `trusted-keys/` are ignored so an accident doesn't
+silently add a new trust anchor to the wrong subject.

@@ -236,23 +236,21 @@ public final class SingleInstance {
         catch (Exception e) { return false; }
     }
 
+    /** TCP-level probe: just open a socket to 127.0.0.1:port.
+     *
+     *  <p>We previously used HttpURLConnection /api/v1/health here, but
+     *  on hosted Windows runners the probe hit SocketTimeoutException
+     *  on read even though the TCP handshake completed — an invisible
+     *  network-filter or Defender hiccup between two instances of the
+     *  same signed exe. The primary's port file + an open TCP socket
+     *  on that port is proof enough that a primary engine is live:
+     *  the lock-file exclusivity (verified in the caller) already
+     *  protects against two engines writing the same data-dir.</p> */
     private static void doProbe(int port) throws IOException {
-        // Bypass any JVM-wide proxy / autodetect: Windows runners
-        // sometimes carry a loopback-affecting WinHTTP proxy that
-        // HttpURLConnection picks up via ProxySelector.default,
-        // sending 127.0.0.1 traffic through a proxy that doesn't
-        // know to forward it. Forcing Proxy.NO_PROXY makes the probe
-        // a direct socket connect.
-        URI uri = URI.create("http://127.0.0.1:" + port + "/api/v1/health");
-        HttpURLConnection c = (HttpURLConnection) uri.toURL()
-            .openConnection(java.net.Proxy.NO_PROXY);
-        c.setRequestMethod("GET");
-        c.setConnectTimeout(2000);
-        c.setReadTimeout(2000);
-        int code = c.getResponseCode();
-        c.disconnect();
-        if (code != 200) {
-            throw new IOException("HTTP " + code);
+        try (java.net.Socket s = new java.net.Socket()) {
+            s.connect(new java.net.InetSocketAddress("127.0.0.1", port), 2000);
+            // If connect() returned, the primary accepted the TCP
+            // handshake — done.
         }
     }
 

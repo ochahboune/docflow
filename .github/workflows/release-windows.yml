@@ -701,17 +701,20 @@ jobs:
 
           # ── Scenario A: second launch 1 s after /health is up ────────
           Write-Host "Scenario A: launch #2 at 1 s offset — expect self-exit via single-instance."
+          Show-Procs (List-DocflowProcs) "before Scenario A launch"
           Start-Sleep 1
           $second = Start-Docflow
+          $secondPid = $second.Proc.Id
+          Write-Host "  secondPid=$secondPid primaryPid=$($primary.Proc.Id)"
           if (-not $second.Proc.WaitForExit(45000)) {
             Show-Log $second "second (A)"
             try { $second.Proc.Kill() } catch {}
             throw "launch #2 (1 s offset) did not self-terminate within 30s — single-instance lock failed."
           }
-          $alive = Wait-PrimaryOnly -KnownExited @($second.Proc.Id) -ExpectedAlive 1
+          $alive = Wait-PrimaryOnly -KnownExited @($secondPid) -ExpectedAlive 1
           if ($alive.Count -ne 1 -or $alive[0].Id -ne $primary.Proc.Id) {
             Show-Log $second "second (A)"
-            Show-Procs $alive "after Scenario A (excluding exited \$second=$($second.Proc.Id))"
+            Show-Procs $alive "after Scenario A (excluding exited secondPid=$secondPid)"
             throw "after launch #2 (1 s offset): expected only primary PID=$($primary.Proc.Id) alive, got $($alive.Count) processes."
           }
           Write-Host "  Scenario A OK."

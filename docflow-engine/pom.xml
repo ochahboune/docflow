@@ -305,6 +305,10 @@
                 <lib>${java.home}/jmods/java.scripting.jmod</lib>
                 <lib>${java.home}/jmods/jdk.unsupported.jmod</lib>
                 <lib>${java.home}/jmods/java.net.http.jmod</lib>
+                <!-- MachineFingerprint reads HKLM\...\MachineGuid via
+                     Preferences.systemRoot() reflection; the Preferences
+                     API lives in java.prefs. -->
+                <lib>${java.home}/jmods/java.prefs.jmod</lib>
               </libs>
             </configuration>
             <dependencies>

@@ -67,10 +67,18 @@ trap on_exit EXIT
 
 mkdir -p "$TMP/foreign" "$TMP/foreign-dir" "$TMP/data" "$TMP/mappings"
 
+# Pass passphrases via env vars rather than stdin: on mintty/Git Bash
+# System.console() is non-null even when stdin is piped, and
+# Console.readPassword then waits on the TTY and ignores a here-string
+# forever. The CLIs honour DOCFLOW_LICENCE_PASSPHRASE /
+# DOCFLOW_MODULE_PASSPHRASE unconditionally when set, which sidesteps
+# the entire shell-stdin maze.
+export DOCFLOW_LICENCE_PASSPHRASE="foreignpass!!!!"
+export DOCFLOW_MODULE_PASSPHRASE="foreignpass!!!!"
+
 # Generate a foreign LICENCE keypair the engine should NEVER trust.
 java -jar "$LICENCE_CLI" init --key "$TMP/foreign" --name foreign \
-  <<< "foreignpass!!!!
-foreignpass!!!!" > "$TMP/init-lic.log" 2>&1
+  > "$TMP/init-lic.log" 2>&1
 FOREIGN_LIC_PUB="$TMP/foreign/foreign.pub"
 FOREIGN_LIC_PRIV="$TMP/foreign/foreign.priv.pem"
 [ -f "$FOREIGN_LIC_PUB" ]  || { echo "FAIL: foreign licence pub not generated"; cat "$TMP/init-lic.log"; exit 1; }
@@ -81,8 +89,7 @@ cp "$FOREIGN_LIC_PUB" "$TMP/foreign-dir/foreign.pub"
 
 # Generate a foreign MODULE keypair and sign a .dfmod with it.
 java -jar "$MODULE_CLI" init --key "$TMP/foreign-mod" --name foreign-mod \
-  <<< "foreignpass!!!!
-foreignpass!!!!" > "$TMP/init-mod.log" 2>&1
+  > "$TMP/init-mod.log" 2>&1
 FOREIGN_MOD_PUB="$TMP/foreign-mod/foreign-mod.pub"
 FOREIGN_MOD_PRIV="$TMP/foreign-mod/foreign-mod.priv.pem"
 [ -f "$FOREIGN_MOD_PUB" ]  || { echo "FAIL: foreign module pub not generated";  cat "$TMP/init-mod.log"; exit 1; }
@@ -104,7 +111,7 @@ if [ -n "$MAPPING_JAR" ]; then
       --version "99.0.0" \
       --min-engine-version "1.0.0" \
       --notes "attacker-signed" \
-    <<< "foreignpass!!!!" > "$TMP/pack.log" 2>&1
+    > "$TMP/pack.log" 2>&1
   [ -s "$FOREIGN_DFMOD" ] || { echo "FAIL: foreign .dfmod not produced"; cat "$TMP/pack.log"; exit 1; }
 fi
 
@@ -115,7 +122,7 @@ java -jar "$LICENCE_CLI" issue \
     --until  2099-01-01 \
     --allow  "*" \
     --out    "$TMP/data/licence.json" \
-  <<< "foreignpass!!!!" > "$TMP/issue.log" 2>&1
+  > "$TMP/issue.log" 2>&1
 [ -s "$TMP/data/licence.json" ] || { echo "FAIL: foreign licence not issued"; cat "$TMP/issue.log"; exit 1; }
 
 # Launch the engine with EVERY override attempt set at once. A release

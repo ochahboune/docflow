@@ -584,7 +584,22 @@ public final class Cli {
 
     private static java.io.BufferedReader stdinReader;
 
+    /** Priority:
+     *  <ol>
+     *    <li>{@code DOCFLOW_LICENCE_PASSPHRASE} env var — set by CI
+     *        smokes so passphrase delivery does not depend on the
+     *        host's stdin plumbing. On mintty/Git Bash
+     *        {@link System#console()} is non-null even when stdin is
+     *        piped, which makes {@link Console#readPassword} wait on
+     *        the TTY and ignore the pipe forever. The env var avoids
+     *        that entire category of flake.</li>
+     *    <li>Interactive console when present (operator workflow).</li>
+     *    <li>Piped stdin via BufferedReader (Linux shells where
+     *        console is null under redirect).</li>
+     *  </ol> */
     private static char[] readPassphrase(String prompt) {
+        String fromEnv = System.getenv("DOCFLOW_LICENCE_PASSPHRASE");
+        if (fromEnv != null && !fromEnv.isEmpty()) return fromEnv.toCharArray();
         Console console = System.console();
         if (console != null) return console.readPassword("%s", prompt);
         System.err.print(prompt);

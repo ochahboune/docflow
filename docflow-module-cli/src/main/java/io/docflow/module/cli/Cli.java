@@ -266,7 +266,12 @@ public final class Cli {
 
     private static BufferedReader stdin;
 
+    /** DOCFLOW_MODULE_PASSPHRASE env var wins over interactive /
+     *  piped stdin — see docflow-licence-cli readPassphrase javadoc for
+     *  the mintty/Git Bash Console-is-non-null-on-pipe story. */
     private static char[] readPassphrase(String prompt) {
+        String fromEnv = System.getenv("DOCFLOW_MODULE_PASSPHRASE");
+        if (fromEnv != null && !fromEnv.isEmpty()) return fromEnv.toCharArray();
         Console console = System.console();
         if (console != null) return console.readPassword("%s", prompt);
         System.err.print(prompt);

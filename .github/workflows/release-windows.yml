@@ -249,12 +249,20 @@ jobs:
           # 6b. portable.flag — only present in the zip, so EngineApplication
           #     switches data back next to the exe instead of %LOCALAPPDATA%.
           Set-Content -Path dist\Docflow\portable.flag -Value ""
-          # 6c. GUIDE.pdf (pandoc Markdown → PDF). Skipped when pandoc is absent.
+          # 6c. GUIDE.pdf (pandoc Markdown → PDF). Needs both pandoc AND
+          # a LaTeX engine (xelatex) — neither is pre-installed on GHA
+          # Windows runners and MiKTeX is ~300 MB. Treat as best-effort:
+          # if pandoc or xelatex isn't there, ship without GUIDE.pdf.
+          # PowerShell native-command non-zero exits don't throw, so
+          # catch them explicitly via $LASTEXITCODE and reset it so the
+          # step doesn't bail on a cosmetic artefact.
           try {
-            choco install pandoc --no-progress -y
-            pandoc installer\guide-fr.md -o dist\Docflow\GUIDE.pdf --pdf-engine=xelatex
+            choco install pandoc --no-progress -y 2>&1 | Out-Null
+            pandoc installer\guide-fr.md -o dist\Docflow\GUIDE.pdf --pdf-engine=xelatex 2>&1 | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "pandoc exit=$LASTEXITCODE (xelatex probably missing)" }
           } catch {
-            Write-Warning "GUIDE.pdf generation skipped — pandoc missing: $_"
+            Write-Warning "GUIDE.pdf generation skipped (non-fatal): $_"
+            $global:LASTEXITCODE = 0
           }
           # 7. LISEZMOI
           @'

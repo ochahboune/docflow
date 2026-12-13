@@ -28,22 +28,26 @@ echo "  licence CLI    = $LICENCE_CLI"
 # Spring-boot-maven-plugin relocates META-INF resources to the fat-jar root
 # (not under BOOT-INF/classes), which is what the BuildFlags loader reads.
 # Spring-boot-maven-plugin can relocate META-INF to BOOT-INF/classes/META-INF/.
-# Walk the jar listing to find whatever path docflow-build.properties
-# actually ended up at. Works whether the file is at the fat-jar root or
-# nested under BOOT-INF/classes/.
-BUILD_PROPS_PATH=$(unzip -l "$JAR" 2>/dev/null \
-  | grep -oE '\S+docflow-build\.properties' | head -1 || true)
+# Try every known shape by letting unzip speak — if unzip -p yields bytes
+# containing `release=`, we've got it.
 RELEASE_FLAG=""
-if [ -n "$BUILD_PROPS_PATH" ]; then
-  RELEASE_FLAG=$(unzip -p "$JAR" "$BUILD_PROPS_PATH" 2>/dev/null \
-    | grep -E "^release=" || true)
-fi
-echo "  props path     = ${BUILD_PROPS_PATH:-<not found>}"
+FOUND_AT=""
+for cand in \
+    "META-INF/docflow-build.properties" \
+    "BOOT-INF/classes/META-INF/docflow-build.properties"; do
+  CONTENT=$(unzip -p "$JAR" "$cand" 2>/dev/null || true)
+  if [ -n "$CONTENT" ]; then
+    RELEASE_FLAG=$(echo "$CONTENT" | grep -E "^release=" || true)
+    FOUND_AT="$cand"
+    break
+  fi
+done
+echo "  props path     = ${FOUND_AT:-<not found>}"
 echo "  build flag     = ${RELEASE_FLAG:-<missing>}"
 if [ "$RELEASE_FLAG" != "release=true" ]; then
   echo "FAIL: engine jar is not a release build. Rebuild with -Pobfuscate."
-  echo "       (searched for docflow-build.properties in the jar listing)"
-  unzip -l "$JAR" 2>/dev/null | grep -iE "meta-inf|docflow-build" | head -10 >&2 || true
+  echo "       Listing META-INF-ish entries for diagnosis:"
+  unzip -l "$JAR" 2>/dev/null | grep -iE "META-INF|docflow-build" | head -30 || true
   KEEP_TMP=1; exit 1
 fi
 

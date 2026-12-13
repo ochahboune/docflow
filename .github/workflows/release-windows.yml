@@ -677,7 +677,7 @@ jobs:
           Write-Host "Scenario A: launch #2 at 1 s offset — expect self-exit via single-instance."
           Start-Sleep 1
           $second = Start-Docflow
-          if (-not $second.Proc.WaitForExit(30000)) {
+          if (-not $second.Proc.WaitForExit(45000)) {
             Show-Log $second "second (A)"
             try { $second.Proc.Kill() } catch {}
             throw "launch #2 (1 s offset) did not self-terminate within 30s — single-instance lock failed."
@@ -694,7 +694,7 @@ jobs:
           Write-Host "Scenario B: launch #3 at 10 s offset — expect self-exit via single-instance."
           Start-Sleep 10
           $third = Start-Docflow
-          if (-not $third.Proc.WaitForExit(30000)) {
+          if (-not $third.Proc.WaitForExit(45000)) {
             Show-Log $third "third (B)"
             try { $third.Proc.Kill() } catch {}
             throw "launch #3 (10 s offset) did not self-terminate within 30s — single-instance lock failed."

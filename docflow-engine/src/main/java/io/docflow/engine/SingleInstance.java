@@ -108,12 +108,15 @@ public final class SingleInstance {
         try {
             while (true) {
                 attempt++;
-                // Reopen the file each iteration if a previous iteration
-                // closed it (we close on IO error to force a fresh handle
-                // next loop). Keeping a channel open across tryLock
-                // attempts against the SAME file is valid and cheaper
-                // than reopening.
+
+                // Verbose logging on the FIRST iteration so a CI hang in
+                // any of the Windows filesystem calls (RandomAccessFile,
+                // tryLock, probeHealth) is diagnosable from the captured
+                // stdout file alone. The println auto-flushes.
+                boolean verbose = (attempt == 1);
+
                 if (file == null) {
+                    if (verbose) { System.out.println("[docflow] opening lock file..."); System.out.flush(); }
                     try {
                         file = new RandomAccessFile(lockPath.toFile(), "rw");
                         channel = file.getChannel();
@@ -125,6 +128,7 @@ public final class SingleInstance {
 
                 FileLock got = null;
                 try {
+                    if (verbose) { System.out.println("[docflow] trying channel.tryLock() ..."); System.out.flush(); }
                     got = channel.tryLock();
                 } catch (OverlappingFileLockException e) {
                     // Another thread in THIS JVM already took the lock —
@@ -141,17 +145,34 @@ public final class SingleInstance {
                     file = null; // transfer ownership to statics; finally mustn't close
                     try { Files.deleteIfExists(portPath); } catch (IOException ignored) {}
                     System.out.println("[docflow] acquired single-instance lock on attempt " + attempt + ".");
+                    System.out.flush();
                     return new Decision(true, -1);
+                }
+                if (verbose) {
+                    System.out.println("[docflow] lock held by another process.");
+                    System.out.flush();
                 }
 
                 // Lock is held by another process.
                 if (mode == Mode.PRIMARY_OR_BROWSE) {
                     int port = readPort(portPath);
-                    if (port > 0 && probeHealth(port)) {
-                        System.out.println("[docflow] existing engine healthy at :" + port
-                            + " on attempt " + attempt + "; opening browser.");
-                        if (openBrowser) openBrowser(port);
-                        return new Decision(false, port);
+                    if (verbose) {
+                        System.out.println("[docflow] docflow.port = " + port);
+                        System.out.flush();
+                    }
+                    if (port > 0) {
+                        boolean healthy = probeHealth(port);
+                        if (verbose) {
+                            System.out.println("[docflow] probe /health on :" + port + " → " + (healthy ? "healthy" : "no response"));
+                            System.out.flush();
+                        }
+                        if (healthy) {
+                            System.out.println("[docflow] existing engine healthy at :" + port
+                                + " on attempt " + attempt + "; opening browser.");
+                            System.out.flush();
+                            if (openBrowser) openBrowser(port);
+                            return new Decision(false, port);
+                        }
                     }
                 }
 
@@ -161,6 +182,7 @@ public final class SingleInstance {
                         + (mode == Mode.PRIMARY_OR_BROWSE
                            ? " Primary's /health never responded — assume wedged, refusing to start a second engine."
                            : " Parent never released the lock — refusing to double-start."));
+                    System.err.flush();
                     return new Decision(false, -1);
                 }
 

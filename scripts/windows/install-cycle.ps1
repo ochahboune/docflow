@@ -131,12 +131,18 @@ function Dump-Launch ($launch, $tag) {
 
 function Get-Health {
   param([int]$TimeoutSec = 120, [string]$DifferentFrom = $null)
-  for ($i = 0; $i -lt $TimeoutSec; $i++) {
-    Start-Sleep 1
+  # Absolute wall-clock deadline — a per-iteration loop with
+  # Invoke-RestMethod -TimeoutSec 5 blows well past the nominal
+  # budget on a cold Windows runner (each failed probe can cost
+  # 1 s sleep + 5 s invoke-rest timeout). We want the harness to
+  # fail in TimeoutSec, not TimeoutSec × 6.
+  $deadline = (Get-Date).AddSeconds($TimeoutSec)
+  while ((Get-Date) -lt $deadline) {
     try {
-      $h = Invoke-RestMethod "http://127.0.0.1:$Port/api/v1/health" -TimeoutSec 5
+      $h = Invoke-RestMethod "http://127.0.0.1:$Port/api/v1/health" -TimeoutSec 2
       if (-not $DifferentFrom -or $h.engineInstanceId -ne $DifferentFrom) { return $h }
     } catch { }
+    Start-Sleep -Milliseconds 500
   }
   return $null
 }

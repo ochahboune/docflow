@@ -32,7 +32,7 @@ echo "  licence CLI    = $LICENCE_CLI"
 # actually ended up at. Works whether the file is at the fat-jar root or
 # nested under BOOT-INF/classes/.
 BUILD_PROPS_PATH=$(unzip -l "$JAR" 2>/dev/null \
-  | awk '$NF ~ /docflow-build\.properties$/ { print $NF; exit }')
+  | grep -oE '\S+docflow-build\.properties' | head -1 || true)
 RELEASE_FLAG=""
 if [ -n "$BUILD_PROPS_PATH" ]; then
   RELEASE_FLAG=$(unzip -p "$JAR" "$BUILD_PROPS_PATH" 2>/dev/null \

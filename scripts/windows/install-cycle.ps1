@@ -130,7 +130,13 @@ function Dump-Launch ($launch, $tag) {
 }
 
 function Get-Health {
-  param([int]$TimeoutSec = 120, [string]$DifferentFrom = $null)
+  # Default TimeoutSec is generous (300 s) because the jpackage
+  # launcher + bundled JRE cold start + first-time H2 schema init on
+  # a hosted Windows runner has been measured at ~2 min for the very
+  # first primary launch after a fresh install. Subsequent launches
+  # of the same JVM path are much faster, but the harness has to
+  # survive the slow first boot.
+  param([int]$TimeoutSec = 300, [string]$DifferentFrom = $null)
   # Absolute wall-clock deadline — a per-iteration loop with
   # Invoke-RestMethod -TimeoutSec 5 blows well past the nominal
   # budget on a cold Windows runner (each failed probe can cost

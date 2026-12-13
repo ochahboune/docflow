@@ -5,6 +5,14 @@
 #ifndef Version
   #define Version "1.0.0"
 #endif
+; VersionInfo must be a strict Windows VERSIONINFO string (N.N.N or
+; N.N.N.N). AppVersion / AppVerName / install dir use the free-form
+; `Version` which may include a branch label; VersionInfoVersion is
+; always the numeric-only sibling. Defaults to Version when the CI
+; doesn't override it (tag releases already pass a numeric string).
+#ifndef VersionInfo
+  #define VersionInfo Version
+#endif
 #ifndef AppImageDir
   #define AppImageDir "..\dist\Docflow"
 #endif
@@ -24,7 +32,7 @@ AppPublisherURL={#AppURL}
 AppSupportURL={#AppURL}
 VersionInfoCompany={#AppPublisher}
 VersionInfoProductName={#AppName}
-VersionInfoVersion={#Version}
+VersionInfoVersion={#VersionInfo}
 
 ; Per-user install — no admin elevation.
 PrivilegesRequired=lowest

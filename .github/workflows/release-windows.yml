@@ -299,9 +299,14 @@ jobs:
         run: |
           # Same sanitization as the Zip step — strip leading `v` and
           # replace `/` with `-` so a branch like `release/1.0.1`
-          # produces a valid Windows file name.
+          # produces a valid Windows file name. `$version` is used in
+          # the installer file name (free-form), while `$numericVersion`
+          # is used for VersionInfoVersion which Inno rejects unless
+          # it matches N.N.N or N.N.N.N — extract the first dotted
+          # numeric run and fall back to 0.0.0 on dev / branch builds.
           $version = ($env:GITHUB_REF_NAME -replace '^v','') -replace '/','-'
           if (-not $version) { $version = 'dev' }
+          $numericVersion = if ($version -match '(\d+\.\d+\.\d+(?:\.\d+)?)') { $Matches[1] } else { '0.0.0' }
           # Inno Setup ships pre-installed on windows-latest; fall back to choco otherwise.
           if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
             choco install innosetup --no-progress -y
@@ -312,7 +317,7 @@ jobs:
           # The portable.flag file must NOT be shipped in the installer — the
           # installed build defaults to %LOCALAPPDATA%\Docflow for its data.
           Remove-Item -Force ..\dist\Docflow\portable.flag -ErrorAction SilentlyContinue
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DVersion=$version" "docflow.iss"
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DVersion=$version" "/DVersionInfo=$numericVersion" "docflow.iss"
           # Restore portable.flag for the parallel zip artefact.
           Set-Content -Path ..\dist\Docflow\portable.flag -Value ""
           Pop-Location

@@ -176,14 +176,20 @@ jobs:
           mvn -B -ntp -pl docflow-engine clean package -Pobfuscate -DskipTests
 
       - name: Lockdown smoke — release jar must IGNORE --docflow.licence.public-key-file
-        # Signs a licence under a FOREIGN key and launches the obfuscated jar
-        # with --docflow.licence.public-key-file=<foreign.pub>. Expectation:
-        # the override is ignored, the foreign signature does not verify
-        # against the baked-in key, licence status = INVALID_SIGNATURE and
-        # the engine is read-only. Protects the BuildFlags gate from drift.
-        # Bumped to 6 min after Spring Boot cold-start on hosted Windows was
-        # seen past the old 60s retry window; script now polls 90×2s = 3 min.
-        timeout-minutes: 6
+        # Signs a licence (and a .dfmod) under FOREIGN Ed25519 keys and
+        # launches the obfuscated jar with every override property at
+        # once. Expectation: overrides are ignored, foreign sigs do not
+        # verify against the baked-in keys, licence status =
+        # INVALID_SIGNATURE, readOnly=true, and the module install path
+        # refuses the foreign-signed .dfmod. The jar must also contain
+        # no DevKeyOverrides class (physical-absence assertion).
+        #
+        # Bumped to 10 min because the smoke now runs 4 extra java -jar
+        # cold starts (licence init + module init + module pack +
+        # licence issue) on top of the engine boot — each one is ~10-15s
+        # on hosted Windows, pushing the total past the old 6-minute cap
+        # under worst-case runner contention.
+        timeout-minutes: 10
         shell: bash
         run: bash scripts/release-key-lockdown-smoke.sh
 

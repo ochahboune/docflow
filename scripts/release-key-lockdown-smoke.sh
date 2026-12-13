@@ -53,8 +53,23 @@ fi
 echo "  (d) class absence       = PASS (no DevKeyOverrides in jar)"
 
 TMP="$(mktemp -d /tmp/docflow-lockdown-XXXXXX)"
+echo "  tmp dir                 = $TMP"
 KEEP_TMP=0
 PID=""
+# `set -e` + no explicit error context = silent exit on every failure.
+# The ERR trap prints which line / command bailed so a second-time
+# failure in CI (Windows Git Bash where this smoke has stalled twice)
+# tells us WHICH java call hung or died before we run out of visibility.
+on_err() {
+  local code=$?
+  echo "FAIL: smoke bailed on line $BASH_LINENO (last command exit=$code)"
+  for log in "$TMP"/*.log; do
+    [ -f "$log" ] || continue
+    echo "--- $(basename "$log") ---"
+    cat "$log" || true
+  done
+  KEEP_TMP=1
+}
 on_exit() {
   if [ -n "$PID" ]; then kill "$PID" 2>/dev/null || true; fi
   if [ "$KEEP_TMP" = "1" ]; then
@@ -63,6 +78,7 @@ on_exit() {
     rm -rf "$TMP"
   fi
 }
+trap on_err ERR
 trap on_exit EXIT
 
 mkdir -p "$TMP/foreign" "$TMP/foreign-dir" "$TMP/data" "$TMP/mappings"
@@ -76,24 +92,24 @@ mkdir -p "$TMP/foreign" "$TMP/foreign-dir" "$TMP/data" "$TMP/mappings"
 export DOCFLOW_LICENCE_PASSPHRASE="foreignpass!!!!"
 export DOCFLOW_MODULE_PASSPHRASE="foreignpass!!!!"
 
-# Generate a foreign LICENCE keypair the engine should NEVER trust.
+echo "  [1/5] licence init (foreign keypair)..."
 java -jar "$LICENCE_CLI" init --key "$TMP/foreign" --name foreign \
   > "$TMP/init-lic.log" 2>&1
 FOREIGN_LIC_PUB="$TMP/foreign/foreign.pub"
 FOREIGN_LIC_PRIV="$TMP/foreign/foreign.priv.pem"
-[ -f "$FOREIGN_LIC_PUB" ]  || { echo "FAIL: foreign licence pub not generated"; cat "$TMP/init-lic.log"; exit 1; }
-[ -f "$FOREIGN_LIC_PRIV" ] || { echo "FAIL: foreign licence priv not generated"; cat "$TMP/init-lic.log"; exit 1; }
-# Also populate a directory with the same foreign pub so the dir-override
-# probe has something to try.
+[ -f "$FOREIGN_LIC_PUB" ]  || { echo "FAIL: foreign licence pub not generated"; cat "$TMP/init-lic.log"; KEEP_TMP=1; exit 1; }
+[ -f "$FOREIGN_LIC_PRIV" ] || { echo "FAIL: foreign licence priv not generated"; cat "$TMP/init-lic.log"; KEEP_TMP=1; exit 1; }
 cp "$FOREIGN_LIC_PUB" "$TMP/foreign-dir/foreign.pub"
+echo "    ok (pub=$(basename "$FOREIGN_LIC_PUB"))"
 
-# Generate a foreign MODULE keypair and sign a .dfmod with it.
+echo "  [2/5] module init (foreign keypair)..."
 java -jar "$MODULE_CLI" init --key "$TMP/foreign-mod" --name foreign-mod \
   > "$TMP/init-mod.log" 2>&1
 FOREIGN_MOD_PUB="$TMP/foreign-mod/foreign-mod.pub"
 FOREIGN_MOD_PRIV="$TMP/foreign-mod/foreign-mod.priv.pem"
-[ -f "$FOREIGN_MOD_PUB" ]  || { echo "FAIL: foreign module pub not generated";  cat "$TMP/init-mod.log"; exit 1; }
-[ -f "$FOREIGN_MOD_PRIV" ] || { echo "FAIL: foreign module priv not generated"; cat "$TMP/init-mod.log"; exit 1; }
+[ -f "$FOREIGN_MOD_PUB" ]  || { echo "FAIL: foreign module pub not generated";  cat "$TMP/init-mod.log"; KEEP_TMP=1; exit 1; }
+[ -f "$FOREIGN_MOD_PRIV" ] || { echo "FAIL: foreign module priv not generated"; cat "$TMP/init-mod.log"; KEEP_TMP=1; exit 1; }
+echo "    ok"
 
 # A real mapping jar to pack: the cra-facture mapping lives next to the
 # engine as part of the standard build. If it's missing (unusual), skip
@@ -102,6 +118,7 @@ FOREIGN_MOD_PRIV="$TMP/foreign-mod/foreign-mod.priv.pem"
 MAPPING_JAR=$(ls "$REPO"/docflow-engine/mappings/docflow-mapping-cra-facture-*.jar 2>/dev/null | head -1 || true)
 FOREIGN_DFMOD=""
 if [ -n "$MAPPING_JAR" ]; then
+  echo "  [3/5] module pack (attacker-signed .dfmod)..."
   FOREIGN_DFMOD="$TMP/foreign-mod/attacker.dfmod"
   java -jar "$MODULE_CLI" pack \
       --key "$FOREIGN_MOD_PRIV" \
@@ -112,10 +129,13 @@ if [ -n "$MAPPING_JAR" ]; then
       --min-engine-version "1.0.0" \
       --notes "attacker-signed" \
     > "$TMP/pack.log" 2>&1
-  [ -s "$FOREIGN_DFMOD" ] || { echo "FAIL: foreign .dfmod not produced"; cat "$TMP/pack.log"; exit 1; }
+  [ -s "$FOREIGN_DFMOD" ] || { echo "FAIL: foreign .dfmod not produced"; cat "$TMP/pack.log"; KEEP_TMP=1; exit 1; }
+  echo "    ok ($(stat -c %s "$FOREIGN_DFMOD" 2>/dev/null || wc -c < "$FOREIGN_DFMOD") bytes)"
+else
+  echo "  [3/5] module pack SKIPPED (no mapping jar at $REPO/docflow-engine/mappings/)"
 fi
 
-# Issue a foreign-signed licence.
+echo "  [4/5] licence issue (signed under foreign key)..."
 java -jar "$LICENCE_CLI" issue \
     --key    "$FOREIGN_LIC_PRIV" \
     --client "Attacker Co" \
@@ -123,8 +143,10 @@ java -jar "$LICENCE_CLI" issue \
     --allow  "*" \
     --out    "$TMP/data/licence.json" \
   > "$TMP/issue.log" 2>&1
-[ -s "$TMP/data/licence.json" ] || { echo "FAIL: foreign licence not issued"; cat "$TMP/issue.log"; exit 1; }
+[ -s "$TMP/data/licence.json" ] || { echo "FAIL: foreign licence not issued"; cat "$TMP/issue.log"; KEEP_TMP=1; exit 1; }
+echo "    ok"
 
+echo "  [5/5] launching release engine with every override set..."
 # Launch the engine with EVERY override attempt set at once. A release
 # build must ignore all three.
 PORT="${DOCFLOW_LOCKDOWN_PORT:-8921}"
@@ -140,7 +162,10 @@ java -Dserver.port="$PORT" \
 PID=$!
 
 for i in $(seq 1 90); do
-  if curl -fsS --max-time 3 "http://localhost:$PORT/api/v1/health" -o "$TMP/health.json" 2>/dev/null; then break; fi
+  if curl -fsS --max-time 3 "http://localhost:$PORT/api/v1/health" -o "$TMP/health.json" 2>/dev/null; then
+    echo "    engine up after ${i}×2s"
+    break
+  fi
   sleep 2
 done
 [ -s "$TMP/health.json" ] || { echo "FAIL: engine did not come up"; tail -40 "$TMP/engine.log"; KEEP_TMP=1; exit 1; }

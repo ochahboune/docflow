@@ -144,8 +144,7 @@ end;
 function InitializeUninstall(): Boolean;
 begin
   KeepUserData := (MsgBox(
-    'Conserver vos factures, l''historique et les sauvegardes ?' + #13#10 +
-    #13#10 +
+    'Conserver vos factures, l''historique et les sauvegardes ?' + #13#10 + #13#10 +
     'Choisir "Oui" laisse %LOCALAPPDATA%\Docflow intact — vous pourrez réinstaller Docflow et retrouver votre numérotation.' + #13#10 +
     'Choisir "Non" supprime définitivement ces données.',
     mbConfirmation, MB_YESNO or MB_DEFBUTTON1) = IDYES);

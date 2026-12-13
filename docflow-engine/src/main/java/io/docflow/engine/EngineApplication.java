@@ -93,6 +93,15 @@ public class EngineApplication {
         if (System.getProperty("server.port") == null) {
             System.setProperty("server.port", pickPort());
         }
+        // One-line "I am a primary and I am about to boot Spring" marker.
+        // The single-instance harness (scripts/windows/install-cycle.ps1)
+        // greps the engine.log for this exact prefix and asserts the
+        // count equals 1 per primary launch — a secondary never prints
+        // this line because it halt()s before reaching here.
+        System.out.println("[docflow] engine started: instanceId="
+            + EngineInstance.ID + " pid=" + EngineInstance.PID
+            + " dataDir=" + System.getProperty("docflow.data-dir", "(unset)"));
+        System.out.flush();
         SpringApplication.run(EngineApplication.class, args);
     }
 

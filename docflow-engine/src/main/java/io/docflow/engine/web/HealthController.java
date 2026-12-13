@@ -39,6 +39,13 @@ public class HealthController {
         m.put("version", io.docflow.engine.BuildInfo.BUILD_VERSION);
         m.put("buildTimestamp", io.docflow.engine.BuildInfo.BUILD_TIMESTAMP);
         m.put("commit", io.docflow.engine.BuildInfo.BUILD_COMMIT);
+        // Per-JVM identity: the single-instance harness asserts on
+        // these to prove that only one engine is running on this
+        // data-dir across launches. engineInstanceId is a fresh UUID
+        // per JVM; pid is the OS process id (matches
+        // Get-NetTCPConnection -LocalPort 8080 -State Listen).
+        m.put("engineInstanceId", io.docflow.engine.EngineInstance.ID);
+        m.put("pid", io.docflow.engine.EngineInstance.PID);
         m.put("pdf", pdf.isAvailable());
         // ── Runtime inventory — pointed at every operator diagnostic so a
         // support engineer can cross-check a client's exposure against our

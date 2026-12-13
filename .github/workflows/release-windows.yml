@@ -284,7 +284,12 @@ jobs:
       - name: Zip (portable artefact — secondary)
         shell: pwsh
         run: |
-          $version = $env:GITHUB_REF_NAME -replace '^v',''
+          # GITHUB_REF_NAME can be a branch name like "release/1.0.1" on
+          # workflow_dispatch — the slash becomes a path separator in
+          # Compress-Archive's destination and the zip step crashes with
+          # "path doesn't exist". Strip `v`, swap `/` for `-`, and fall
+          # back to `dev` on an empty / all-stripped ref.
+          $version = ($env:GITHUB_REF_NAME -replace '^v','') -replace '/','-'
           if (-not $version) { $version = 'dev' }
           Compress-Archive dist\Docflow -DestinationPath "dist\Docflow-$version-win64.zip"
           Get-ChildItem dist\*.zip
@@ -292,7 +297,10 @@ jobs:
       - name: Build Inno Setup installer (primary artefact)
         shell: pwsh
         run: |
-          $version = $env:GITHUB_REF_NAME -replace '^v',''
+          # Same sanitization as the Zip step — strip leading `v` and
+          # replace `/` with `-` so a branch like `release/1.0.1`
+          # produces a valid Windows file name.
+          $version = ($env:GITHUB_REF_NAME -replace '^v','') -replace '/','-'
           if (-not $version) { $version = 'dev' }
           # Inno Setup ships pre-installed on windows-latest; fall back to choco otherwise.
           if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {

@@ -27,8 +27,14 @@ echo "  licence CLI    = $LICENCE_CLI"
 # honour the override and pass the override check for the wrong reason.
 # Spring-boot-maven-plugin relocates META-INF resources to the fat-jar root
 # (not under BOOT-INF/classes), which is what the BuildFlags loader reads.
+# Spring-boot-maven-plugin can relocate META-INF to BOOT-INF/classes/META-INF/
+# (ProGuard profile does this). Try both locations.
 RELEASE_FLAG=$(unzip -p "$JAR" META-INF/docflow-build.properties \
   2>/dev/null | grep -E "^release=" || true)
+if [ -z "$RELEASE_FLAG" ]; then
+  RELEASE_FLAG=$(unzip -p "$JAR" BOOT-INF/classes/META-INF/docflow-build.properties \
+    2>/dev/null | grep -E "^release=" || true)
+fi
 echo "  build flag     = ${RELEASE_FLAG:-<missing>}"
 if [ "$RELEASE_FLAG" != "release=true" ]; then
   echo "FAIL: engine jar is not a release build. Rebuild with -Pobfuscate."

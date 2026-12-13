@@ -60,9 +60,17 @@ public class EngineApplication {
 
             if (!d.shouldStart()) {
                 if (d.runningPort() > 0) {
-                    System.out.println("Docflow déjà démarré sur http://127.0.0.1:"
-                        + d.runningPort() + " — fenêtre ouverte.");
-                    System.exit(0);
+                    System.out.println("Docflow deja demarre sur http://127.0.0.1:"
+                        + d.runningPort() + " - fenetre ouverte.");
+                    System.out.flush();
+                    System.out.println("[docflow] secondary exit via System.exit(0)");
+                    System.out.flush();
+                    // halt() instead of exit() so we don't get stuck in
+                    // shutdown hooks / non-daemon threads: Desktop API
+                    // or the AWT bootstrap could register an EDT that
+                    // delays natural JVM shutdown past the test's
+                    // WaitForExit window.
+                    Runtime.getRuntime().halt(0);
                 }
                 // No healthy primary AND we could not acquire the lock
                 // within the timeout. Refuse to start rather than risk a
@@ -70,7 +78,8 @@ public class EngineApplication {
                 // numbering corruption).
                 System.err.println("Docflow could not acquire the single-instance lock "
                     + "and no healthy engine was reachable within the timeout. Aborting.");
-                System.exit(2);
+                System.err.flush();
+                Runtime.getRuntime().halt(2);
             }
         }
 

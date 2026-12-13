@@ -18,23 +18,36 @@ public final class RuntimeInfo {
     private static volatile String cachedLo;
     private static volatile String cachedSbom;
 
-    /** Runs `soffice --version` and returns the trimmed first line ("LibreOffice 24.8.3.2 …"). */
+    /** Runs `soffice --version` and returns the trimmed first line
+     *  ("LibreOffice 24.8.3.2 …"). Hard-capped at 5 seconds — on Windows
+     *  the first invocation of LibreOffice does one-time profile setup
+     *  and has been seen to take 30+ seconds, which would hang the
+     *  /health endpoint during a cold start. We'd rather report a null
+     *  LibreOffice than wedge every monitoring probe. */
     public static String libreOfficeVersion() {
         String c = cachedLo;
         if (c != null) return c;
+        Process p = null;
         try {
             String path = System.getProperty("docflow.libreoffice.path", "");
-            Process p = new ProcessBuilder(path.isBlank() ? "soffice" : path, "--version")
+            p = new ProcessBuilder(path.isBlank() ? "soffice" : path, "--version")
                 .redirectErrorStream(true).start();
+            if (!p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) {
+                // Took too long — on this host, LibreOffice detection is
+                // not cheap. Kill the probe and move on.
+                p.destroyForcibly();
+                cachedLo = null;
+                return null;
+            }
             try (BufferedReader r = new BufferedReader(
                     new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
                 String firstLine = r.readLine();
-                p.waitFor();
                 cachedLo = firstLine == null ? null : firstLine.trim();
                 return cachedLo;
             }
         } catch (Exception ignored) {
             cachedLo = null;
+            if (p != null) p.destroyForcibly();
             return null;
         }
     }

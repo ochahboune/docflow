@@ -34,9 +34,11 @@ VersionInfoCompany={#AppPublisher}
 VersionInfoProductName={#AppName}
 VersionInfoVersion={#VersionInfo}
 
-; Per-user install — no admin elevation.
+; Per-user install — no admin elevation. Omitting
+; PrivilegesRequiredOverridesAllowed (not setting it to "none" — that
+; is not a valid value in Inno 6.7.1) means no runtime override of
+; the privilege requirement, which is what we want.
 PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=none
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes

@@ -42,7 +42,7 @@
     <springdoc.version>2.6.0</springdoc.version>
     <wiremock.version>3.9.2</wiremock.version>
     <testcontainers.version>1.21.4</testcontainers.version>
-    <pdfbox.version>3.0.3</pdfbox.version>
+    <pdfbox.version>3.0.8</pdfbox.version>
     <poi.version>5.3.0</poi.version>
     <poi-tl.version>1.12.2</poi-tl.version>
     <tess4j.version>5.13.0</tess4j.version>

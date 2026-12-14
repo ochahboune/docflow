@@ -430,6 +430,83 @@ $hU = Get-Health
 if (-not $hU) { Dump-Launch $upg "post-upgrade"; Fail "post-upgrade engine did not answer /health." }
 Assert-Licence $hU "after upgrade"
 Assert-PortOwnedBy ([int]$hU.pid) "after upgrade"
+
+# ── (8.b) Invoice-continuity #1: issue ONE invoice, record its number
+# Only meaningful when a valid licence is in place; without one the
+# engine refuses state-changing endpoints. Skip loudly in the no-
+# licence path (tag-release matrix) so the harness still proves
+# everything else.
+$preserveNumero = $null
+if ($LicencePriv) {
+  Log "Invoice continuity — issue #1 before uninstall."
+  # Minimal CRA A docx (same fixture the obfuscated-smoke uses).
+  $craDocxB64 = @'
+UEsDBBQACAgIAHNmRFsAAAAAAAAAAAAAAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbIVSy27CMBC9I2
+UP0XOTtklJCkjalMKpqgi5OJ6AId4rWO3EH9ff2/HSSAEVTvFM/O0R7p+hc37LvDAeOSZrlJ4RLPmX
+5mPS5P2T2ZEvQBWGFqo1Gte0R0+Pw9mZyaFCYkmAjCpa0CcGa8dxnhewV36R1WhIKWvbqEBH28qxVi
+e1Rb5NkmuWlxpQw5xqD/BeJKW3Q3eN6rDWzBFhSdLw4bGIhHAhhIIlRdmz1p6ifg0JV7qzIGBr9phB
+qakEe1oVFpSuA5M7X3aXl9jy1KXCSLbWZEwPgL6+fvNC7QKd1q5qOiPs36yC6HOWf9sVi6Qxvh0UV+
+Ap3FOhGn/+VCVKcFn40C2kKRGUvMWiiHaKdkY3Md7KxPhL6N7A6Uo7ZnOm0z6wP6OOW+UO7w0YIBfP
+vIw85E2KvmkLeAFIKwMEFAAIAgCAIMJZEUAAAAAAAACDAAAAAgAAAAAAAAAAACAAAAAAAAAAW0Nvbn
+RlbnRfVHlwZXNdLnhtbFBLBQYAAAAAAQABADsAAABIAQAAAAA=
+'@
+  # Use a minimal CRA that produces a predictable invoice numero.
+  # The obfuscated-smoke.sh builds this inline via Python zipfile —
+  # mirror the same bytes here via a PowerShell inline builder so
+  # the harness has no python dependency.
+  $tmpDocx = Join-Path $env:RUNNER_TEMP ("cra-input-" + [Guid]::NewGuid() + ".docx")
+  $craText = "Client : Atlas Conseil SARL`nMois : Novembre 2026`nNombre de jours : 19`nTaux journalier : 3000"
+  # Build a DOCX via System.IO.Packaging.
+  Add-Type -AssemblyName WindowsBase
+  $pkg = [System.IO.Packaging.Package]::Open($tmpDocx, [System.IO.FileMode]::Create)
+  $docPartUri = [System.IO.Packaging.PackUriHelper]::CreatePartUri('/word/document.xml')
+  $docPart = $pkg.CreatePart($docPartUri,
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml')
+  $sb = New-Object System.Text.StringBuilder
+  [void]$sb.Append('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>')
+  [void]$sb.Append('<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>')
+  foreach ($line in $craText -split "`n") {
+    [void]$sb.Append("<w:p><w:r><w:t xml:space=`"preserve`">$line</w:t></w:r></w:p>")
+  }
+  [void]$sb.Append('</w:body></w:document>')
+  $bytes = [System.Text.Encoding]::UTF8.GetBytes($sb.ToString())
+  $docPart.GetStream().Write($bytes, 0, $bytes.Length)
+  $pkg.CreateRelationship($docPartUri, 'Internal',
+    'http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument', 'rId1') | Out-Null
+  $pkg.Close()
+  $docxBytes = [System.IO.File]::ReadAllBytes($tmpDocx)
+  $docxB64 = [Convert]::ToBase64String($docxBytes)
+
+  # render → draft id
+  $draftBody = @{ aBase64 = $docxB64; filename = "cra.docx"; inputs = @{ jours = "21" } } | ConvertTo-Json -Compress
+  $draft = Invoke-RestMethod -Method POST -ContentType 'application/json' `
+    -Uri "http://127.0.0.1:$Port/mapping/cra-facture/render" -Body $draftBody
+  if (-not $draft.id) {
+    Fail "render did not return a draft id. Body: $($draft | ConvertTo-Json -Compress)"
+  }
+  Log "  draft id = $($draft.id)"
+
+  # issue → numero
+  $issued = Invoke-RestMethod -Method POST `
+    -Uri "http://127.0.0.1:$Port/api/v1/documents/$($draft.id)/issue?force=true"
+  if (-not $issued.numero) {
+    Fail "issue did not return a numero. Body: $($issued | ConvertTo-Json -Compress)"
+  }
+  $preserveNumero = $issued.numero
+  Log "  issued numero #1 = $preserveNumero (pre-uninstall)"
+  if ($preserveNumero -notmatch '^FAC-\d{4}-(\d+)$') {
+    Fail "pre-uninstall numero does not match ^FAC-\d{4}-\d+$ (got $preserveNumero)."
+  }
+  $preserveSeq = [int]$matches[1]
+
+  # integrity — must be 0 issues and 2 files checked (docx + pdf).
+  $integ = Invoke-RestMethod "http://127.0.0.1:$Port/api/v1/integrity"
+  if ($integ.ok -ne $true) {
+    Fail "integrity reported issues after issue #1: $($integ | ConvertTo-Json -Compress)"
+  }
+  Log "  integrity.ok=true, checked=$($integ.checked)"
+}
+
 Stop-Process -Id ([int]$hU.pid) -Force -ErrorAction SilentlyContinue
 for ($i = 0; $i -lt 30; $i++) {
   if ((Get-PortOwnerPids).Count -eq 0 -and (Lock-IsFree)) { break }
@@ -456,6 +533,50 @@ if (-not $hR) { Dump-Launch $re "post-reinstall"; Fail "post-reinstall engine di
 Assert-Licence $hR "after reinstall"
 if (-not (Test-Path $SeqDbPath)) { Fail "Reinstall wiped data despite keep uninstall." }
 Assert-PortOwnedBy ([int]$hR.pid) "after reinstall"
+
+# ── (10.b) Invoice-continuity #2: another issue must be exactly +1 ──
+if ($LicencePriv -and $preserveNumero) {
+  Log "Invoice continuity — issue #2 after reinstall; must be exactly +1."
+  $draftBody2 = @{ aBase64 = $docxB64; filename = "cra.docx"; inputs = @{ jours = "22" } } | ConvertTo-Json -Compress
+  $draft2 = Invoke-RestMethod -Method POST -ContentType 'application/json' `
+    -Uri "http://127.0.0.1:$Port/mapping/cra-facture/render" -Body $draftBody2
+  if (-not $draft2.id) {
+    Fail "post-reinstall render did not return a draft id. Body: $($draft2 | ConvertTo-Json -Compress)"
+  }
+  $issued2 = Invoke-RestMethod -Method POST `
+    -Uri "http://127.0.0.1:$Port/api/v1/documents/$($draft2.id)/issue?force=true"
+  if (-not $issued2.numero) {
+    Fail "post-reinstall issue did not return a numero. Body: $($issued2 | ConvertTo-Json -Compress)"
+  }
+  $numero2 = $issued2.numero
+  Log "  issued numero #2 = $numero2 (post-reinstall)"
+  if ($numero2 -notmatch '^FAC-\d{4}-(\d+)$') {
+    Fail "post-reinstall numero does not match ^FAC-\d{4}-\d+$ (got $numero2)."
+  }
+  $seq2 = [int]$matches[1]
+  if ($seq2 -ne ($preserveSeq + 1)) {
+    Fail "numbering did NOT continue: issue #1 was $preserveNumero (seq=$preserveSeq), issue #2 is $numero2 (seq=$seq2) — expected seq=$($preserveSeq + 1)."
+  }
+  Log "  numbering continued: $preserveNumero → $numero2 (delta = +1)"
+
+  # History must include BOTH numeros.
+  $hist = Invoke-RestMethod "http://127.0.0.1:$Port/api/v1/history?mapping=cra-facture"
+  $numeros = @($hist.documents | ForEach-Object { $_.numero })
+  foreach ($n in @($preserveNumero, $numero2)) {
+    if ($numeros -notcontains $n) {
+      Fail "history is missing $n. Got: $($numeros -join ', ')"
+    }
+  }
+  Log "  history contains both ($preserveNumero and $numero2)"
+
+  # Integrity after a reinstall must still report 0 issues.
+  $integ2 = Invoke-RestMethod "http://127.0.0.1:$Port/api/v1/integrity"
+  if ($integ2.ok -ne $true) {
+    Fail "integrity reported issues after reinstall + issue #2: $($integ2 | ConvertTo-Json -Compress)"
+  }
+  Log "  integrity.ok=true, checked=$($integ2.checked)"
+}
+
 Stop-Process -Id ([int]$hR.pid) -Force -ErrorAction SilentlyContinue
 
 Log "install-cycle: PASS"

@@ -249,9 +249,39 @@ jobs:
           mkdir dist\Docflow\data
           mkdir dist\Docflow\logs
           mkdir dist\Docflow\output
-          # 4. LibreOffice portable — copy the system install ("Writer-only" slim
-          #    build is a follow-up; this ships the full LibreOffice, roughly 650 MB).
-          Copy-Item "C:\Program Files\LibreOffice" dist\Docflow\libreoffice -Recurse
+          # 4. LibreOffice portable — copy the system install, then trim
+          #    everything DOCX→PDF via soffice --headless never touches
+          #    (Calc/Impress/Base/Draw/Math launcher exes, help pages,
+          #    gallery, templates). Writer + the shared core stays.
+          #    soffice.exe + soffice.bin + the full program/*.dll graph +
+          #    share/filter + share/fonts + share/registry + share/config
+          #    are what the PDF export filter actually needs.
+          $loSrc = "C:\Program Files\LibreOffice"
+          $loDst = "dist\Docflow\libreoffice"
+          Copy-Item $loSrc $loDst -Recurse
+          $beforeBytes = (Get-ChildItem $loDst -Recurse -File | Measure-Object -Property Length -Sum).Sum
+          $trim = @(
+            # Per-module Windows launchers (soffice.exe is the universal one)
+            "$loDst\program\scalc.exe",
+            "$loDst\program\simpress.exe",
+            "$loDst\program\sdraw.exe",
+            "$loDst\program\sbase.exe",
+            "$loDst\program\smath.exe",
+            # Large non-Writer resource trees
+            "$loDst\help",
+            "$loDst\share\gallery",
+            "$loDst\share\extensions",
+            "$loDst\share\template",
+            "$loDst\share\xslt\export\xhtml",
+            "$loDst\share\xslt\import"
+          )
+          foreach ($p in $trim) {
+            if (Test-Path $p) { Remove-Item -Recurse -Force $p }
+          }
+          $afterBytes  = (Get-ChildItem $loDst -Recurse -File | Measure-Object -Property Length -Sum).Sum
+          $beforeMb = [Math]::Round($beforeBytes / 1MB, 1)
+          $afterMb  = [Math]::Round($afterBytes  / 1MB, 1)
+          Write-Host "  LibreOffice slim: before=${beforeMb} MB  after=${afterMb} MB  (-$([Math]::Round(($beforeBytes - $afterBytes) / 1MB, 1)) MB)"
           # 5. (intentionally no docflow-cli.bat / licence-cli in the AppImage —
           #    the installed product must not be able to init keys or issue
           #    licences. See scripts\release-audit.sh assertions.)

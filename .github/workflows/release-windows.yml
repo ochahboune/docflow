@@ -30,6 +30,100 @@ jobs:
           choco install libreoffice-fresh --no-progress -y
           echo "C:\Program Files\LibreOffice\program" >> $env:GITHUB_PATH
 
+      - name: Materialise engine public keys from secrets
+        # The committed repo deliberately contains NO docflow.pub / docflow-
+        # module.pub — the single source of truth for a release build is
+        # the pair of GitHub Actions secrets DOCFLOW_LICENCE_PUBKEY and
+        # DOCFLOW_MODULE_PUBKEY. Both MUST be set for tag releases; a
+        # missing secret here fails the whole workflow with a clear message
+        # so a shipped jar can never fall back to a committed placeholder.
+        #
+        # For non-tag runs (workflow_dispatch / branch builds) the secrets
+        # are optional — a missing secret falls back to a CI-generated
+        # throwaway keypair so smokes still have a priv they can sign
+        # against. These builds are explicitly marked "DO NOT SHIP" below.
+        shell: pwsh
+        env:
+          DOCFLOW_LICENCE_PUBKEY: ${{ secrets.DOCFLOW_LICENCE_PUBKEY }}
+          DOCFLOW_MODULE_PUBKEY:  ${{ secrets.DOCFLOW_MODULE_PUBKEY }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $isTag = "$env:GITHUB_REF".StartsWith("refs/tags/")
+
+          # Fail-fast on tag releases if either secret is missing. Also
+          # fail if either is non-empty but doesn't look like a PEM public
+          # key — we never want to embed junk.
+          function Require-Pub($value, $name) {
+            if ([string]::IsNullOrWhiteSpace($value)) {
+              throw "secrets.$name is required for tag releases (empty or unset)."
+            }
+            if ($value -notmatch '-----BEGIN PUBLIC KEY-----' -or $value -notmatch '-----END PUBLIC KEY-----') {
+              throw "secrets.$name does not look like a PEM public key (missing BEGIN/END PUBLIC KEY)."
+            }
+          }
+
+          $engineRes = "docflow-engine\src\main\resources"
+
+          # ---- licence pub -------------------------------------------------
+          if ($isTag) {
+            Require-Pub $env:DOCFLOW_LICENCE_PUBKEY 'DOCFLOW_LICENCE_PUBKEY'
+          }
+          if ($env:DOCFLOW_LICENCE_PUBKEY) {
+            Set-Content -Path "$engineRes\docflow.pub" `
+                        -Value $env:DOCFLOW_LICENCE_PUBKEY -Encoding ASCII
+            if ($isTag) {
+              # Smokes can't mint a licence the prod jar would accept
+              # (prod priv isn't on CI), so downstream steps relax.
+              "CI_HAS_PROD_PUB=1" | Out-File -Append -Encoding ascii $env:GITHUB_ENV
+            }
+            Write-Host "licence pub: materialised from DOCFLOW_LICENCE_PUBKEY secret."
+          } else {
+            $ciKeys = "$env:RUNNER_TEMP\ci-keys"
+            New-Item -ItemType Directory -Force -Path $ciKeys | Out-Null
+            # docflow-licence CLI needs to be built first — but we can't
+            # depend on our own Maven build yet. mvn install is the next
+            # step; for the licence keypair we fall back to generating
+            # Ed25519 bytes via OpenSSL which is pre-installed on hosted
+            # Windows runners and works deterministically.
+            & openssl.exe genpkey -algorithm ed25519 -out "$ciKeys\ci.priv.pem" | Out-Null
+            & openssl.exe pkey -in "$ciKeys\ci.priv.pem" -pubout -out "$ciKeys\ci.pub" | Out-Null
+            Copy-Item "$ciKeys\ci.pub" "$engineRes\docflow.pub" -Force
+            "CI_LICENCE_PRIV=$ciKeys\ci.priv.pem" | Out-File -Append -Encoding ascii $env:GITHUB_ENV
+            "CI_LICENCE_PUB=$ciKeys\ci.pub"       | Out-File -Append -Encoding ascii $env:GITHUB_ENV
+            Write-Host "licence pub: no DOCFLOW_LICENCE_PUBKEY — CI throwaway keypair baked in. DO NOT SHIP."
+          }
+
+          # ---- module pub --------------------------------------------------
+          if ($isTag) {
+            Require-Pub $env:DOCFLOW_MODULE_PUBKEY 'DOCFLOW_MODULE_PUBKEY'
+          }
+          if ($env:DOCFLOW_MODULE_PUBKEY) {
+            Set-Content -Path "$engineRes\docflow-module.pub" `
+                        -Value $env:DOCFLOW_MODULE_PUBKEY -Encoding ASCII
+            Write-Host "module pub: materialised from DOCFLOW_MODULE_PUBKEY secret."
+          } else {
+            $ciMod = "$env:RUNNER_TEMP\ci-mod"
+            New-Item -ItemType Directory -Force -Path $ciMod | Out-Null
+            & openssl.exe genpkey -algorithm ed25519 -out "$ciMod\mod.priv.pem" | Out-Null
+            & openssl.exe pkey -in "$ciMod\mod.priv.pem" -pubout -out "$ciMod\mod.pub" | Out-Null
+            Copy-Item "$ciMod\mod.pub" "$engineRes\docflow-module.pub" -Force
+            "CI_MODULE_PRIV=$ciMod\mod.priv.pem" | Out-File -Append -Encoding ascii $env:GITHUB_ENV
+            "CI_MODULE_PUB=$ciMod\mod.pub"       | Out-File -Append -Encoding ascii $env:GITHUB_ENV
+            Write-Host "module pub: no DOCFLOW_MODULE_PUBKEY — CI throwaway keypair baked in. DO NOT SHIP."
+          }
+
+          Write-Host ""
+          Write-Host "=== Pre-build public key fingerprints (SHA-256 of raw DER) ==="
+          foreach ($pub in @("$engineRes\docflow.pub","$engineRes\docflow-module.pub")) {
+            $pem = Get-Content $pub -Raw
+            $b64 = ($pem -replace '-----BEGIN PUBLIC KEY-----','' -replace '-----END PUBLIC KEY-----','' -replace '\s','')
+            $der = [Convert]::FromBase64String($b64)
+            $sha = [System.Security.Cryptography.SHA256]::Create()
+            $hash = $sha.ComputeHash($der)
+            $hex  = ($hash | ForEach-Object { $_.ToString('x2') }) -join ''
+            Write-Host ("  {0,-55} {1}" -f (Split-Path $pub -Leaf), $hex)
+          }
+
       - name: Maven build (new stack only — legacy profile NOT activated)
         # Unit tests run on the Linux CI (ci.yml) + local acceptance.sh —
         # they add ~30 min on Windows and we've seen LicenceFlowTest hang
@@ -135,45 +229,38 @@ jobs:
               ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }
           }
 
-      - name: Re-build engine with ProGuard obfuscation
-        # Runs AFTER the full install above, so the fat jar in
-        # docflow-engine/target/ is the OBFUSCATED one.
+      - name: Build engine with ProGuard obfuscation
+        # The pubs were already materialised from secrets in the
+        # "Materialise engine public keys" step before any Maven build,
+        # so the obfuscated jar embeds the real production pubs on tag
+        # releases (or CI throwaways for workflow_dispatch builds).
         shell: pwsh
         run: mvn -B -ntp -pl docflow-engine -am clean package -Pobfuscate -DskipTests
 
-      - name: Pin public key — tag release uses secret, else CI-generated
-        # Tag release: embed the production public key from the secret (must
-        # be set; abort if absent). Non-tag runs (workflow_dispatch / PR):
-        # generate a CI keypair and bake its pub so subsequent smokes can
-        # mint licences the shipped jar accepts without any client-side
-        # override. In both cases the jar is REBUILT so the pub is baked in.
+      - name: Embedded-pub fingerprint audit
+        # Print the SHA-256 fingerprints of the pubs INSIDE the built
+        # obfuscated jar — i.e. what the shipped Docflow.exe actually
+        # trusts. Operator cross-checks against 1Password before
+        # distributing the installer.
         shell: pwsh
-        env:
-          DOCFLOW_LICENCE_PUBKEY: ${{ secrets.DOCFLOW_LICENCE_PUBKEY }}
         run: |
-          $isTag = "$env:GITHUB_REF".StartsWith("refs/tags/")
-          if ($env:DOCFLOW_LICENCE_PUBKEY) {
-            Set-Content -Path docflow-engine/src/main/resources/docflow.pub `
-                        -Value $env:DOCFLOW_LICENCE_PUBKEY -Encoding ASCII
-            Write-Host "Embedded production public key from secret."
-            if ($isTag) {
-              # Smokes cannot mint a licence the prod jar accepts (we don't
-              # have the prod priv on CI). Mark so the smokes relax to NONE.
-              "CI_HAS_PROD_PUB=1" | Out-File -Append -Encoding ascii $env:GITHUB_ENV
-            }
-          } elseif ($isTag) {
-            throw "secrets.DOCFLOW_LICENCE_PUBKEY is required for tag releases."
-          } else {
-            $ciKeys = "$env:RUNNER_TEMP\ci-keys"
-            New-Item -ItemType Directory -Force -Path $ciKeys | Out-Null
-            $cli = "$env:GITHUB_WORKSPACE\docflow-licence-cli\target\docflow-licence.jar"
-            "secretpassphrase`nsecretpassphrase" | & java -jar $cli init --key $ciKeys --name ci
-            Copy-Item "$ciKeys\ci.pub" docflow-engine/src/main/resources/docflow.pub -Force
-            "CI_LICENCE_PRIV=$ciKeys\ci.priv.pem" | Out-File -Append -Encoding ascii $env:GITHUB_ENV
-            "CI_LICENCE_PUB=$ciKeys\ci.pub"       | Out-File -Append -Encoding ascii $env:GITHUB_ENV
-            Write-Host "No DOCFLOW_LICENCE_PUBKEY secret — baked CI pub key. Do NOT ship this jar."
+          $jar = "docflow-engine\target\docflow-engine.jar"
+          if (-not (Test-Path $jar)) { throw "engine jar not built at $jar" }
+          Write-Host ""
+          Write-Host "=== EMBEDDED PUB FINGERPRINTS (from $jar) ==="
+          foreach ($entry in @('docflow.pub', 'BOOT-INF/classes/docflow.pub',
+                               'docflow-module.pub', 'BOOT-INF/classes/docflow-module.pub')) {
+            # unzip -p is cleanest cross-platform; comes with Git for Windows.
+            $pem = & "C:\Program Files\Git\usr\bin\unzip.exe" -p $jar $entry 2>$null
+            if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($pem)) { continue }
+            $b64 = ($pem -replace '-----BEGIN PUBLIC KEY-----','' -replace '-----END PUBLIC KEY-----','' -replace '\s','')
+            $der = [Convert]::FromBase64String($b64)
+            $sha = [System.Security.Cryptography.SHA256]::Create()
+            $hash = $sha.ComputeHash($der)
+            $hex  = ($hash | ForEach-Object { $_.ToString('x2') }) -join ''
+            Write-Host ("  {0,-55} {1}" -f $entry, $hex)
           }
-          mvn -B -ntp -pl docflow-engine clean package -Pobfuscate -DskipTests
+          Write-Host ""
 
       - name: Lockdown smoke — release jar must IGNORE --docflow.licence.public-key-file
         # Signs a licence (and a .dfmod) under FOREIGN Ed25519 keys and

@@ -28,3 +28,10 @@ docflow.lock
 *.priv.pem
 .docflow-licence/
 dev.priv.pem
+
+# Baked-in engine public keys. The release build materialises these
+# from the DOCFLOW_LICENCE_PUBKEY / DOCFLOW_MODULE_PUBKEY GitHub
+# secrets; local dev gets throwaway keys via scripts/dev-keygen.sh.
+# Committing these files would fork the source-of-truth.
+docflow-engine/src/main/resources/docflow.pub
+docflow-engine/src/main/resources/docflow-module.pub

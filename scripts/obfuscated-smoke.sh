@@ -16,11 +16,25 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 TMP=$(mktemp -d /tmp/docflow-obf-smoke-XXXX)
-# Save/restore the committed pub so this script leaves no trace in the tree.
+# The baked-in pub is NOT committed to the repo — a fresh clone starts
+# with no file (only scripts/dev-keygen.sh populates it locally). Back
+# up only when one exists, so we can restore the developer's local dev
+# pub after the smoke overwrites it with its own.
 COMMITTED_PUB="$ROOT/docflow-engine/src/main/resources/docflow.pub"
 BACKUP_PUB="$TMP/docflow.pub.committed"
-cp "$COMMITTED_PUB" "$BACKUP_PUB"
-trap 'cp "$BACKUP_PUB" "$COMMITTED_PUB"; kill $(jobs -p) 2>/dev/null; rm -rf "$TMP"' EXIT
+HAD_PUB=0
+if [ -f "$COMMITTED_PUB" ]; then
+  cp "$COMMITTED_PUB" "$BACKUP_PUB"
+  HAD_PUB=1
+fi
+cleanup() {
+  if [ "$HAD_PUB" -eq 1 ]; then cp "$BACKUP_PUB" "$COMMITTED_PUB"
+  else                           rm -f "$COMMITTED_PUB"
+  fi
+  kill $(jobs -p) 2>/dev/null || true
+  rm -rf "$TMP"
+}
+trap cleanup EXIT
 
 echo "=== Staging obfuscated engine + licence + mappings in $TMP ==="
 mkdir -p "$TMP/mappings" "$TMP/data" "$TMP/output" "$TMP/logs"

@@ -246,21 +246,35 @@ jobs:
         run: |
           $jar = "docflow-engine\target\docflow-engine.jar"
           if (-not (Test-Path $jar)) { throw "engine jar not built at $jar" }
-          Write-Host ""
-          Write-Host "=== EMBEDDED PUB FINGERPRINTS (from $jar) ==="
-          foreach ($entry in @('docflow.pub', 'BOOT-INF/classes/docflow.pub',
-                               'docflow-module.pub', 'BOOT-INF/classes/docflow-module.pub')) {
-            # unzip -p is cleanest cross-platform; comes with Git for Windows.
-            $pem = & "C:\Program Files\Git\usr\bin\unzip.exe" -p $jar $entry 2>$null
-            if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($pem)) { continue }
-            $b64 = ($pem -replace '-----BEGIN PUBLIC KEY-----','' -replace '-----END PUBLIC KEY-----','' -replace '\s','')
-            $der = [Convert]::FromBase64String($b64)
-            $sha = [System.Security.Cryptography.SHA256]::Create()
-            $hash = $sha.ComputeHash($der)
-            $hex  = ($hash | ForEach-Object { $_.ToString('x2') }) -join ''
-            Write-Host ("  {0,-55} {1}" -f $entry, $hex)
-          }
-          Write-Host ""
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $jar))
+          try {
+            Write-Host ""
+            Write-Host "=== EMBEDDED PUB FINGERPRINTS (from $jar) ==="
+            $found = 0
+            foreach ($candidate in @('docflow.pub', 'BOOT-INF/classes/docflow.pub',
+                                     'docflow-module.pub', 'BOOT-INF/classes/docflow-module.pub')) {
+              $entry = $zip.Entries | Where-Object { $_.FullName -eq $candidate } | Select-Object -First 1
+              if ($null -eq $entry) { continue }
+              $stream = $entry.Open()
+              try {
+                $reader = New-Object System.IO.StreamReader($stream)
+                $pem = $reader.ReadToEnd()
+                $reader.Close()
+              } finally { $stream.Dispose() }
+              $b64 = ($pem -replace '-----BEGIN PUBLIC KEY-----','' -replace '-----END PUBLIC KEY-----','' -replace '\s','')
+              if ([string]::IsNullOrWhiteSpace($b64)) { continue }
+              $der = [Convert]::FromBase64String($b64)
+              $hash = [System.Security.Cryptography.SHA256]::Create().ComputeHash($der)
+              $hex  = ($hash | ForEach-Object { $_.ToString('x2') }) -join ''
+              Write-Host ("  {0,-55} {1}" -f $candidate, $hex)
+              $found++
+            }
+            if ($found -eq 0) {
+              throw "No embedded pub found in $jar — the release build is missing both docflow.pub and docflow-module.pub."
+            }
+            Write-Host ""
+          } finally { $zip.Dispose() }
 
       - name: Lockdown smoke — release jar must IGNORE --docflow.licence.public-key-file
         # Signs a licence (and a .dfmod) under FOREIGN Ed25519 keys and

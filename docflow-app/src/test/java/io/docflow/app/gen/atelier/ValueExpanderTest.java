@@ -60,19 +60,19 @@ class ValueExpanderTest {
 
     @Test
     void textFallback_stripsLabelBeforeColon() {
-        String line = "Fournisseur : Atlas Conseil SARL";
+        String line = "Fournisseur : Acme Démo SARL";
         int offset = line.indexOf("Atlas");
         ValueSelection sel = ValueExpander.expandAt(line, offset);
-        assertThat(sel.value()).isEqualTo("Atlas Conseil SARL");
+        assertThat(sel.value()).isEqualTo("Acme Démo SARL");
         assertThat(sel.kind()).isEqualTo("text");
     }
 
     @Test
     void textFallback_noColon_takesOffsetToEOL() {
-        String line = "Atlas Conseil SARL";
+        String line = "Acme Démo SARL";
         int offset = 0;
         ValueSelection sel = ValueExpander.expandAt(line, offset);
-        assertThat(sel.value()).isEqualTo("Atlas Conseil SARL");
+        assertThat(sel.value()).isEqualTo("Acme Démo SARL");
         assertThat(sel.kind()).isEqualTo("text");
     }
 
@@ -97,12 +97,12 @@ class ValueExpanderTest {
 
     @Test
     void shrink_removesLastToken() {
-        String line = "Client : Atlas Conseil SARL";
-        ValueSelection base = ValueExpander.expandAt(line, line.indexOf("Atlas"));
-        assertThat(base.value()).isEqualTo("Atlas Conseil SARL");
+        String line = "Client : Acme Démo SARL";
+        ValueSelection base = ValueExpander.expandAt(line, line.indexOf("Acme"));
+        assertThat(base.value()).isEqualTo("Acme Démo SARL");
         ValueSelection shrunk = ValueExpander.adjust(line, base.start(), base.end(), "shrink");
-        assertThat(shrunk.value()).isEqualTo("Atlas Conseil");
+        assertThat(shrunk.value()).isEqualTo("Acme Démo");
         ValueSelection shrunk2 = ValueExpander.adjust(line, shrunk.start(), shrunk.end(), "shrink");
-        assertThat(shrunk2.value()).isEqualTo("Atlas");
+        assertThat(shrunk2.value()).isEqualTo("Acme");
     }
 }

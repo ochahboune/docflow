@@ -35,7 +35,7 @@ class ListExpiringTest {
         withStdin("secretpassphrase\n", () ->
             Cli.main(new String[] { "issue",
                 "--key", priv.toString(), "--db", db.toString(),
-                "--client", "Atlas SARL", "--until", soon,
+                "--client", "Acme Démo SARL", "--until", soon,
                 "--allow", "cra-facture",
                 "--out", tmp.resolve("l1.json").toString() }));
         withStdin("secretpassphrase\n", () ->
@@ -55,12 +55,12 @@ class ListExpiringTest {
             "list", "--db", db.toString(), "--expiring", "60d" }));
         assertThat(out)
             .as("Only the licence expiring within 60 days is listed")
-            .contains("Atlas SARL")
+            .contains("Acme Démo SARL")
             .doesNotContain("Zenith SA")
             .doesNotContain("Oldco");
         assertThat(out)
             .as("Reminder sentence addressed to the client and French-formatted date")
-            .contains("Bonjour Atlas SARL", "arrive à échéance le",
+            .contains("Bonjour Acme Démo SARL", "arrive à échéance le",
                       LocalDate.now().plusDays(30)
                           .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")));
     }

@@ -33,8 +33,8 @@ class Phase1ApiContractTest {
     }
 
     @Test void valueAfter_below_returnsNextNonEmptyLine() {
-        SourceDocument d = doc(List.of("Client", "", "Atlas Conseil SARL", "Mois : Novembre 2026"));
-        assertThat(d.valueAfter("Client", Where.BELOW)).contains("Atlas Conseil SARL");
+        SourceDocument d = doc(List.of("Client", "", "Acme Démo SARL", "Mois : Novembre 2026"));
+        assertThat(d.valueAfter("Client", Where.BELOW)).contains("Acme Démo SARL");
     }
 
     @Test void valueAfter_below_fallbackWhenSameLineEmpty() {

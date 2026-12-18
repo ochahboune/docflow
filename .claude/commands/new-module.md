@@ -204,7 +204,7 @@ TAGGED VALUES
   value                              → tag                 location           source
   ---                                   ---                   ---                 ---
   "FAC-2026-0001"                    → numero_facture      paragraph[1]       sequence
-  "Atlas Conseil SARL"               → client              paragraph[2]       A: "Client"
+  "Acme Démo SARL"               → client              paragraph[2]       A: "Client"
   "Novembre 2026"                    → mois                paragraph[3]       A: "Mois"
   "19"                               → jours               table[0].row[1]    A: "Nombre de jours"
   "3 000,00"                         → taux                table[0].row[1]    A: "Taux journalier"

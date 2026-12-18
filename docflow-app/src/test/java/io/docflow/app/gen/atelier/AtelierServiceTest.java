@@ -665,7 +665,7 @@ class AtelierServiceTest {
     @Test
     void runTest_correctCRA_withTemplateAndFilledB_allTenFieldsPass() throws Exception {
         byte[] docA = docxWithLines(
-            "Client : Atlas Conseil SARL",
+            "Client : Acme Démo SARL",
             "Mois : novembre 2026",
             "Nombre de jours : 19",
             "Taux journalier : 3000"
@@ -684,7 +684,7 @@ class AtelierServiceTest {
         );
         // Filled B — values match what the engine should compute for 19 × 3000, TVA 20%
         byte[] filledB = docxWithLines(
-            "Client : Atlas Conseil SARL",
+            "Client : Acme Démo SARL",
             "Mois : novembre 2026",
             "Nombre de jours : 19",
             "Taux : 3000",
@@ -714,7 +714,7 @@ class AtelierServiceTest {
     @Test
     void runTest_wrongFormula_withTemplateB_montantHtFailsWithMessage() throws Exception {
         byte[] docA = docxWithLines(
-            "Client : Atlas Conseil SARL",
+            "Client : Acme Démo SARL",
             "Mois : novembre 2026",
             "Nombre de jours : 19",
             "Taux journalier : 3000"
@@ -732,7 +732,7 @@ class AtelierServiceTest {
             "En lettres : {{montant_en_lettres}}"
         );
         byte[] filledB = docxWithLines(
-            "Client : Atlas Conseil SARL",
+            "Client : Acme Démo SARL",
             "Mois : novembre 2026",
             "Nombre de jours : 19",
             "Taux : 3000",

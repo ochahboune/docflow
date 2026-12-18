@@ -57,7 +57,7 @@ class Phase1LiveImportIT {
         // 1. Upload A (DOCX) via multipart
         byte[] craDocx = buildDocx(
             "CRA — Novembre 2026",
-            "Client : Atlas Conseil SARL",
+            "Client : Acme Démo SARL",
             "Nombre de jours : 19",
             "Taux journalier : 3000"
         );
@@ -67,7 +67,7 @@ class Phase1LiveImportIT {
         byte[] factureDocx = buildDocx(
             "Facture : FAC-2026-0001",
             "Date : 30/11/2026",
-            "Client : Atlas Conseil SARL",
+            "Client : Acme Démo SARL",
             "Nombre de jours : 19",
             "Taux journalier : 3000",
             "Taux TVA : 20",
@@ -82,7 +82,7 @@ class Phase1LiveImportIT {
         //    which is what the UI dialog POSTs after the user confirms each click).
         defineField(rt, base, "numero_facture", "sequence", "FAC-2026-0001", "id",   null,  null, null, null);
         defineField(rt, base, "date_facture",   "input",    "30/11/2026",    "date", null,  null, "30/11/2026", null);
-        defineField(rt, base, "client",         "from_a",   "Atlas Conseil SARL", "text", null, null, null, null);
+        defineField(rt, base, "client",         "from_a",   "Acme Démo SARL", "text", null, null, null, null);
         defineField(rt, base, "jours",          "from_a",   "19",            "number", null, null, null, null);
         defineField(rt, base, "taux",           "from_a",   "3000",          "number", null, null, null, null);
         defineField(rt, base, "taux_tva",       "input",    "20",            "number", null, null, "20", null);

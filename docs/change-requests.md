@@ -69,7 +69,7 @@ Dans tous les cas, le CR est mis à jour par l'opérateur :
 
 ```yaml
 status: VALIDATED
-validatedBy: "Mme Dupont, DAF Atlas Conseil"
+validatedBy: "Mme Exemple, DAF Acme Démo SARL"
 validatedOn: 2026-12-11
 ```
 

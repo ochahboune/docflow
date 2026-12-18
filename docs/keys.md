@@ -70,7 +70,7 @@ docflow-licence issue \
   --pkcs11   /usr/lib/x86_64-linux-gnu/libykcs11.so \
   --slot     0 \
   --key-label docflow-sign \
-  --client   "Atlas Conseil SARL" \
+  --client   "Acme Démo SARL" \
   --until    2027-12-31 \
   --allow    cra-facture \
   --out      licence.json

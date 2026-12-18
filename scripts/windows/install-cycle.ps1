@@ -455,7 +455,7 @@ RlbnRfVHlwZXNdLnhtbFBLBQYAAAAAAQABADsAAABIAQAAAAA=
   # mirror the same bytes here via a PowerShell inline builder so
   # the harness has no python dependency.
   $tmpDocx = Join-Path $env:RUNNER_TEMP ("cra-input-" + [Guid]::NewGuid() + ".docx")
-  $craText = "Client : Atlas Conseil SARL`nMois : Novembre 2026`nNombre de jours : 19`nTaux journalier : 3000"
+  $craText = "Client : Acme Démo SARL`nMois : Novembre 2026`nNombre de jours : 19`nTaux journalier : 3000"
   # Build a DOCX via System.IO.Packaging.
   Add-Type -AssemblyName WindowsBase
   $pkg = [System.IO.Packaging.Package]::Open($tmpDocx, [System.IO.FileMode]::Create)

@@ -12,7 +12,7 @@ BASE = "http://127.0.0.1:8080"
 def build_cra_a() -> bytes:
     d = Document()
     for line in ["CRA — Novembre 2026",
-                 "Client : Atlas Conseil SARL",
+                 "Client : Acme Démo SARL",
                  "Mois : Novembre 2026",
                  "Nombre de jours : 19",
                  "Taux journalier : 3000"]:

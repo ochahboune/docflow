@@ -45,13 +45,13 @@ class NumbersAndDocumentTest {
 
     @Test void document_valueAfter_findsLabelValue() {
         SourceDocument d = new DocumentImpl(List.of(
-            "Client : Atlas Conseil SARL",
+            "Client : Acme Démo SARL",
             "Nombre de jours : 19",
             "Taux journalier : 3000"
         ), List.of(), Locale.forLanguageTag("fr-MA"));
         assertThat(d.valueAfter("Nombre de jours")).contains("19");
         assertThat(d.valueAfter("Taux journalier")).contains("3000");
-        assertThat(d.valueAfter("Client")).contains("Atlas Conseil SARL");
+        assertThat(d.valueAfter("Client")).contains("Acme Démo SARL");
     }
 
     @Test void document_numberIn_findsFirstNumberInText() {
@@ -72,7 +72,7 @@ class NumbersAndDocumentTest {
     @Test void docxReader_readsParagraphsAndTables() throws Exception {
         byte[] docx = buildDocx();
         SourceDocument d = DocxReader.read(docx, Locale.forLanguageTag("fr-MA"));
-        assertThat(d.allLines()).contains("Client : Atlas Conseil SARL", "Nombre de jours : 19");
+        assertThat(d.allLines()).contains("Client : Acme Démo SARL", "Nombre de jours : 19");
         assertThat(d.allTables()).hasSize(1);
         assertThat(d.allTables().get(0).rows()).hasSize(2);
     }
@@ -85,7 +85,7 @@ class NumbersAndDocumentTest {
 
     private static byte[] buildDocx() throws Exception {
         try (XWPFDocument doc = new XWPFDocument()) {
-            doc.createParagraph().createRun().setText("Client : Atlas Conseil SARL");
+            doc.createParagraph().createRun().setText("Client : Acme Démo SARL");
             doc.createParagraph().createRun().setText("Nombre de jours : 19");
             var tbl = doc.createTable(2, 3);
             tbl.getRow(0).getCell(0).setText("Numéro");

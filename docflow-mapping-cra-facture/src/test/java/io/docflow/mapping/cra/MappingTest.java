@@ -79,7 +79,7 @@ class MappingTest {
         // Every value the operator typed into B must appear verbatim in the rendered DOCX.
         String[] expectedValues = {
             "FAC-2026-0001",
-            "Atlas Conseil SARL",
+            "Acme Démo SARL",
             "Novembre 2026",
             "19",
             "3 000,00",
@@ -145,7 +145,7 @@ class MappingTest {
     @Test
     void userEdit_overrides_FromSource_values() {
         CraFactureMapping m = new CraFactureMapping();
-        SourceDto s = new SourceDto("Atlas Conseil SARL", "Novembre 2026", 19, new BigDecimal("3000"));
+        SourceDto s = new SourceDto("Acme Démo SARL", "Novembre 2026", 19, new BigDecimal("3000"));
         // User raises jours from 19 to 21
         CraFactureTarget t = m.map(s, Inputs.of(Map.of("jours", "21")));
         assertThat(t.jours()).isEqualTo(21);
@@ -163,7 +163,7 @@ class MappingTest {
             Locale.forLanguageTag("fr-MA"));
         // read() does NOT throw — it returns a tolerant SourceDto
         SourceDto s = m.read(sd);
-        assertThat(s.client()).isEqualTo("Atlas Conseil SARL");
+        assertThat(s.client()).isEqualTo("Acme Démo SARL");
         assertThat(s.mois()).isEqualTo("Novembre 2026");
         assertThat(s.jours()).isEqualTo(0);
         assertThat(s.taux()).isEqualByComparingTo("3000");
@@ -187,7 +187,7 @@ class MappingTest {
     void checks_passForValidInvoice() {
         CraFactureMapping m = new CraFactureMapping();
         CraFactureTarget t = m.map(
-            new SourceDto("Atlas Conseil SARL", "Nov 2026", 19, new BigDecimal("3000")),
+            new SourceDto("Acme Démo SARL", "Nov 2026", 19, new BigDecimal("3000")),
             Inputs.of(Map.of("taux_tva", "20")));
         assertThat(m.checks(t)).allSatisfy(c -> assertThat(c.passed()).as(c.name()).isTrue());
     }
@@ -200,7 +200,7 @@ class MappingTest {
 
         CraFactureMapping m = new CraFactureMapping();
         SourceDocument sd = new DocumentImpl(java.util.List.of(
-            "Client : Atlas Conseil SARL",
+            "Client : Acme Démo SARL",
             "Mois : Novembre 2026",
             "Nombre de jours : 19",
             "Taux journalier : 3000"

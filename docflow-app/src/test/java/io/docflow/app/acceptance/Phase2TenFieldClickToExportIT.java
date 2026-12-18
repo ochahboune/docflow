@@ -47,7 +47,7 @@ class Phase2TenFieldClickToExportIT {
     // The "A_cra_novembre.docx" fixture inline — the real one has identical data.
     private static final String[] A_CRA_NOVEMBRE = {
         "CRA — Novembre 2026",
-        "Client : Atlas Conseil SARL",
+        "Client : Acme Démo SARL",
         "Nombre de jours : 19",
         "Taux journalier : 3000"
     };
@@ -59,7 +59,7 @@ class Phase2TenFieldClickToExportIT {
     private static final String[] B_FACTURE_ATTENDUE = {
         "Facture : FAC-2026-0001",
         "Date : 30/11/2026",
-        "Client : Atlas Conseil SARL",
+        "Client : Acme Démo SARL",
         "Nombre de jours : 19",
         "Taux journalier : 3000",
         "Taux TVA : 20",
@@ -98,7 +98,7 @@ class Phase2TenFieldClickToExportIT {
         // 2. [Saisie] — date_facture
         svc.defineField(input("date_facture", "30/11/2026", "date"));
         // 3. [Document A] — client
-        svc.defineField(fromAAuto("client", "Atlas Conseil SARL", "text"));
+        svc.defineField(fromAAuto("client", "Acme Démo SARL", "text"));
         // 4. [Document A] — jours
         svc.defineField(fromAAuto("jours", "19", "number"));
         // 5. [Document A] — taux (user typed "3000" plain in A; bare integer → number,
@@ -148,7 +148,7 @@ class Phase2TenFieldClickToExportIT {
         // A real client would upload doc A again here; the test uses pre-extracted inputs
         // instead, matching how clientRunService.generate is called from the UI.
         Map<String, String> inputs = Map.of(
-            "client",       "Atlas Conseil SARL",
+            "client",       "Acme Démo SARL",
             "jours",        "19",
             "taux",         "3000",
             "taux_tva",     "20",

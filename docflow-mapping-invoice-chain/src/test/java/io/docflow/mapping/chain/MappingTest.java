@@ -18,7 +18,7 @@ class MappingTest {
         SourceDocument a = new DocumentImpl(List.of(
             "Facture : FAC-2026-0010",
             "Date : 30/11/2026",
-            "Client : Atlas Conseil SARL",
+            "Client : Acme Démo SARL",
             "Montant HT : 57 000,00",
             "Montant TTC : 68 400,00"
         ), List.of(), Locale.forLanguageTag("fr-MA"));

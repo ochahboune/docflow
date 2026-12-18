@@ -44,7 +44,7 @@ class RegistryFlowTest {
             Cli.main(new String[] { "issue",
                 "--key",    priv.toString(),
                 "--db",     registry.toString(),
-                "--client", "Atlas SARL",
+                "--client", "Acme Démo SARL",
                 "--until",  "2027-06-30",
                 "--allow",  "cra-facture",
                 "--out",    licenceFile.toString() })
@@ -55,18 +55,18 @@ class RegistryFlowTest {
 
         // ── list ──────────────────────────────────────────────────
         String listOut = capture(() -> Cli.main(new String[] { "list", "--db", registry.toString() }));
-        assertThat(listOut).contains("Atlas SARL", "cra-facture", "2027-06-30");
+        assertThat(listOut).contains("Acme Démo SARL", "cra-facture", "2027-06-30");
 
         // ── pull the UUID for follow-ups ───────────────────────────
         // list prints "<uuid>  <client>  <expires>  <mappings>" per row.
-        String id = listOut.lines().filter(l -> l.contains("Atlas SARL")).findFirst().orElseThrow()
+        String id = listOut.lines().filter(l -> l.contains("Acme Démo SARL")).findFirst().orElseThrow()
             .split("\\s+")[0];
         assertThat(id).matches("[0-9a-f-]{36}");
 
         // ── show ──────────────────────────────────────────────────
         String showOut = capture(() -> Cli.main(new String[] {
             "show", "--db", registry.toString(), "--id", id }));
-        assertThat(showOut).contains("Atlas SARL", "cra-facture");
+        assertThat(showOut).contains("Acme Démo SARL", "cra-facture");
 
         // ── renew ─────────────────────────────────────────────────
         Path renewed = tmp.resolve("l1-renewed.json");
@@ -119,7 +119,7 @@ class RegistryFlowTest {
         String csvBody = Files.readString(csv);
         assertThat(csvBody.lines().findFirst().orElse(""))
             .as("CSV header").contains("id", "client", "expiresAt", "allowedMappings");
-        assertThat(csvBody).contains("Atlas SARL");
+        assertThat(csvBody).contains("Acme Démo SARL");
 
         // ── audit ─────────────────────────────────────────────────
         String auditOut = capture(() -> Cli.main(new String[] {

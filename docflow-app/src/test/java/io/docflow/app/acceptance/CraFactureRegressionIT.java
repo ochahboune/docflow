@@ -121,7 +121,7 @@ class CraFactureRegressionIT {
     );
 
     static final Map<String, String> FULL_INPUTS = Map.of(
-        "client",   "Atlas Conseil SARL",
+        "client",   "Acme Démo SARL",
         "mois",     "Novembre 2026",
         "jours",    "19",
         "taux",     "3000.00",
@@ -170,7 +170,7 @@ class CraFactureRegressionIT {
         assertThat(result.allPassed()).as("allPassed").isTrue();
 
         Map<String, String> cv = result.computedValues();
-        assertThat(cv.get("client")).isEqualTo("Atlas Conseil SARL");
+        assertThat(cv.get("client")).isEqualTo("Acme Démo SARL");
         assertThat(cv.get("mois")).isEqualTo("Novembre 2026");
         assertThat(cv.get("jours")).isEqualTo("19");
         assertThat(cv.get("taux")).isEqualTo("3" + NBSP + "000,00");

@@ -88,7 +88,7 @@ rels = '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 doc = '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
 <w:body>
-<w:p><w:r><w:t xml:space="preserve">Client : Atlas Conseil SARL</w:t></w:r></w:p>
+<w:p><w:r><w:t xml:space="preserve">Client : Acme Démo SARL</w:t></w:r></w:p>
 <w:p><w:r><w:t xml:space="preserve">Mois : Novembre 2026</w:t></w:r></w:p>
 <w:p><w:r><w:t xml:space="preserve">Nombre de jours : 19</w:t></w:r></w:p>
 <w:p><w:r><w:t xml:space="preserve">Taux journalier : 3000</w:t></w:r></w:p>

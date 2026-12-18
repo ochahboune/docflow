@@ -24,7 +24,7 @@ NBSP_RE = re.compile(r"[  \s]+")
 def build_cra_a() -> bytes:
     d = Document()
     for line in ["CRA — Novembre 2026",
-                 "Client : Atlas Conseil SARL",
+                 "Client : Acme Démo SARL",
                  "Mois : Novembre 2026",
                  "Nombre de jours : 19",
                  "Taux journalier : 3000"]:

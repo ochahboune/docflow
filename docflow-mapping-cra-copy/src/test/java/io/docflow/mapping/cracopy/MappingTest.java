@@ -49,7 +49,7 @@ class MappingTest {
 
         String[] expected = {
             "FAC-2026-0001",
-            "Atlas Conseil SARL",
+            "Acme Démo SARL",
             "Novembre 2026",
             "19",
             "3 000,00",

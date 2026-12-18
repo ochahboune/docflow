@@ -73,7 +73,7 @@ class EngineUIClientTest {
     void preview_missingJours_flagsJoursOnly_butOtherFieldsFilled() throws Exception {
         byte[] a = buildDocx(
             "CRA — Novembre 2026",
-            "Client : Atlas Conseil SARL",
+            "Client : Acme Démo SARL",
             "Mois : Novembre 2026",
             "Taux journalier : 3000"
         );
@@ -86,7 +86,7 @@ class EngineUIClientTest {
         Map<String, Object> target = (Map<String, Object>) r.getBody().get("target");
         assertThat(fieldErrors).containsOnlyKeys("jours");
         assertThat(fieldErrors.get("jours")).isEqualTo("Nombre de jours : introuvable dans le document A");
-        assertThat(target.get("client")).isEqualTo("Atlas Conseil SARL");
+        assertThat(target.get("client")).isEqualTo("Acme Démo SARL");
         assertThat(target.get("mois")).isEqualTo("Novembre 2026");
     }
 
@@ -134,7 +134,7 @@ class EngineUIClientTest {
     @Test
     void render_withOutOfRangeJours_returns400WithFrenchMessage() throws Exception {
         byte[] a = buildDocx(
-            "Client : Atlas Conseil SARL", "Mois : Novembre 2026",
+            "Client : Acme Démo SARL", "Mois : Novembre 2026",
             "Nombre de jours : 42", "Taux journalier : 3000"
         );
         ResponseEntity<Map> r = rt.postForEntity(url("/mapping/cra-facture/render"),
@@ -216,7 +216,7 @@ class EngineUIClientTest {
     static byte[] buildCraA() throws Exception {
         return buildDocx(
             "CRA — Novembre 2026",
-            "Client : Atlas Conseil SARL",
+            "Client : Acme Démo SARL",
             "Mois : Novembre 2026",
             "Nombre de jours : 19",
             "Taux journalier : 3000"

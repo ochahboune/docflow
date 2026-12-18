@@ -21,7 +21,7 @@ class MatchAndFormulaTest {
     void matchInA_findsLinesContainingValue_withCharRange(@TempDir Path ws) throws Exception {
         AtelierService svc = emptyWorkspace(ws);
         svc.loadDocumentA(buildDocx(
-            "Client : Atlas Conseil SARL",
+            "Client : Acme Démo SARL",
             "Nombre de jours : 19",
             "Taux journalier : 3000",
             "Observations : facturation 19 jours"  // "19" appears twice

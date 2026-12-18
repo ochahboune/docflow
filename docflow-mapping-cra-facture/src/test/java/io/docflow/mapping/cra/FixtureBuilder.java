@@ -30,7 +30,7 @@ public final class FixtureBuilder {
     public static byte[] craA() throws IOException {
         return simpleDoc(
             "CRA — Novembre 2026",
-            "Client : Atlas Conseil SARL",
+            "Client : Acme Démo SARL",
             "Mois : Novembre 2026",
             "Nombre de jours : 19",
             "Taux journalier : 3000"
@@ -42,7 +42,7 @@ public final class FixtureBuilder {
     public static byte[] craA_withoutJours() throws IOException {
         return simpleDoc(
             "CRA — Novembre 2026",
-            "Client : Atlas Conseil SARL",
+            "Client : Acme Démo SARL",
             "Mois : Novembre 2026",
             "Taux journalier : 3000"
         );
@@ -62,7 +62,7 @@ public final class FixtureBuilder {
 
             addKV(doc, "Facture n° : ", "FAC-2026-0001");
             blank(doc);
-            addKV(doc, "Client : ",  "Atlas Conseil SARL");
+            addKV(doc, "Client : ",  "Acme Démo SARL");
             addKV(doc, "Période : ", "Novembre 2026");
             blank(doc);
 
@@ -98,7 +98,7 @@ public final class FixtureBuilder {
     /** Paragraph-level substitutions (longer / unique contexts win). */
     private static final Map<String, String> PARA_REPLACEMENTS = new LinkedHashMap<>() {{
         put("Facture n° : FAC-2026-0001",                 "Facture n° : {{numero_facture}}");
-        put("Client : Atlas Conseil SARL",                "Client : {{client}}");
+        put("Client : Acme Démo SARL",                "Client : {{client}}");
         put("Période : Novembre 2026",                    "Période : {{mois}}");
         put("Total HT : 57 000,00 DH",                    "Total HT : {{montant_ht}} DH");
         put("TVA (20 %) : 11 400,00 DH",                  "TVA ({{taux_tva}} %) : {{montant_tva}} DH");

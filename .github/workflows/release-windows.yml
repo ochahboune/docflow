@@ -342,8 +342,6 @@ jobs:
           mkdir dist\Docflow\mappings
           Copy-Item docflow-mapping-cra-facture\target\docflow-mapping-cra-facture-1.0.0.jar `
                     dist\Docflow\mappings\
-          Copy-Item docflow-mapping-welink-cra-facture\target\docflow-mapping-welink-cra-facture-1.0.0.jar `
-                    dist\Docflow\mappings\
           Copy-Item docflow-mapping-invoice-chain\target\docflow-mapping-invoice-chain-1.0.0.jar `
                     dist\Docflow\mappings\
           # 3. Empty data\, logs\, output\

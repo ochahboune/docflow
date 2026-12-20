@@ -20,15 +20,15 @@ class ModulePackageRoundTripTest {
         KeyPair kp = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
         byte[] jar = "fake-jar-bytes".getBytes();
         byte[] dfmod = ModulePackage.pack(
-            new ModuleManifest("welink-cra-facture", "1.2.0",
+            new ModuleManifest("example-cra-facture", "1.2.0",
                 "1.0.0", null, null,
                 "## 1.2.0\n- nouveau champ TVA"),
             jar, msg -> sign(kp, msg));
 
-        Path f = tmp.resolve("welink-1.2.0.dfmod");
+        Path f = tmp.resolve("example-1.2.0.dfmod");
         Files.write(f, dfmod);
         ModulePackage.Parsed p = ModulePackage.read(f);
-        assertThat(p.manifest().id()).isEqualTo("welink-cra-facture");
+        assertThat(p.manifest().id()).isEqualTo("example-cra-facture");
         assertThat(p.manifest().version()).isEqualTo("1.2.0");
         assertThat(p.manifest().jarSha256())
             .as("packer must have computed the jar hash and stuffed it into the manifest")

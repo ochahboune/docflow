@@ -61,7 +61,7 @@ class MappingTest {
         );
     }
 
-    // ── 10/10 per-field reproduction of B (the "Welink invoice" test) ──────
+    // ── 10/10 per-field reproduction of B (the "example invoice" test) ──────
 
     @Test
     void rendering_withBsOwnInputs_reproducesEveryOriginalValue() throws Exception {

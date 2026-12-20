@@ -6,10 +6,10 @@ import io.docflow.api.Mapping;
  * A mapping plus the classloader it came from, plus the metadata needed
  * to lock an issued document to the exact module version that produced it.
  *
- * @param id       the Mapping id, e.g. {@code "welink-cra-facture"}
+ * @param id       the Mapping id, e.g. {@code "example-cra-facture"}
  * @param mapping  the loaded Mapping instance (ran under its own classloader)
  * @param loader   the URLClassLoader the jar lives in — used for resources
- * @param jarName  file name of the jar (e.g. {@code "welink-…-1.2.0.jar"})
+ * @param jarName  file name of the jar (e.g. {@code "example-…-1.2.0.jar"})
  * @param version  module semver read from {@code module.properties}'s
  *                 {@code module.version} entry, or {@code "unknown"} for
  *                 legacy jars without that field. Persisted on every

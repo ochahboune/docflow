@@ -48,7 +48,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * {@code https://aryamind.ma/docflow/&lt;channel&gt;/latest.json} — is:</p>
  * <pre>
  *   { "engine":   { "version": "1.2.0", "url": "https://…", "security": false },
- *     "modules": [ { "id": "welink-cra-facture", "version": "1.1.0",
+ *     "modules": [ { "id": "example-cra-facture", "version": "1.1.0",
  *                    "url": "https://…", "security": true } ],
  *     "releaseNotesFr": "## 1.2.0\n- …",
  *     "signature": "base64-ed25519" }

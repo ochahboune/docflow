@@ -5,7 +5,7 @@ package io.docflow.api.pkg;
  * package. Signed as a unit alongside the module jar — tampering with
  * either breaks the signature.
  *
- * @param id               the Mapping id this package installs (e.g. {@code "welink-cra-facture"})
+ * @param id               the Mapping id this package installs (e.g. {@code "example-cra-facture"})
  * @param version          semver, {@code MAJOR.MINOR.PATCH}
  * @param minEngineVersion smallest engine version that can load this module
  * @param client           optional lock-in — when set, only a licence for

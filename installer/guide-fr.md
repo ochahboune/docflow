@@ -26,7 +26,7 @@ Docflow repasse en lecture seule.
 ## 3. Créer et émettre une facture
 
 1. Lancez Docflow (icône du bureau ou menu Démarrer).
-2. Dans la page d'accueil, choisissez la transformation (p. ex. **Welink CRA → Facture**).
+2. Dans la page d'accueil, choisissez la transformation (p. ex. **CRA → Facture**).
 3. Déposez le ou les documents source (glisser-déposer ou clic sur la zone).
 4. Vérifiez / éditez les valeurs proposées. Les champs calculés se mettent à jour
    automatiquement.

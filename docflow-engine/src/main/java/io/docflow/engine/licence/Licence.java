@@ -12,7 +12,7 @@ import java.util.List;
  * canonical form via {@link LicenceJson}).</p>
  */
 public record Licence(
-    String        client,              // "WELINK IT TALENTS SARL AU"
+    String        client,              // e.g. "ACME CORP"
     LocalDate     issuedAt,
     LocalDate     expiresAt,
     List<String>  allowedMappings,     // mapping ids; "*" = any

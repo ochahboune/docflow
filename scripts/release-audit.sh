@@ -34,8 +34,6 @@ else
   cp docflow-engine/target/docflow-engine.jar "$DIST/Docflow/docflow-engine.jar"
   cp docflow-mapping-cra-facture/target/docflow-mapping-cra-facture-1.0.0.jar \
      "$DIST/Docflow/mappings/"
-  cp docflow-mapping-welink-cra-facture/target/docflow-mapping-welink-cra-facture-1.0.0.jar \
-     "$DIST/Docflow/mappings/"
   cp docflow-mapping-invoice-chain/target/docflow-mapping-invoice-chain-1.0.0.jar \
      "$DIST/Docflow/mappings/"
   cp docflow-engine/src/main/resources/LICENCE.txt "$DIST/Docflow/LICENCE.txt"
@@ -167,7 +165,6 @@ check_present() {
 check_present "LICENCE\\.txt"                                "LICENCE.txt"
 check_present "docflow-engine\\.jar"                         "docflow-engine.jar"
 check_present "docflow-mapping-cra-facture-1\\.0\\.0\\.jar"  "mapping cra-facture"
-check_present "docflow-mapping-welink-cra-facture-1\\.0\\.0\\.jar" "mapping welink"
 check_present "docflow-mapping-invoice-chain-1\\.0\\.0\\.jar"      "mapping invoice-chain"
 
 # Inno Setup script sanity: the [Files] section must not pull in anything

@@ -25,7 +25,6 @@
     <module>docflow-mapping-cra-facture</module>
     <module>docflow-mapping-cra-copy</module>
     <module>docflow-mapping-invoice-chain</module>
-    <module>docflow-mapping-welink-cra-facture</module>
     <module>docflow-mapping-two-source-test</module>
     <module>docflow-licence-cli</module>
     <module>docflow-module-cli</module>

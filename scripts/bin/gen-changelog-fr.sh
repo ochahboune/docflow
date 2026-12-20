@@ -9,7 +9,7 @@
 # A "Note-Client:" trailer in a commit message means "surface this line
 # in the French changelog". Example:
 #
-#   fix(welink): correct TVA rounding on .50 cents
+#   fix(example): correct TVA rounding on .50 cents
 #
 #   Note-Client: Corrige l'arrondi de la TVA sur les 0,50 centime.
 #

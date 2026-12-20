@@ -89,12 +89,12 @@ class RegistryFlowTest {
             Cli.main(new String[] { "add-mapping",
                 "--db",      registry.toString(),
                 "--id",      id,
-                "--mapping", "welink-cra-facture",
+                "--mapping", "example-cra-facture",
                 "--key",     priv.toString(),
                 "--out",     added.toString() })
         );
         String addedJson = Files.readString(added);
-        assertThat(addedJson).contains("cra-facture", "welink-cra-facture");
+        assertThat(addedJson).contains("cra-facture", "example-cra-facture");
         verify(pub, addedJson);
 
         // ── remove-mapping ────────────────────────────────────────
@@ -109,7 +109,7 @@ class RegistryFlowTest {
         );
         String removedJson = Files.readString(removed);
         assertThat(removedJson).doesNotContain("\"cra-facture\"");
-        assertThat(removedJson).contains("welink-cra-facture");
+        assertThat(removedJson).contains("example-cra-facture");
         verify(pub, removedJson);
 
         // ── export-csv ────────────────────────────────────────────

@@ -10,7 +10,7 @@
 ## 1. Compiler le projet
 
 ```bash
-cd /home/othman/projects/docflow
+cd ~/projects/docflow
 mvn package -pl docflow-app -am -DskipTests
 ```
 
@@ -35,7 +35,7 @@ ANTHROPIC_API_KEY=sk-ant-...ta-clé-ici...
 ### Option A — Maven (développement)
 
 ```bash
-cd /home/othman/projects/docflow
+cd ~/projects/docflow
 mvn spring-boot:run -pl docflow-app
 ```
 
@@ -62,7 +62,7 @@ pré-remplies (3 paires d'exemples, 1 mapping validé, 6 documents traités, 2 c
 ### Option A — Maven (développement)
 
 ```bash
-cd /home/othman/projects/docflow
+cd ~/projects/docflow
 mvn spring-boot:run -pl docflow-app -Dspring-boot.run.profiles=demo
 ```
 

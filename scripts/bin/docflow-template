@@ -8,7 +8,7 @@ if [ ! -f "$JAR" ]; then
   # Local-dev fallback: look for the shaded jar in the repo
   for guess in \
     "$(dirname "$0")/../../docflow-codegen-maven-plugin/target/docflow-codegen-maven-plugin-1.0.0-cli.jar" \
-    "/home/othman/projects/docflow/docflow-codegen-maven-plugin/target/docflow-codegen-maven-plugin-1.0.0-cli.jar"
+    "~/projects/docflow/docflow-codegen-maven-plugin/target/docflow-codegen-maven-plugin-1.0.0-cli.jar"
   do
     if [ -f "$guess" ]; then JAR="$guess"; break; fi
   done

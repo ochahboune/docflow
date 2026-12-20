@@ -1,4 +1,4 @@
-Output dir  : /home/othman/projects/docextract/bench_large_out
+Output dir  : ~/projects/docextract/bench_large_out
 Results file: bench_large_out/results.jsonl
 Model       : qwen3.5:4b  SCAN_POLICY=review
 Config      : 10 suppliers × 30 invoices  defect_rate=10%
@@ -315,7 +315,7 @@ Total invoices: 300
 [  6/300] sup01_inv06_classic_dig                        text_layer LLM      ACCEPTED wr=0     70.4s
 [  7/300] sup01_inv07_classic_dig                        text_layer LLM      ACCEPTED wr=0     79.4s
 [  8/300] sup01_inv08_classic_dig                        text_layer LLM      ACCEPTED wr=0     71.6s
-Output dir  : /home/othman/projects/docextract/bench_large_out
+Output dir  : ~/projects/docextract/bench_large_out
 Results file: bench_large_out/results.jsonl
 Model       : qwen3.5:4b  SCAN_POLICY=review
 Config      : 10 suppliers × 30 invoices  defect_rate=10%
